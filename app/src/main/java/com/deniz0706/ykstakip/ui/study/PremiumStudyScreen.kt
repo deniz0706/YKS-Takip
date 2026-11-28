@@ -377,7 +377,7 @@ private fun PremiumTodaySection(
             )
             PremiumActionTile(
                 label = "Gün Seç",
-                icon = "Takvim",
+                icon = "▦",
                 accent = c.secondary,
                 onClick = onPickDay,
                 modifier = Modifier.weight(1f)
@@ -461,22 +461,20 @@ private fun PremiumPlanSection(
                         label = { Text("Konu (isteğe bağlı)") },
                         singleLine = true
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = startTime,
-                            onValueChange = { startTime = it.take(5) },
-                            label = { Text("Başlangıç") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = endTime,
-                            onValueChange = { endTime = it.take(5) },
-                            label = { Text("Bitiş") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    OutlinedTextField(
+                        value = startTime,
+                        onValueChange = { startTime = it.take(5) },
+                        label = { Text("Başlangıç · SS:DD") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = endTime,
+                        onValueChange = { endTime = it.take(5) },
+                        label = { Text("Bitiş · SS:DD") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Text(
                         "Saat biçimi SS:DD olmalı. Bitiş saati başlangıçtan sonra olmalı.",
                         style = MaterialTheme.typography.labelSmall,
