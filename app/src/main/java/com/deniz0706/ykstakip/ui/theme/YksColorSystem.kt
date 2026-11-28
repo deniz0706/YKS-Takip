@@ -5,9 +5,9 @@ import androidx.compose.ui.graphics.Color
 /**
  * Premium color system for YKS Takip 4.0.
  *
- * A family of coordinated palettes: Light, Graphite, Aurora, Lavender, Mint, Ocean,
- * and Rose. Each defines semantic roles used consistently across every surface, so
- * components never need to pick raw colors.
+ * A family of coordinated palettes: Light, Graphite Clay, Aurora, Lavender, Mint,
+ * Ocean, and Rose. Each defines semantic roles used consistently across every
+ * surface, so components never need to pick raw colors.
  *
  * Tonal structure (per palette):
  *   - background        : page canvas
@@ -57,34 +57,34 @@ object YksColorSystem {
         scrim = Color(0x80000000)
     )
 
-    /** Dark Graphite palette: near-black surfaces, soft neutral text, sage accent. */
+    /** Graphite Clay: dark charcoal clay with cyan, lilac and amber accents. */
     val Dark = YksPalette(
         name = "dark",
-        background = Color(0xFF0B0D0E),
-        surface = Color(0xFF141719),
-        surfaceContainer = Color(0xFF1B1F21),
-        surfaceBright = Color(0xFF222729),
-        surfaceDim = Color(0xFF0A0C0D),
-        outline = Color(0xFF3A4042),
-        outlineVariant = Color(0xFF2B3032),
-        onSurface = Color(0xFFF0F2EF),
-        onSurfaceVariant = Color(0xFFAAB5B2),
-        primary = Color(0xFFA9C9B9),
-        onPrimary = Color(0xFF17231E),
-        primaryContainer = Color(0xFF30483D),
-        onPrimaryContainer = Color(0xFFDDECE3),
-        secondary = Color(0xFFB7C2BE),
-        onSecondary = Color(0xFF202A26),
-        secondaryContainer = Color(0xFF303B36),
-        onSecondaryContainer = Color(0xFFDCE5DF),
-        tertiary = Color(0xFF9EB8CC),
-        onTertiary = Color(0xFF192630),
-        tertiaryContainer = Color(0xFF2D414E),
-        onTertiaryContainer = Color(0xFFDCE9F0),
-        error = Color(0xFFFFA0A8),
-        onError = Color(0xFF4A151B),
-        errorContainer = Color(0xFF622A31),
-        onErrorContainer = Color(0xFFFFDCE0),
+        background = Color(0xFF121317),
+        surface = Color(0xFF1A1B20),
+        surfaceContainer = Color(0xFF22242A),
+        surfaceBright = Color(0xFF2A2C33),
+        surfaceDim = Color(0xFF0D0E11),
+        outline = Color(0xFF3A3D45),
+        outlineVariant = Color(0xFF2C2F36),
+        onSurface = Color(0xFFEDEFF3),
+        onSurfaceVariant = Color(0xFFA3A9B5),
+        primary = Color(0xFF4FD1F0),
+        onPrimary = Color(0xFF06222B),
+        primaryContainer = Color(0xFF14495A),
+        onPrimaryContainer = Color(0xFFCDF3FF),
+        secondary = Color(0xFFB197FC),
+        onSecondary = Color(0xFF1E1240),
+        secondaryContainer = Color(0xFF3E3266),
+        onSecondaryContainer = Color(0xFFEADFFF),
+        tertiary = Color(0xFFF4A65B),
+        onTertiary = Color(0xFF3B1F00),
+        tertiaryContainer = Color(0xFF5A3A17),
+        onTertiaryContainer = Color(0xFFFFE2C4),
+        error = Color(0xFFFF8A94),
+        onError = Color(0xFF450A12),
+        errorContainer = Color(0xFF66262E),
+        onErrorContainer = Color(0xFFFFDADD),
         scrim = Color(0xB3000000)
     )
 
@@ -118,7 +118,7 @@ object YksColorSystem {
         onErrorContainer = Color(0xFFFFDCE3),
         scrim = Color(0xB3000000)
     )
-    
+
     /** Soft lavender light theme. */
     val Lavender = Light.copy(
         name = "lavender",
