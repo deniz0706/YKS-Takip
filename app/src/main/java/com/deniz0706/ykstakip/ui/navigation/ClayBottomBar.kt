@@ -1,6 +1,7 @@
 package com.deniz0706.ykstakip.ui.navigation
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -27,8 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deniz0706.ykstakip.ui.theme.clayInset
 import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.squishy
 
-/** Floating Clay dock shared by phones and tablets. */
+/** Floating clay dock shared by phones and tablets. Every item squishes and the icon bounces when selected. */
 @Composable
 fun ClayBottomBar(
     currentDestination: YksNavDestination,
@@ -44,7 +47,7 @@ fun ClayBottomBar(
     ) {
         Row(
             modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth()
-                .clayRaised(shape = barShape, depth = 12.dp)
+                .clayRaised(shape = barShape, depth = 14.dp)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -85,19 +88,24 @@ private fun ClayNavItem(
 ) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(22.dp)
+    val bounce by animateFloatAsState(
+        targetValue = if (selected) 1.22f else 1f,
+        animationSpec = spring(dampingRatio = 0.35f, stiffness = 320f),
+        label = "nav-icon-bounce"
+    )
     Column(
         modifier = modifier.padding(horizontal = 1.dp)
+            .squishy(onClick = onClick, role = Role.Tab, pressedScaleX = 1.06f, pressedScaleY = 0.88f)
             .then(if (selected) Modifier.clayInset(shape) else Modifier)
-            .clip(shape).clickable(role = Role.Tab, onClick = onClick)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = destinationIcon(destination),
             fontSize = 21.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            color = if (selected) c.primary else c.onSurfaceVariant,
-            modifier = Modifier.alpha(if (selected) 1f else 0.72f)
+            modifier = Modifier
+                .graphicsLayer { scaleX = bounce; scaleY = bounce }
+                .alpha(if (selected) 1f else 0.72f)
         )
         Text(
             text = shortLabel(destination),
@@ -113,12 +121,11 @@ private fun ClayNavItem(
 private fun ClayAddButton(onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
-        modifier = Modifier.padding(horizontal = 4.dp).size(48.dp)
-            .clayRaised(shape = CircleShape, depth = 8.dp, tint = c.primaryContainer)
-            .clip(CircleShape)
-            .clickable(onClickLabel = "Yeni deneme ekle", role = Role.Button, onClick = onClick),
+        modifier = Modifier.padding(horizontal = 4.dp).size(50.dp)
+            .squishy(onClick = onClick, onClickLabel = "Yeni deneme ekle", pressedScaleX = 1.12f, pressedScaleY = 0.82f)
+            .clayRaised(shape = CircleShape, depth = 10.dp, tint = c.primaryContainer),
         contentAlignment = Alignment.Center
     ) {
-        Text("+", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer)
+        Text("+", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer)
     }
 }
