@@ -623,6 +623,8 @@ fun YksNavHost(
                     learningRepository.requestReview(outcomeId)
                     refreshLearningData()
                 },
+                targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
+                targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
                 exams = homeUiState.exams,
                 learningOutcomes = learningOutcomes,
                 learningQuestions = learningQuestions,
