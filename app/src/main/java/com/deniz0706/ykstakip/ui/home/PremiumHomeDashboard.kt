@@ -52,6 +52,7 @@ import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.ui.theme.clayCanvas
 import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayInset
 import com.deniz0706.ykstakip.ui.theme.YksMotion
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.util.Fmt
@@ -210,7 +211,8 @@ private fun CountdownBox(countdown: Long) {
     val c = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
-            .background(c.surfaceContainer, RoundedCornerShape(YksTokens.Shape.input))
+            .clip(RoundedCornerShape(YksTokens.Shape.input))
+            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.input), depth = 8.dp, tint = c.surfaceContainer)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -245,7 +247,13 @@ private fun ExamTypeToggle(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(YksTokens.Shape.control))
-                    .background(if (active) c.primary else c.surfaceContainer)
+                    .then(
+                        if (active) Modifier.clayRaised(
+                            shape = RoundedCornerShape(YksTokens.Shape.control),
+                            depth = 7.dp,
+                            tint = c.primary
+                        ) else Modifier.clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
+                    )
                     .clickable { onTypeChange(t) }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
@@ -386,7 +394,8 @@ private fun PremiumActionButton(
     androidx.compose.foundation.layout.Box(
         modifier = modifier
             .clip(RoundedCornerShape(YksTokens.Shape.input))
-            .background(c.surfaceContainer)
+            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.input), depth = 8.dp,
+                tint = accent.copy(alpha = 0.22f))
             .clickable(onClick = onClick)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
@@ -420,7 +429,8 @@ private fun PremiumTodayCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(YksTokens.Shape.panel))
-            .background(c.surfaceContainer)
+            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp,
+                tint = c.surfaceContainer)
             .padding(YksTokens.Space.cardContent),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -479,54 +489,17 @@ private fun DailyGoalRing(
     questions: Int,
     goal: Int?
 ) {
-    val c = MaterialTheme.colorScheme
     val progress = if (goal != null && goal > 0) {
         (questions.coerceAtLeast(0).toFloat() / goal.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(durationMillis = YksMotion.standardMs),
-        label = "daily-goal-ring"
+    DashboardRing(
+        fraction = progress,
+        center = if (goal != null && goal > 0) "${(progress * 100).toInt()}%" else "—",
+        caption = "HEDEF",
+        diameter = 88.dp
     )
-    androidx.compose.foundation.layout.Box(
-        modifier = Modifier.width(88.dp).height(88.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 9.dp.toPx()
-            drawArc(
-                color = c.outlineVariant,
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-            if (animatedProgress > 0f) {
-                drawArc(
-                    color = c.primary,
-                    startAngle = -90f,
-                    sweepAngle = 360f * animatedProgress,
-                    useCenter = false,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                )
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = if (goal != null && goal > 0) (progress * 100).toInt().toString() + "%" else "—",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = c.onSurface
-            )
-            Text(
-                text = "HEDEF",
-                style = MaterialTheme.typography.labelSmall,
-                color = c.onSurfaceVariant
-            )
-        }
-    }
 }
 
 @Composable
