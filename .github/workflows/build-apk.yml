@@ -8,6 +8,7 @@ on:
       - master
       - '2.0'
       - '4.0/**'
+      - '4.1/**'
 
 permissions:
   contents: write
