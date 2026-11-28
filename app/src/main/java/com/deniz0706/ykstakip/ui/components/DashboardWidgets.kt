@@ -131,26 +131,28 @@ private fun DrawScope.clayTube(
     pivot: Offset
 ) {
     val round = Stroke(strokePx, cap = StrokeCap.Round)
-    drawArc(Color.Black.copy(alpha = 0.20f), -90f, 360f, false,
-        topLeft = origin + Offset(0f, strokePx * 0.12f), size = ringSize, style = round)
-    drawArc(grooveColor, -90f, 360f, false, topLeft = origin, size = ringSize, style = round)
+    // A shallow, matte channel gives the ring depth without a hard beveled edge.
+    drawArc(Color.Black.copy(alpha = 0.075f), -90f, 360f, false,
+        topLeft = origin + Offset(0f, strokePx * 0.08f), size = ringSize, style = round)
+    drawArc(grooveColor.copy(alpha = 0.72f), -90f, 360f, false,
+        topLeft = origin, size = ringSize, style = round)
     val sweep = (360f * progress).coerceIn(0f, 360f)
     if (sweep < 0.5f) return
-    drawArc(glow.copy(alpha = 0.18f), -90f, sweep, false, topLeft = origin, size = ringSize,
-        style = Stroke(strokePx * 1.6f, cap = StrokeCap.Round))
-    drawArc(Color.Black.copy(alpha = 0.28f), -90f, sweep, false,
-        topLeft = origin + Offset(0f, strokePx * 0.18f), size = ringSize, style = round)
+    drawArc(glow.copy(alpha = 0.10f), -90f, sweep, false, topLeft = origin, size = ringSize,
+        style = Stroke(strokePx * 1.28f, cap = StrokeCap.Round))
+    drawArc(Color.Black.copy(alpha = 0.10f), -90f, sweep, false,
+        topLeft = origin + Offset(0f, strokePx * 0.10f), size = ringSize, style = round)
     rotate(-90f, pivot) {
         drawArc(tubeBrush, 0f, sweep, false, topLeft = origin, size = ringSize, style = round)
     }
-    drawArc(Color.White.copy(alpha = 0.34f), -90f, sweep.coerceAtMost(140f), false,
-        topLeft = origin + Offset(0f, -strokePx * 0.14f), size = ringSize,
-        style = Stroke(strokePx * 0.24f, cap = StrokeCap.Round))
+    drawArc(Color.White.copy(alpha = 0.16f), -90f, sweep.coerceAtMost(120f), false,
+        topLeft = origin + Offset(0f, -strokePx * 0.08f), size = ringSize,
+        style = Stroke(strokePx * 0.14f, cap = StrokeCap.Round))
     val angle = Math.toRadians((sweep - 90f).toDouble())
     val radius = ringSize.width / 2f
     val knob = Offset(pivot.x + radius * cos(angle).toFloat(), pivot.y + radius * sin(angle).toFloat())
-    drawCircle(Color.White.copy(alpha = 0.85f), radius = strokePx * 0.16f,
-        center = knob + Offset(-strokePx * 0.10f, -strokePx * 0.14f))
+    drawCircle(glow.copy(alpha = 0.34f), radius = strokePx * 0.10f,
+        center = knob + Offset(-strokePx * 0.06f, -strokePx * 0.08f))
 }
 
 /** Single 3D jelly ring on a raised clay disc. The sweep springs with a little overshoot. */
@@ -163,12 +165,11 @@ fun DashboardRing(fraction: Float, center: String, modifier: Modifier = Modifier
     LaunchedEffect(target) { progress.animateTo(target, spring(dampingRatio = 0.62f, stiffness = 70f)) }
     val groove = c.surfaceDim
     Box(
-        modifier = modifier.size(diameter)
-            .clayRaised(shape = CircleShape, depth = 12.dp, tint = c.surfaceContainer),
+        modifier = modifier.size(diameter),
         contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier.fillMaxSize().padding(10.dp).drawWithCache {
+            Modifier.fillMaxSize().padding(7.dp).drawWithCache {
                 val stroke = 11.dp.toPx()
                 val ringSize = Size(size.width - stroke, size.height - stroke)
                 val origin = Offset(stroke / 2f, stroke / 2f)
