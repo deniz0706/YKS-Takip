@@ -354,7 +354,6 @@ private fun PremiumStudyTabs(
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(YksTokens.Shape.input))
                     .then(
                         if (isSelected) Modifier.clayRaised(
                             shape = RoundedCornerShape(YksTokens.Shape.input), depth = 7.dp,
