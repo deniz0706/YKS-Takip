@@ -107,7 +107,7 @@ fun PremiumStatisticsScreen(
                 tiles = listOf(
                     PremiumStatData("TYT En İyi", Fmt.net(tytBest), "kişisel rekor", c.primary),
                     PremiumStatData("AYT En İyi", Fmt.net(aytBest), "kişisel rekor", c.secondary),
-                    PremiumStatData("OBP", obp?.let { it.toInt().toString() } ?: "—", "0–100", c.tertiary)
+                    PremiumStatData("OBP", obp?.let { String.format(java.util.Locale("tr", "TR"), "%.1f", it) } ?: "—", "0–100", c.tertiary)
                 )
             )
         }
