@@ -53,10 +53,10 @@ sealed class YksNavDestination {
 
 /** Bottom-nav level destinations (always visible in the shell). */
 val BOTTOM_NAV_DESTINATIONS = listOf(
-    YksNavDestination.Statistics,
     YksNavDestination.Home,
-    YksNavDestination.Exams,
     YksNavDestination.Study,
+    YksNavDestination.Exams,
+    YksNavDestination.Statistics,
     YksNavDestination.AiCoach,
     YksNavDestination.Settings,
 )
