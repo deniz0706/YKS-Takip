@@ -1,7 +1,8 @@
 package com.deniz0706.ykstakip.ui.home
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -334,11 +336,16 @@ private fun ClayNetCard(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    val reveal by animateFloatAsState(
-        targetValue = if (recent.size >= 2) 1f else 0f,
-        animationSpec = tween(durationMillis = 900),
-        label = "net-sparkline-reveal"
-    )
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(recent) {
+        reveal.snapTo(0f)
+        if (recent.size >= 2) {
+            reveal.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1600, easing = FastOutSlowInEasing)
+            )
+        }
+    }
     DashboardPanel(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -387,7 +394,7 @@ private fun ClayNetCard(
             Spacer(Modifier.height(14.dp))
             ClaySparkline(
                 values = recent,
-                reveal = reveal,
+                reveal = reveal.value,
                 color = c.primary,
                 modifier = Modifier.fillMaxWidth().height(196.dp)
             )
