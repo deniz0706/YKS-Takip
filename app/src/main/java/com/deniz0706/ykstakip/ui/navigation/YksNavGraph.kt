@@ -459,8 +459,8 @@ fun YksNavHost(
                         exams = homeUiState.exams
                     ).count { it.urgent }
                 },
-                learningDoneCount = homeUiState.learningDoneCount,
-                learningTotalCount = homeUiState.learningTotalCount,
+                learningDoneCount = learningOutcomes.count { it.completed },
+                learningTotalCount = learningOutcomes.size,
                 hasFocusSession = false,
                 daysLeft = homeUiState.daysLeft,
                 todayQuestions = studyDays.firstOrNull {
