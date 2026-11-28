@@ -597,6 +597,7 @@ fun YksNavHost(
                 plan = studyPlan,
                 initialSection = backStackEntry.arguments?.getString("section") ?: "today",
                 goal = studyGoal,
+                onStudyRefresh = { studyViewModel.refresh() },
                 exams = homeUiState.exams,
                 learningOutcomes = learningOutcomes,
                 learningQuestions = learningQuestions,
