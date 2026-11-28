@@ -1,56 +1,77 @@
 package com.deniz0706.ykstakip.ui.home
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.deniz0706.ykstakip.ui.components.DashboardRing
+import com.deniz0706.ykstakip.data.StudyRepository
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
-import com.deniz0706.ykstakip.ui.theme.clayCanvas
-import com.deniz0706.ykstakip.ui.theme.clayRaised
-import com.deniz0706.ykstakip.ui.theme.clayInset
-import com.deniz0706.ykstakip.ui.theme.YksMotion
+import com.deniz0706.ykstakip.ui.components.ClayDualRing
+import com.deniz0706.ykstakip.ui.components.DashboardMetric
+import com.deniz0706.ykstakip.ui.components.DashboardPanel
+import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.ui.theme.YksTokens
+import com.deniz0706.ykstakip.ui.theme.clayCanvas
+import com.deniz0706.ykstakip.ui.theme.clayEnter
+import com.deniz0706.ykstakip.ui.theme.clayFloat
+import com.deniz0706.ykstakip.ui.theme.clayInset
+import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.squishy
 import com.deniz0706.ykstakip.util.Fmt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** Premium home dashboard for YKS Takip 4.0. */
+private val GainColor = Color(0xFF3DDC97)
+
+/**
+ * Kokpit: the clay home screen. Every number comes from real data (exams, today's
+ * questions and goal, today's saved study minutes, days left to the exam).
+ */
 @Composable
 fun PremiumHomeDashboard(
     exams: List<Exam>,
@@ -67,18 +88,27 @@ fun PremiumHomeDashboard(
     targetAyt: Float? = null,
     daysLeftAyt: Long? = null
 ) {
-    val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
     var type by remember { mutableStateOf(ExamType.TYT) }
 
-    val all = remember(exams, type) {
-        exams.filter { it.type == type }.sortedBy { it.date }
+    val todayMinutes by produceState(0, todayQuestions) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                StudyRepository(context).get(java.time.LocalDate.now().toString())?.studyMinutes ?: 0
+            }.getOrDefault(0)
+        }
     }
+
+    val all = remember(exams, type) { exams.filter { it.type == type }.sortedBy { it.date } }
     val latest = all.lastOrNull()?.totalNet
     val previous = all.getOrNull(all.lastIndex - 1)?.totalNet
     val change = if (latest != null && previous != null) latest - previous else null
     val goal = if (type == ExamType.TYT) targetTyt else targetAyt
     val countdown = if (type == ExamType.TYT) daysLeft else daysLeftAyt
- 
+    val recent = remember(all) { all.takeLast(8).map { it.totalNet.toFloat() } }
+    val average = remember(all) { all.map { it.totalNet }.takeIf { it.isNotEmpty() }?.average() }
+    val best = remember(all) { all.maxOfOrNull { it.totalNet } }
+
     BoxWithConstraints(modifier = Modifier.clayCanvas()) {
         val tabletLayout = maxWidth >= 840.dp
         LazyVerticalGrid(
@@ -89,42 +119,68 @@ fun PremiumHomeDashboard(
                 vertical = YksTokens.Space.pageVertical
             ),
             horizontalArrangement = Arrangement.spacedBy(if (tabletLayout) 20.dp else 0.dp),
-            verticalArrangement = Arrangement.spacedBy(YksTokens.Space.section)
+            verticalArrangement = Arrangement.spacedBy(YksTokens.Space.section + 2.dp)
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                PremiumHeader(
+                ClayHeader(
                     countdown = countdown,
                     type = type,
-                    onTypeChange = { type = ExamType.valueOf(it) }
+                    onTypeChange = { type = it },
+                    modifier = Modifier.clayEnter(0)
                 )
             }
             item {
-                PremiumNetCard(
+                ClayHeroCard(
+                    todayQuestions = todayQuestions,
+                    dailyGoal = dailyGoal,
+                    todayMinutes = todayMinutes,
+                    modifier = Modifier.clayEnter(1)
+                )
+            }
+            item {
+                ClayNetCard(
+                    type = type,
                     latest = latest,
                     change = change,
                     goal = goal,
-                    type = type
+                    recent = recent,
+                    modifier = Modifier.clayEnter(2)
                 )
             }
             item {
-                PremiumTodayCard(
-                    todayQuestions = todayQuestions,
-                    dailyGoal = dailyGoal
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().clayEnter(3),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    DashboardMetric(
+                        label = "Ortalama",
+                        value = Fmt.net(average),
+                        detail = "${all.size} deneme",
+                        modifier = Modifier.weight(1f)
+                    )
+                    DashboardMetric(
+                        label = "Rekor",
+                        value = Fmt.net(best),
+                        detail = "en yüksek net",
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-             if (reviewAlertCount > 0 || aiCoachAdvice.isNotBlank()) {
+            if (reviewAlertCount > 0 || aiCoachAdvice.isNotBlank()) {
                 item {
-                    PremiumNextStepsCard(
+                    ClayNextStepsCard(
                         reviewAlertCount = reviewAlertCount,
                         learningDoneCount = learningDoneCount,
                         learningTotalCount = learningTotalCount,
                         aiCoachAdvice = aiCoachAdvice,
                         aiCoachDate = aiCoachDate,
-                        onOpenLearning = onOpenLearning
+                        onOpenLearning = onOpenLearning,
+                        modifier = Modifier.clayEnter(4)
                     )
                 }
             }
-             item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Spacer(modifier = Modifier.height(120.dp))
             }
         }
@@ -132,102 +188,84 @@ fun PremiumHomeDashboard(
 }
 
 @Composable
-private fun PremiumHeader(
+private fun ClayHeader(
     countdown: Long?,
     type: ExamType,
-    onTypeChange: (String) -> Unit
+    onTypeChange: (ExamType) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                Text("Kokpit", style = MaterialTheme.typography.headlineMedium, color = c.onSurface)
                 Text(
-                    text = "YKS Takip",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = c.onSurface
-                )
-                Text(
-                    text = "Sınav hazırlık kokpitin",
+                    "Sınav hazırlık kokpitin",
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurfaceVariant
                 )
             }
-            if (countdown != null && countdown >= 0) {
-                CountdownBox(countdown = countdown)
+            if (countdown != null && countdown >= 0L) {
+                ClayCountdownBubble(countdown)
             }
         }
-        ExamTypeToggle(
-            type = type,
-            onTypeChange = onTypeChange
+        ClayTypeToggle(type = type, onTypeChange = onTypeChange)
+    }
+}
+
+@Composable
+private fun ClayCountdownBubble(countdown: Long) {
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        modifier = Modifier
+            .clayFloat(amplitudeDp = 2f, periodMs = 2800)
+            .clayRaised(shape = shape, depth = 10.dp, tint = c.primaryContainer)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "$countdown",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = c.onPrimaryContainer
+        )
+        Text(
+            text = "gün kaldı",
+            style = MaterialTheme.typography.labelSmall,
+            color = c.onPrimaryContainer.copy(alpha = 0.8f)
         )
     }
 }
 
 @Composable
-private fun CountdownBox(countdown: Long) {
+private fun ClayTypeToggle(type: ExamType, onTypeChange: (ExamType) -> Unit) {
     val c = MaterialTheme.colorScheme
-    androidx.compose.foundation.layout.Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(YksTokens.Shape.input))
-            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.input), depth = 8.dp, tint = c.surfaceContainer)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "$countdown",
-                style = MaterialTheme.typography.headlineMedium,
-                color = c.onSurface
-            )
-            Text(
-                text = "gün kaldı",
-                style = MaterialTheme.typography.bodySmall,
-                color = c.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExamTypeToggle(
-    type: ExamType,
-    onTypeChange: (String) -> Unit
-) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        listOf("TYT", "AYT").forEach { t ->
-            val active = type.label == t
-            androidx.compose.foundation.layout.Box(
+    val shape = RoundedCornerShape(YksTokens.Shape.control + 4.dp)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(ExamType.TYT, ExamType.AYT).forEach { t ->
+            val active = type == t
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(YksTokens.Shape.control))
+                    .squishy(onClick = { onTypeChange(t) }, role = Role.Tab, pressedScaleX = 1.05f, pressedScaleY = 0.88f)
                     .then(
-                        if (active) Modifier.clayRaised(
-                            shape = RoundedCornerShape(YksTokens.Shape.control),
-                            depth = 7.dp,
-                            tint = c.primary
-                        ) else Modifier.clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
+                        if (active) Modifier.clayRaised(shape = shape, depth = 9.dp, tint = c.primary)
+                        else Modifier.clayInset(shape = shape)
                     )
-                    .clickable { onTypeChange(t) }
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = t,
+                    text = t.label,
                     color = if (active) c.onPrimary else c.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelLarge
                 )
             }
         }
@@ -235,255 +273,221 @@ private fun ExamTypeToggle(
 }
 
 @Composable
-private fun PremiumNetCard(
-    latest: Double?,
-    change: Double?,
-    goal: Float?,
-    type: ExamType
+private fun ClayHeroCard(
+    todayQuestions: Int,
+    dailyGoal: Int?,
+    todayMinutes: Int,
+    modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 7.dp),
-        shape = RoundedCornerShape(YksTokens.Shape.panel),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
-    ) {
-        androidx.compose.foundation.layout.Column(
-            modifier = Modifier.padding(YksTokens.Space.cardContent)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    val questionLabel = if (dailyGoal != null && dailyGoal > 0) "$todayQuestions/$dailyGoal" else "$todayQuestions"
+    val timeLabel = ClayHomeMath.formatStudyTime(todayMinutes)
+    DashboardPanel(modifier = modifier.fillMaxWidth(), accent = false) {
+        Text("Bugün", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            ClayDualRing(
+                outer = ClayHomeMath.fraction(todayQuestions, dailyGoal),
+                inner = ClayHomeMath.studyFraction(todayMinutes),
+                outerColor = c.primary,
+                innerColor = c.secondary,
+                modifier = Modifier.size(236.dp).clayFloat()
             ) {
-                Text(
-                    text = "${type.name} Net Özeti",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = c.onSurfaceVariant
-                )
-                goal?.let { g ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "Hedef: $g",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = questionLabel,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
                         color = c.primary
+                    )
+                    Text("soru", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "⏱ $timeLabel",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = c.secondary
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    AnimatedContent(
-                        targetState = latest ?: 0.0,
-                        transitionSpec = { fadeIn(tween(YksMotion.standardMs)) togetherWith fadeOut(tween(YksMotion.quickMs)) },
-                        label = "hero-net"
-                    ) { value ->
-                        Text(
-                            text = Fmt.net(value),
-                            style = MaterialTheme.typography.displayLarge,
-                            color = c.onSurface
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (change != null) {
-                        Text(
-                            text = if (change >= 0) "↗ ${Fmt.netWithSign(change)} net" else "↘ ${Fmt.netWithSign(change)} net",
-                            color = if (change >= 0) c.primary else MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    } else {
-                        Text("İlk denemeni ekle", color = c.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                DashboardRing(
-                    fraction = if (goal != null && goal > 0f) ((latest ?: 0.0) / goal).toFloat() else 0f,
-                    center = latest?.let { Fmt.net(it) } ?: "—",
-                    caption = if (goal != null) "net" else "başlangıç",
-                    diameter = 112.dp
-                )
-            }
+        }
+        if (dailyGoal == null || dailyGoal <= 0) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Günlük hedefini ayarlardan belirle.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
         }
     }
 }
 
 @Composable
-private fun PremiumTodayCard(
-    todayQuestions: Int,
-    dailyGoal: Int?
+private fun ClayNetCard(
+    type: ExamType,
+    latest: Double?,
+    change: Double?,
+    goal: Float?,
+    recent: List<Float>,
+    modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(YksTokens.Shape.panel))
-            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp,
-                tint = c.surfaceContainer)
-            .padding(YksTokens.Space.cardContent),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        DailyGoalRing(
-            questions = todayQuestions,
-            goal = dailyGoal
-        )
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center
+    val reveal by animateFloatAsState(
+        targetValue = if (recent.size >= 2) 1f else 0f,
+        animationSpec = tween(durationMillis = 900),
+        label = "net-sparkline-reveal"
+    )
+    DashboardPanel(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Bugünkü ilerleme",
-                style = MaterialTheme.typography.labelLarge,
-                color = c.onSurface
+            Text("${type.name} Net Özeti", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+            goal?.let { g ->
+                Text("Hedef: $g", style = MaterialTheme.typography.labelMedium, color = c.primary)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                AnimatedContent(
+                    targetState = latest ?: 0.0,
+                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) },
+                    label = "hero-net"
+                ) { value ->
+                    Text(Fmt.net(value), style = MaterialTheme.typography.displayLarge, color = c.onSurface)
+                }
+                Spacer(Modifier.height(8.dp))
+                if (change != null) {
+                    Text(
+                        text = if (change >= 0) "↗ ${Fmt.netWithSign(change)} net" else "↘ ${Fmt.netWithSign(change)} net",
+                        color = if (change >= 0) GainColor else c.error,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    Text("İlk denemeni ekle", color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            DashboardRing(
+                fraction = if (goal != null && goal > 0f) ((latest ?: 0.0) / goal).toFloat() else 0f,
+                center = latest?.let { Fmt.net(it) } ?: "—",
+                caption = if (goal != null) "net" else "başlangıç",
+                diameter = 112.dp
             )
-            Spacer(modifier = Modifier.height(5.dp))
+        }
+        if (recent.size >= 2) {
+            Spacer(Modifier.height(14.dp))
+            ClaySparkline(
+                values = recent,
+                reveal = reveal,
+                color = c.primary,
+                modifier = Modifier.fillMaxWidth().height(80.dp)
+            )
             Text(
-                text = if (dailyGoal != null && dailyGoal > 0) "$todayQuestions / $dailyGoal soru" else "$todayQuestions soru",
-                style = MaterialTheme.typography.bodyMedium,
+                "Son ${recent.size} deneme",
+                style = MaterialTheme.typography.labelSmall,
                 color = c.onSurfaceVariant
             )
-            if (dailyGoal == null || dailyGoal <= 0) {
-                Text(
-                    text = "Hedef ayarlanmadı",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.onSurfaceVariant
-                )
+        }
+    }
+}
+
+@Composable
+private fun ClaySparkline(values: List<Float>, reveal: Float, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        if (values.size < 2) return@Canvas
+        val low = values.minOrNull() ?: 0f
+        val high = values.maxOrNull() ?: 1f
+        val spread = (high - low).coerceAtLeast(1f)
+        val inset = 6.dp.toPx()
+        val chartWidth = (size.width - inset * 2).coerceAtLeast(1f)
+        val chartHeight = (size.height - inset * 2).coerceAtLeast(1f)
+        val points = values.mapIndexed { index, value ->
+            Offset(
+                x = inset + chartWidth * index / values.lastIndex.toFloat(),
+                y = inset + chartHeight * (1f - (value - low) / spread)
+            )
+        }
+        val curve = Path().apply {
+            moveTo(points.first().x, points.first().y)
+            for (index in 0 until points.lastIndex) {
+                val current = points[index]
+                val next = points[index + 1]
+                val controlX = (current.x + next.x) / 2f
+                cubicTo(controlX, current.y, controlX, next.y, next.x, next.y)
             }
         }
-     }
-}
-
-@Composable
-private fun DailyGoalRing(
-    questions: Int,
-    goal: Int?
-) {
-    val progress = if (goal != null && goal > 0) {
-        (questions.coerceAtLeast(0).toFloat() / goal.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    DashboardRing(
-        fraction = progress,
-        center = if (goal != null && goal > 0) "${(progress * 100).toInt()}%" else "—",
-        caption = "HEDEF",
-        diameter = 88.dp
-    )
-}
-
-@Composable
-private fun PremiumStatColumn(
-    label: String,
-    value: String,
-    detail: String,
-    modifier: Modifier = Modifier
-) {
-    val c = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(YksTokens.Shape.panel))
-            .background(c.surfaceContainer)
-            .padding(YksTokens.Space.cardContent)
-    ) {
-        Text(text = label, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(text = value, style = MaterialTheme.typography.headlineMedium, color = c.onSurface)
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(text = detail, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun PremiumActionColumn(
-    label: String,
-    actionText: String,
-    accent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val c = MaterialTheme.colorScheme
-    androidx.compose.foundation.layout.Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(YksTokens.Shape.panel))
-            .background(c.surfaceContainer)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = accent
+        val area = Path().apply {
+            addPath(curve)
+            lineTo(points.last().x, size.height)
+            lineTo(points.first().x, size.height)
+            close()
+        }
+        clipRect(right = inset + chartWidth * reveal) {
+            drawPath(
+                path = area,
+                brush = Brush.verticalGradient(
+                    colors = listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0.02f)),
+                    startY = 0f,
+                    endY = size.height
+                )
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = actionText,
-                style = MaterialTheme.typography.bodySmall,
-                color = accent
+            drawPath(
+                path = curve,
+                color = Color.Black.copy(alpha = 0.25f),
+                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
             )
+            drawPath(path = curve, color = color, style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round))
+            drawCircle(color = color, radius = 5.dp.toPx(), center = points.last())
+            drawCircle(color = Color.White.copy(alpha = 0.7f), radius = 1.8.dp.toPx(),
+                center = points.last() + Offset(-1.5.dp.toPx(), -1.5.dp.toPx()))
         }
     }
 }
 
 @Composable
-private fun PremiumNextStepsCard(
+private fun ClayNextStepsCard(
     reviewAlertCount: Int,
     learningDoneCount: Int,
     learningTotalCount: Int,
     aiCoachAdvice: String,
     aiCoachDate: String,
-    onOpenLearning: (String, String) -> Unit
+    onOpenLearning: (String, String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 7.dp),
-        shape = RoundedCornerShape(YksTokens.Shape.panel),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
-    ) {
-        androidx.compose.foundation.layout.Column(
-            modifier = Modifier.padding(YksTokens.Space.cardContent)
-        ) {
-            Text(
-                text = "Sıradaki Adımlar",
-                style = MaterialTheme.typography.labelLarge,
-                color = c.onSurfaceVariant
+    DashboardPanel(modifier = modifier.fillMaxWidth()) {
+        Text("Sıradaki Adımlar", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        if (reviewAlertCount > 0) {
+            ClayActionRow(
+                glyph = "↻",
+                title = "Tekrar önerileri ($reviewAlertCount)",
+                subtitle = "$learningDoneCount/$learningTotalCount kazanım tamamlandı",
+                accent = c.secondary,
+                onClick = { onOpenLearning("TYT", "") }
             )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (reviewAlertCount > 0) {
-                PremiumActionRowItem(
-                    glyph = "↻",
-                    title = "Tekrar önerileri ($reviewAlertCount)",
-                    subtitle = "$learningDoneCount/$learningTotalCount kazanım tamamlandı",
-                    accent = c.secondary,
-                    onClick = { onOpenLearning("TYT", "") }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            if (aiCoachAdvice.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+        }
+        if (aiCoachAdvice.isNotBlank()) {
+            Text(
+                text = aiCoachAdvice,
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (aiCoachDate.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = aiCoachAdvice,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = c.onSurface,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (aiCoachAdvice.isNotBlank() && aiCoachDate.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Son değerlendirme · $aiCoachDate",
+                    "Son değerlendirme · $aiCoachDate",
                     style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant
                 )
@@ -493,33 +497,23 @@ private fun PremiumNextStepsCard(
 }
 
 @Composable
-private fun PremiumActionRowItem(
-    glyph: String,
-    title: String,
-    subtitle: String,
-    accent: Color,
-    onClick: () -> Unit
-) {
+private fun ClayActionRow(glyph: String, title: String, subtitle: String, accent: Color, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(YksTokens.Shape.card)
     Row(
-        modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(YksTokens.Shape.control))
-            .background(c.surfaceContainer)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .squishy(onClick = onClick, pressedScaleX = 1.03f, pressedScaleY = 0.93f)
+            .clayInset(shape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(text = glyph, style = MaterialTheme.typography.titleLarge, color = accent)
+        Text(glyph, style = MaterialTheme.typography.titleLarge, color = accent)
         Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.onSurface)
             Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.onSurface,
-                fontWeight = FontWeight.Medium
-            )
-            Text(
-                text = subtitle,
+                subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
                 lineHeight = 18.sp
@@ -527,4 +521,3 @@ private fun PremiumActionRowItem(
         }
     }
 }
-
