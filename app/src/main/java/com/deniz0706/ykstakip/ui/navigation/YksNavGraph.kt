@@ -589,7 +589,7 @@ fun YksNavHost(
                 plan = studyPlan,
                 initialSection = backStackEntry.arguments?.getString("section") ?: "today",
                 goal = studyGoal,
-                exams = statsExams,
+                exams = homeUiState.exams,
                 learningOutcomes = learningOutcomes,
                 learningQuestions = learningQuestions,
                 learningField = AppSettings.getLearningField(appContext),
