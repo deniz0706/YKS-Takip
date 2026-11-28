@@ -278,9 +278,8 @@ private fun PremiumThemeChip(
     val c = colorScheme
     androidx.compose.foundation.layout.Column(
         modifier = modifier
-            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.input), depth = 5.dp,
+            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.input), depth = 7.dp,
                 tint = if (isSelected) c.primaryContainer else c.surfaceContainer)
-            .clip(RoundedCornerShape(YksTokens.Shape.input))
             .clickable { onSelect() }
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
