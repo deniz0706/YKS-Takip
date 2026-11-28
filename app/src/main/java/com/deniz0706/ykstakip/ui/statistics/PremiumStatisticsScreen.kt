@@ -230,7 +230,7 @@ private fun PremiumTargetsCard(
     Card(
         modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
@@ -354,7 +354,7 @@ private fun PremiumRecentTrendCard(exams: List<Exam>) {
     Card(
         modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
