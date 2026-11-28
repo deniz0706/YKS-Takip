@@ -605,6 +605,24 @@ fun YksNavHost(
                 initialSection = backStackEntry.arguments?.getString("section") ?: "today",
                 goal = studyGoal,
                 onStudyRefresh = { studyViewModel.refresh() },
+                onImportErrorSuggestion = { suggestion ->
+                    val outcomeId = suggestion.linkedOutcomeId ?: learningRepository.addOutcome(
+                        suggestion.examType,
+                        suggestion.examSubject,
+                        suggestion.topic,
+                        suggestion.topic
+                    ).id
+                    learningRepository.addQuestion(
+                        outcomeId = outcomeId,
+                        title = suggestion.topic,
+                        notes = "[deneme-kaynak:${suggestion.sourceKey}]\n" +
+                            "Deneme: ${suggestion.examTitle} · ${suggestion.examDate}\n" +
+                            "Yanlış: ${suggestion.wrongCount} · Boş: ${suggestion.blankCount}",
+                        status = com.deniz0706.ykstakip.domain.model.QuestionStatus.GERI_DON
+                    )
+                    learningRepository.requestReview(outcomeId)
+                    refreshLearningData()
+                },
                 exams = homeUiState.exams,
                 learningOutcomes = learningOutcomes,
                 learningQuestions = learningQuestions,
