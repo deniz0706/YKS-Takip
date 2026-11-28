@@ -68,9 +68,6 @@ fun PremiumStatisticsScreen(
     val aytAverage = remember(aytExams) {
         if (aytExams.isNotEmpty()) aytExams.map { it.totalNet }.average() else 0.0
     }
-    val overallAverage = remember(exams) {
-        if (exams.isNotEmpty()) exams.map { it.totalNet }.average() else 0.0
-    }
     val tytBest = remember(tytExams) { tytExams.maxOfOrNull { it.totalNet } }
     val aytBest = remember(aytExams) { aytExams.maxOfOrNull { it.totalNet } }
 
@@ -95,7 +92,7 @@ fun PremiumStatisticsScreen(
         item {
             PremiumStatGrid(
                 tiles = listOf(
-                    PremiumStatData("Genel Ortalama", Fmt.net(overallAverage), "tüm sınavlar", c.primary),
+                    PremiumStatData("Toplam Deneme", exams.size.toString(), "kayıtlı sınav", c.primary),
                     PremiumStatData("TYT Ortalama", Fmt.net(tytAverage), "${tytExams.size} deneme", c.secondary),
                     PremiumStatData("AYT Ortalama", Fmt.net(aytAverage), "${aytExams.size} deneme", c.tertiary)
                 )
@@ -355,12 +352,11 @@ private fun PremiumProgressTile(
 @Composable
 private fun PremiumRecentTrendCard(exams: List<Exam>) {
     val c = MaterialTheme.colorScheme
-    var selectedFilter by remember { mutableStateOf("Tümü") }
+    var selectedFilter by remember { mutableStateOf("TYT") }
     val filteredExams = remember(exams, selectedFilter) {
         when (selectedFilter) {
-            "TYT" -> exams.filter { it.type == ExamType.TYT }
             "AYT" -> exams.filter { it.type == ExamType.AYT }
-            else -> exams
+            else -> exams.filter { it.type == ExamType.TYT }
         }
     }
     Card(
@@ -380,7 +376,7 @@ private fun PremiumRecentTrendCard(exams: List<Exam>) {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Tümü", "TYT", "AYT").forEach { filter ->
+                listOf("TYT", "AYT").forEach { filter ->
                     FilterChip(
                         selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
