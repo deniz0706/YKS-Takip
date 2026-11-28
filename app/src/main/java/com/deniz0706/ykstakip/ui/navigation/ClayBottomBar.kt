@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -89,14 +90,20 @@ private fun ClayNavItem(
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(22.dp)
     val bounce by animateFloatAsState(
-        targetValue = if (selected) 1.22f else 1f,
-        animationSpec = spring(dampingRatio = 0.35f, stiffness = 320f),
+        targetValue = if (selected) 1.16f else 1f,
+        animationSpec = spring(dampingRatio = 0.34f, stiffness = 300f),
         label = "nav-icon-bounce"
+    )
+    val lift by animateDpAsState(
+        targetValue = if (selected) (-3).dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.42f, stiffness = 360f),
+        label = "nav-item-lift"
     )
     Column(
         modifier = modifier.padding(horizontal = 1.dp)
+            .graphicsLayer { translationY = lift.toPx() }
             .squishy(onClick = onClick, role = Role.Tab, pressedScaleX = 1.06f, pressedScaleY = 0.88f)
-            .then(if (selected) Modifier.clayInset(shape) else Modifier)
+            .then(if (selected) Modifier.clayRaised(shape, depth = 8.dp, tint = c.primaryContainer) else Modifier)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
