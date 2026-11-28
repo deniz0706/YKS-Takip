@@ -57,7 +57,6 @@ import com.deniz0706.ykstakip.domain.model.QuestionStatus
 import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.domain.model.StudyPlanItem
 import com.deniz0706.ykstakip.ui.theme.YksTokens
-import com.deniz0706.ykstakip.ui.components.NetTrendChart
 import com.deniz0706.ykstakip.util.Fmt
 import com.deniz0706.ykstakip.util.ReviewAdvisor
 import com.deniz0706.ykstakip.util.ExamErrorNotebook
@@ -98,9 +97,7 @@ fun PremiumStudyScreen(
     onDeletePlan: (StudyPlanItem) -> Unit,
     initialSection: String = "today",
     onStudyRefresh: () -> Unit = {},
-    onImportErrorSuggestion: (ExamErrorNotebook.Suggestion) -> Unit = {},
-    targetTyt: Float? = null,
-    targetAyt: Float? = null
+    onImportErrorSuggestion: (ExamErrorNotebook.Suggestion) -> Unit = {}
 ) {
     val c = MaterialTheme.colorScheme
     var section by remember(initialSection) { mutableStateOf(initialSection) }
@@ -227,9 +224,6 @@ fun PremiumStudyScreen(
                     PremiumAnalysisSection(
                         days = days,
                         goal = goal,
-                        exams = exams,
-                        targetTyt = targetTyt,
-                        targetAyt = targetAyt,
                         onEditDay = { date ->
                             selectedDate = date
                             showDayEditor = true
@@ -779,16 +773,9 @@ private fun PremiumLearningRow(
 private fun PremiumAnalysisSection(
     days: List<StudyDay>,
     goal: Int?,
-    exams: List<Exam>,
-    targetTyt: Float?,
-    targetAyt: Float?,
     onEditDay: (String) -> Unit
 ) {
     val c = MaterialTheme.colorScheme
-    var selectedExamType by remember { mutableStateOf(ExamType.TYT) }
-    val selectedExams = remember(exams, selectedExamType) {
-        exams.filter { it.type == selectedExamType }.sortedBy { it.date }
-    }
     val totalDays = days.size
     val totalMinutes = days.sumOf { it.studyMinutes }
     val totalQuestions = days.sumOf { it.questionCount }
@@ -834,24 +821,6 @@ private fun PremiumAnalysisSection(
             )
         }
         Spacer(modifier = Modifier.height(YksTokens.Space.md))
-        Text("Deneme net gelişimi", style = MaterialTheme.typography.titleMedium,
-            color = c.onSurface, fontWeight = FontWeight.SemiBold)
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            ExamType.values().forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = selectedExamType == option,
-                    onClick = { selectedExamType = option },
-                    shape = SegmentedButtonDefaults.itemShape(index, ExamType.values().size),
-                    label = { Text(option.label) }
-                )
-            }
-        }
-        NetTrendChart(
-            values = selectedExams.map { it.totalNet },
-            labels = selectedExams.map { it.title },
-            target = if (selectedExamType == ExamType.TYT) targetTyt else targetAyt,
-            modifier = Modifier.fillMaxWidth()
-        )
         StudyActivityHeatmap(
             days = days,
             onEditDay = onEditDay,
