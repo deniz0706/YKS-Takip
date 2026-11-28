@@ -671,7 +671,9 @@ private fun PremiumPerformanceCard(
         label = "performance-chart-reveal"
     )
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clayRaised(
+            shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp, tint = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
