@@ -7,6 +7,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -31,9 +34,25 @@ fun Modifier.clayRaised(shape: Shape = RoundedCornerShape(YksTokens.Shape.panel)
     val softShadow = tones.shadow.copy(alpha = tones.shadow.alpha * 0.72f)
     val domeTop = lerp(tint ?: colors.surfaceContainerLow, Color.White, if (colors.background.luminance() < 0.5f) 0.025f else 0.14f)
     val domeBottom = lerp(tint ?: colors.surfaceContainerLow, Color.Black, if (colors.background.luminance() < 0.5f) 0.075f else 0.018f)
-    return this.shadow((depth * 0.72f).coerceAtLeast(2.dp), shape, clip = false,
+    val ambientShadow = tones.shadow.copy(alpha = tones.shadow.alpha * 0.42f)
+    return this
+        .shadow((depth * 0.92f).coerceAtLeast(2.dp), shape, clip = false,
+            ambientColor = ambientShadow, spotColor = ambientShadow)
+        .shadow((depth * 0.38f).coerceAtLeast(1.dp), shape, clip = false,
             ambientColor = softShadow, spotColor = softShadow)
         .background(Brush.verticalGradient(listOf(domeTop, tones.top, domeBottom)), shape)
+        .clip(shape)
+        .drawWithCache {
+            val softHighlight = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.15f), Color.Transparent),
+                center = Offset(size.width * 0.20f, size.height * 0.04f),
+                radius = size.maxDimension * 1.05f
+            )
+            onDrawWithContent {
+                drawContent()
+                drawRect(brush = softHighlight)
+            }
+        }
 }
 
 @Composable
