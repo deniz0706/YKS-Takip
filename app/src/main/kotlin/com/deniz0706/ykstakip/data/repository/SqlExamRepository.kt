@@ -12,9 +12,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import com.squareup.sqldelight.coroutines.asFlow
-import com.squareup.sqldelight.coroutines.mapToList
-import com.squareup.sqldelight.coroutines.mapToOneOrNull
+import com.squareup.sqldelight.Query
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
 
 class SqlExamRepository(private val context: Context) : ExamRepository {
     private val db = DatabaseHolder.get(context)
@@ -22,11 +24,19 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
     // SQLDelight query flows re-emit whenever the observed exams table changes.
     // A plain flow { emit(query.executeAsList()) } only publishes once and leaves
     // Home, Statistics and other consumers permanently stale after the first load.
-    override fun getAllExams(): Flow<List<Exam>> =
-        db.examQueriesQueries.selectAllExams()
-            .asFlow()
-            .mapToList(Dispatchers.IO)
-            .map { rows ->
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun getAllExams(): Flow<List<Exam>> {
+        val query = db.examQueriesQueries.selectAllExams()
+        return callbackFlow {
+            val listener = object : Query.Listener {
+                override fun queryResultsChanged() {
+                    trySend(query.executeAsList())
+                }
+            }
+            query.addListener(listener)
+            trySend(query.executeAsList())
+            awaitClose { query.removeListener(listener) }
+        }.flowOn(Dispatchers.IO).map { rows ->
                 withContext(Dispatchers.IO) {
                     rows.map { row ->
                         val subjects = db.examQueriesQueries
@@ -54,12 +64,21 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
                     }
                 }
             }
+    }
 
-    override fun getExamById(id: Long): Flow<Exam?> =
-        db.examQueriesQueries.selectExamById(id)
-            .asFlow()
-            .mapToOneOrNull(Dispatchers.IO)
-            .map { row ->
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun getExamById(id: Long): Flow<Exam?> {
+        val query = db.examQueriesQueries.selectExamById(id)
+        return callbackFlow {
+            val listener = object : Query.Listener {
+                override fun queryResultsChanged() {
+                    trySend(query.executeAsOneOrNull())
+                }
+            }
+            query.addListener(listener)
+            trySend(query.executeAsOneOrNull())
+            awaitClose { query.removeListener(listener) }
+        }.flowOn(Dispatchers.IO).map { row ->
                 withContext(Dispatchers.IO) {
                     row?.let {
                         val subjects = db.examQueriesQueries
@@ -87,6 +106,7 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
                     }
                 }
             }
+    }
 
     override suspend fun saveExam(exam: Exam) = withContext(Dispatchers.IO) {
         LegacyDataMigrator.ensureMigrationReadyForWrites(context)
