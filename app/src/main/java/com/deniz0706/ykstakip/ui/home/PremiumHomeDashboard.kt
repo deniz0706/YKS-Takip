@@ -87,7 +87,7 @@ fun PremiumHomeDashboard(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ClayPill("+ Soru Ekle", onOpenStudy, Modifier.weight(1f))
+                    ClayPill("+ Soru Ekle", { onOpenLearning("TYT", "") }, Modifier.weight(1f))
                     ClayPill("+ Deneme Gir", { onNewExam(ExamType.TYT) }, Modifier.weight(1f))
                     ClayPill("+ Hata Kaydet", { onOpenLearning("TYT", "") }, Modifier.weight(1f))
                 }
