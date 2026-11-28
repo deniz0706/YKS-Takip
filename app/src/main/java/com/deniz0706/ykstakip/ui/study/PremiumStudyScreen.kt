@@ -355,7 +355,12 @@ private fun PremiumStudyTabs(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(YksTokens.Shape.input))
-                    .background(if (isSelected) c.primaryContainer else c.surfaceContainer)
+                    .then(
+                        if (isSelected) Modifier.clayRaised(
+                            shape = RoundedCornerShape(YksTokens.Shape.input), depth = 7.dp,
+                            tint = c.primaryContainer
+                        ) else Modifier.clayInset(shape = RoundedCornerShape(YksTokens.Shape.input))
+                    )
                     .clickable { onSelect(key) }
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
