@@ -78,7 +78,7 @@ fun destinationIcon(destination: YksNavDestination): String = when (destination)
     YksNavDestination.Statistics -> "▥"
     YksNavDestination.Study -> "◷"
     YksNavDestination.AiCoach -> "✧"
-    YksNavDestination.Settings -> "⚙"
+    YksNavDestination.Settings -> "≡"
     is YksNavDestination.ExamDetail -> "⌕"
 }
 
