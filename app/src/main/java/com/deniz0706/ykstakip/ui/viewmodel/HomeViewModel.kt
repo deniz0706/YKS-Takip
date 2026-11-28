@@ -62,7 +62,7 @@ class HomeViewModel(
                     val change = if (latest != null && previous != null) latest - previous else null
 
                     _uiState.value = _uiState.value.copy(
-                        exams = filtered,
+                        exams = allExams.sortedBy { it.date },
                         selectedType = type,
                         latestNet = latest,
                         netChange = change,
