@@ -138,8 +138,10 @@ fun PremiumAiCoachScreen(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = c.surface
+            modifier = Modifier.fillMaxWidth().clayRaised(
+                shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp, tint = c.surfaceContainer
+            ),
+            color = Color.Transparent
         ) {
             Column(
                 modifier = Modifier
@@ -339,8 +341,11 @@ private fun PremiumMessageBubble(
         }
         Column(
             Modifier
-                .background(bg)
-                .clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
+                .then(
+                    if (isUser) Modifier.clayRaised(
+                        shape = RoundedCornerShape(YksTokens.Shape.control), depth = 7.dp, tint = bg
+                    ) else Modifier.clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
+                )
                 .clip(RoundedCornerShape(YksTokens.Shape.control))
                 .padding(horizontal = 12.dp, vertical = 10.dp)
                 .widthIn(max = if (isUser) 260.dp else Dp.Unspecified)
