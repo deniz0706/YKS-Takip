@@ -2,6 +2,7 @@ package com.deniz0706.ykstakip.ui.history
 
 import com.deniz0706.ykstakip.ui.theme.clayCanvas
 import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayEnter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -200,7 +201,7 @@ private fun PremiumActionCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp)
+            .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -243,7 +244,7 @@ private fun PremiumEmptyState(
 ) {
     val c = colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
@@ -284,7 +285,7 @@ private fun PremiumExamCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.card), depth = 9.dp)
+            .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.card), depth = 9.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(YksTokens.Shape.card),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
