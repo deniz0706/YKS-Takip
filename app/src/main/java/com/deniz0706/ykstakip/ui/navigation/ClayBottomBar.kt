@@ -71,7 +71,7 @@ private fun isSelected(current: YksNavDestination, destination: YksNavDestinatio
         (current is YksNavDestination.ExamDetail && destination == YksNavDestination.Exams)
 
 private fun shortLabel(destination: YksNavDestination): String = when (destination) {
-    YksNavDestination.Home -> "Kokpit"
+    YksNavDestination.Home -> "Ana Sayfa"
     YksNavDestination.Exams -> "Deneme"
     YksNavDestination.Statistics -> "Analiz"
     YksNavDestination.Study -> "Çalışma"
