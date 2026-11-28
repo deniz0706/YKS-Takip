@@ -106,8 +106,7 @@ fun PremiumStatisticsScreen(
             PremiumStatGrid(
                 tiles = listOf(
                     PremiumStatData("TYT En İyi", Fmt.net(tytBest), "kişisel rekor", c.primary),
-                    PremiumStatData("AYT En İyi", Fmt.net(aytBest), "kişisel rekor", c.secondary),
-                    PremiumStatData("OBP", obp?.let { String.format(java.util.Locale("tr", "TR"), "%.1f", it) } ?: "—", "0–100", c.tertiary)
+                    PremiumStatData("AYT En İyi", Fmt.net(aytBest), "kişisel rekor", c.secondary)
                 )
             )
         }
@@ -259,8 +258,9 @@ private fun PremiumTargetsCard(
             PremiumProgressGrid(
                 tiles = listOf(
                     PremiumProgressData("TYT Hedef Neti", tytAverage, targetTyt?.toDouble(), "net", "0–120", c.primary),
-                    PremiumProgressData("AYT Hedef Neti", aytAverage, targetAyt?.toDouble(), "net", "0–80", c.secondary),
-                    PremiumProgressData("OBP", obp ?: 0.0, null, "", "0–100", c.tertiary)
+                    PremiumProgressData("AYT Hedef Neti", aytAverage, targetAyt?.toDouble(), "net", "0–80", c.secondary)
+                ) + listOfNotNull(
+                    obp?.let { PremiumProgressData("OBP", it, null, "", "0–100", c.tertiary) }
                 )
             )
         }
