@@ -129,21 +129,22 @@ fun PremiumHomeDashboard(
                     modifier = Modifier.clayEnter(0)
                 )
             }
-            item {
-                ClayHeroCard(
-                    todayQuestions = todayQuestions,
-                    dailyGoal = dailyGoal,
-                    todayMinutes = todayMinutes,
-                    modifier = Modifier.clayEnter(1)
-                )
-            }
-            item {
+            // The net trend is the visual centerpiece of Home, not a buried statistic.
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 ClayNetCard(
                     type = type,
                     latest = latest,
                     change = change,
                     goal = goal,
                     recent = recent,
+                    modifier = Modifier.clayEnter(1)
+                )
+            }
+            item {
+                ClayHeroCard(
+                    todayQuestions = todayQuestions,
+                    dailyGoal = dailyGoal,
+                    todayMinutes = todayMinutes,
                     modifier = Modifier.clayEnter(2)
                 )
             }
@@ -388,10 +389,10 @@ private fun ClayNetCard(
                 values = recent,
                 reveal = reveal,
                 color = c.primary,
-                modifier = Modifier.fillMaxWidth().height(112.dp)
+                modifier = Modifier.fillMaxWidth().height(196.dp)
             )
             Text(
-                "Son ${recent.size} deneme",
+                "Son ${recent.size} deneme · Net gelişimi",
                 style = MaterialTheme.typography.labelSmall,
                 color = c.onSurfaceVariant
             )
@@ -434,7 +435,7 @@ private fun ClaySparkline(values: List<Float>, reveal: Float, color: Color, modi
             drawPath(
                 path = area,
                 brush = Brush.verticalGradient(
-                    colors = listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0.02f)),
+                    colors = listOf(color.copy(alpha = 0.42f), color.copy(alpha = 0.16f), color.copy(alpha = 0.015f)),
                     startY = 0f,
                     endY = size.height
                 )
@@ -442,23 +443,23 @@ private fun ClaySparkline(values: List<Float>, reveal: Float, color: Color, modi
             // Layered, rounded strokes create a soft raised silicone tube rather than a sharp line.
             drawPath(
                 path = curve,
-                color = Color.Black.copy(alpha = 0.13f),
-                style = Stroke(width = 15.dp.toPx(), cap = StrokeCap.Round)
+                color = Color.Black.copy(alpha = 0.20f),
+                style = Stroke(width = 25.dp.toPx(), cap = StrokeCap.Round)
             )
             drawPath(
                 path = curve,
-                color = color.copy(alpha = 0.42f),
-                style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                color = color.copy(alpha = 0.34f),
+                style = Stroke(width = 21.dp.toPx(), cap = StrokeCap.Round)
             )
             drawPath(
                 path = curve,
                 color = color,
-                style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 15.dp.toPx(), cap = StrokeCap.Round)
             )
             drawPath(
                 path = curve,
-                color = Color.White.copy(alpha = 0.38f),
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                color = Color.White.copy(alpha = 0.52f),
+                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
             )
             drawCircle(color = color.copy(alpha = 0.18f), radius = 10.dp.toPx(), center = points.last())
             drawCircle(color = color, radius = 6.dp.toPx(), center = points.last())
