@@ -9,6 +9,7 @@ on:
       - 'v3.0/ui-foundation'
       - 'integration/complete-mainline'
       - 'feat/4.0-*'
+      - '4.1/**'
       - 'main'
       - 'fix/*'
   pull_request:
