@@ -1,37 +1,44 @@
 package com.deniz0706.ykstakip.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.deniz0706.ykstakip.ui.theme.YksSpacing
 import com.deniz0706.ykstakip.ui.theme.YksShape
-import com.deniz0706.ykstakip.ui.theme.YksMotion
+import com.deniz0706.ykstakip.ui.theme.YksSpacing
 import com.deniz0706.ykstakip.ui.theme.YksText
-import com.deniz0706.ykstakip.ui.theme.clayRaised
 import com.deniz0706.ykstakip.ui.theme.clayInset
+import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.squishy
+import kotlin.math.cos
+import kotlin.math.sin
 
-/** Shared, borderless visual primitives used by every main screen. */
+/** Shared clay visual primitives used by every main screen. */
 @Composable
 fun DashboardPageHeader(eyebrow: String, title: String, subtitle: String, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -44,12 +51,19 @@ fun DashboardPageHeader(eyebrow: String, title: String, subtitle: String, modifi
     }
 }
 
+/** Raised clay panel. Pass [onClick] to make it squish like jelly when pressed. */
 @Composable
-fun DashboardPanel(modifier: Modifier = Modifier, accent: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun DashboardPanel(
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(YksShape.panel)
+    val base = if (onClick != null) modifier.squishy(onClick = onClick) else modifier
     Column(
-        modifier = modifier
+        modifier = base
             .clayRaised(shape = shape, depth = if (accent) 12.dp else 9.dp,
                 tint = if (accent) c.primaryContainer else c.surfaceContainerLow)
             .padding(YksSpacing.cardContent),
@@ -73,27 +87,28 @@ fun DashboardMetric(label: String, value: String, modifier: Modifier = Modifier,
     }
 }
 
+/** Squishy progress bar: a glossy jelly tube that springs to its value. */
 @Composable
 fun DashboardProgress(fraction: Float, modifier: Modifier = Modifier, foreground: Color = MaterialTheme.colorScheme.primary) {
-    val c = MaterialTheme.colorScheme
     val progress = remember { Animatable(0f) }
     val target = fraction.coerceIn(0f, 1f)
-    LaunchedEffect(target) { progress.animateTo(target, tween(YksMotion.progressMs)) }
+    LaunchedEffect(target) { progress.animateTo(target, spring(dampingRatio = 0.6f, stiffness = 90f)) }
     Box(
-        modifier.height(13.dp)
+        modifier.height(14.dp)
             .clayInset(shape = RoundedCornerShape(100.dp))
             .padding(2.dp)
             .drawWithCache {
-                val radius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
+                val radius = CornerRadius(size.height / 2f)
                 val fill = Brush.verticalGradient(listOf(foreground.copy(alpha = 0.78f), foreground,
                     foreground.copy(alpha = 0.82f)))
                 onDrawBehind {
-                    if (progress.value > 0f) {
-                        drawRoundRect(brush = fill,
-                            size = androidx.compose.ui.geometry.Size(size.width * progress.value, size.height),
-                            cornerRadius = radius)
-                        drawRoundRect(Color.White.copy(alpha = 0.22f),
-                            size = androidx.compose.ui.geometry.Size(size.width * progress.value, size.height * 0.28f),
+                    val shown = progress.value.coerceIn(0f, 1f)
+                    if (shown > 0f) {
+                        val width = (size.width * shown).coerceAtLeast(size.height)
+                        drawRoundRect(brush = fill, size = Size(width, size.height), cornerRadius = radius)
+                        drawRoundRect(Color.White.copy(alpha = 0.26f),
+                            topLeft = Offset(size.height * 0.25f, size.height * 0.12f),
+                            size = Size((width - size.height * 0.5f).coerceAtLeast(0f), size.height * 0.26f),
                             cornerRadius = radius)
                     }
                 }
@@ -101,41 +116,68 @@ fun DashboardProgress(fraction: Float, modifier: Modifier = Modifier, foreground
     )
 }
 
+/**
+ * One 3D jelly tube: groove, drop shadow, glow, gradient body, top gloss and a
+ * glossy end knob. Shadows always fall straight down in screen space.
+ */
+private fun DrawScope.clayTube(
+    origin: Offset,
+    ringSize: Size,
+    strokePx: Float,
+    progress: Float,
+    tubeBrush: Brush,
+    grooveColor: Color,
+    glow: Color,
+    pivot: Offset
+) {
+    val round = Stroke(strokePx, cap = StrokeCap.Round)
+    drawArc(Color.Black.copy(alpha = 0.20f), -90f, 360f, false,
+        topLeft = origin + Offset(0f, strokePx * 0.12f), size = ringSize, style = round)
+    drawArc(grooveColor, -90f, 360f, false, topLeft = origin, size = ringSize, style = round)
+    val sweep = (360f * progress).coerceIn(0f, 360f)
+    if (sweep < 0.5f) return
+    drawArc(glow.copy(alpha = 0.18f), -90f, sweep, false, topLeft = origin, size = ringSize,
+        style = Stroke(strokePx * 1.6f, cap = StrokeCap.Round))
+    drawArc(Color.Black.copy(alpha = 0.28f), -90f, sweep, false,
+        topLeft = origin + Offset(0f, strokePx * 0.18f), size = ringSize, style = round)
+    rotate(-90f, pivot) {
+        drawArc(tubeBrush, 0f, sweep, false, topLeft = origin, size = ringSize, style = round)
+    }
+    drawArc(Color.White.copy(alpha = 0.34f), -90f, sweep.coerceAtMost(140f), false,
+        topLeft = origin + Offset(0f, -strokePx * 0.14f), size = ringSize,
+        style = Stroke(strokePx * 0.24f, cap = StrokeCap.Round))
+    val angle = Math.toRadians((sweep - 90f).toDouble())
+    val radius = ringSize.width / 2f
+    val knob = Offset(pivot.x + radius * cos(angle).toFloat(), pivot.y + radius * sin(angle).toFloat())
+    drawCircle(Color.White.copy(alpha = 0.85f), radius = strokePx * 0.16f,
+        center = knob + Offset(-strokePx * 0.10f, -strokePx * 0.14f))
+}
+
+/** Single 3D jelly ring on a raised clay disc. The sweep springs with a little overshoot. */
 @Composable
 fun DashboardRing(fraction: Float, center: String, modifier: Modifier = Modifier, caption: String = "",
-    diameter: androidx.compose.ui.unit.Dp = 106.dp) {
+    diameter: Dp = 106.dp) {
     val c = MaterialTheme.colorScheme
     val progress = remember { Animatable(0f) }
     val target = fraction.coerceIn(0f, 1f)
-    LaunchedEffect(target) { progress.animateTo(target, tween(YksMotion.emphasisMs + YksMotion.progressMs)) }
-    val track = c.surfaceContainerHighest
+    LaunchedEffect(target) { progress.animateTo(target, spring(dampingRatio = 0.62f, stiffness = 70f)) }
+    val groove = c.surfaceDim
     Box(
         modifier = modifier.size(diameter)
             .clayRaised(shape = CircleShape, depth = 12.dp, tint = c.surfaceContainer),
         contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier.fillMaxSize().padding(10.dp)
-                .clayInset(shape = CircleShape)
-                .padding(5.dp)
-                .drawWithCache {
-                    val strokeWidth = 10.dp.toPx()
-                    val ringSize = androidx.compose.ui.geometry.Size(size.width - strokeWidth, size.height - strokeWidth)
-                    val origin = androidx.compose.ui.geometry.Offset(strokeWidth / 2f, strokeWidth / 2f)
-                    val style = Stroke(strokeWidth, cap = StrokeCap.Round)
-                    onDrawBehind {
-                        drawArc(Color.Black.copy(alpha = 0.10f), -90f, 360f, false,
-                            topLeft = origin.copy(y = origin.y + 1.5.dp.toPx()), size = ringSize, style = style)
-                        drawArc(track, -90f, 360f, false, topLeft = origin, size = ringSize, style = style)
-                        drawArc(brush = Brush.sweepGradient(listOf(c.secondary, c.primary, c.tertiary, c.primary)),
-                            startAngle = -90f, sweepAngle = 360f * progress.value, useCenter = false,
-                            topLeft = origin, size = ringSize, style = style)
-                        if (progress.value > 0f) drawArc(Color.White.copy(alpha = 0.30f), -90f,
-                            (360f * progress.value).coerceAtMost(110f), false,
-                            topLeft = origin.copy(y = origin.y - 1.dp.toPx()), size = ringSize,
-                            style = Stroke(strokeWidth * 0.22f, cap = StrokeCap.Round))
-                    }
+            Modifier.fillMaxSize().padding(10.dp).drawWithCache {
+                val stroke = 11.dp.toPx()
+                val ringSize = Size(size.width - stroke, size.height - stroke)
+                val origin = Offset(stroke / 2f, stroke / 2f)
+                val pivot = Offset(size.width / 2f, size.height / 2f)
+                val tube = Brush.sweepGradient(listOf(c.secondary, c.primary, c.tertiary, c.secondary), pivot)
+                onDrawBehind {
+                    clayTube(origin, ringSize, stroke, progress.value, tube, groove, c.primary, pivot)
                 }
+            }
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(center, style = YksText.smallNumber, color = c.onSurface)
@@ -144,7 +186,49 @@ fun DashboardRing(fraction: Float, center: String, modifier: Modifier = Modifier
     }
 }
 
- 
+/** Two concentric 3D jelly rings (outer + inner) with a content slot in the middle. */
+@Composable
+fun ClayDualRing(
+    outer: Float,
+    inner: Float,
+    outerColor: Color,
+    innerColor: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    val outerProgress = remember { Animatable(0f) }
+    val innerProgress = remember { Animatable(0f) }
+    LaunchedEffect(outer) { outerProgress.animateTo(outer.coerceIn(0f, 1f), spring(dampingRatio = 0.6f, stiffness = 70f)) }
+    LaunchedEffect(inner) { innerProgress.animateTo(inner.coerceIn(0f, 1f), spring(dampingRatio = 0.6f, stiffness = 70f)) }
+    val groove = c.surfaceDim
+    Box(
+        modifier = modifier.aspectRatio(1f).drawWithCache {
+            val dim = size.minDimension
+            val outerStroke = dim * 0.115f
+            val innerStroke = dim * 0.085f
+            val gap = dim * 0.05f
+            val pivot = Offset(size.width / 2f, size.height / 2f)
+            val outerDiameter = dim - outerStroke
+            val outerSize = Size(outerDiameter, outerDiameter)
+            val outerOrigin = Offset((size.width - outerDiameter) / 2f, (size.height - outerDiameter) / 2f)
+            val innerDiameter = dim - (outerStroke + gap + innerStroke / 2f) * 2f
+            val innerSize = Size(innerDiameter, innerDiameter)
+            val innerOrigin = Offset((size.width - innerDiameter) / 2f, (size.height - innerDiameter) / 2f)
+            val outerBrush = Brush.sweepGradient(
+                listOf(outerColor.copy(alpha = 0.70f), outerColor, outerColor.copy(alpha = 0.70f)), pivot)
+            val innerBrush = Brush.sweepGradient(
+                listOf(innerColor.copy(alpha = 0.70f), innerColor, innerColor.copy(alpha = 0.70f)), pivot)
+            onDrawBehind {
+                clayTube(outerOrigin, outerSize, outerStroke, outerProgress.value, outerBrush, groove, outerColor, pivot)
+                clayTube(innerOrigin, innerSize, innerStroke, innerProgress.value, innerBrush, groove, innerColor, pivot)
+            }
+        },
+        contentAlignment = Alignment.Center,
+        content = content
+    )
+}
+
 /** Shared section heading: consistent hierarchy across every main screen. */
 @Composable
 fun DashboardSectionHeading(
