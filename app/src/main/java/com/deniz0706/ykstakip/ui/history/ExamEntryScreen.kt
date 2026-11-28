@@ -44,10 +44,11 @@ import java.time.LocalDate
 fun ExamEntryScreen(
     onBack: () -> Unit,
     onSave: (Exam) -> Unit,
-    initialExam: Exam? = null
+    initialExam: Exam? = null,
+    initialType: ExamType = ExamType.TYT
 ) {
     val colors = MaterialTheme.colorScheme
-    var type by remember(initialExam) { mutableStateOf(initialExam?.type ?: ExamType.TYT) }
+    var type by remember(initialExam, initialType) { mutableStateOf(initialExam?.type ?: initialType) }
     var aytField by remember(initialExam) { mutableStateOf(initialExam?.aytField ?: AytField.SAYISAL) }
     var title by remember(initialExam) { mutableStateOf(initialExam?.title.orEmpty()) }
     var publisher by remember(initialExam) { mutableStateOf(initialExam?.publisher.orEmpty()) }
