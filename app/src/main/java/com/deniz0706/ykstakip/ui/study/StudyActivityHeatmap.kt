@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,9 +53,6 @@ fun StudyActivityHeatmap(
                 android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         }
     }
-    val normalText = colors.onSurface.toArgb()
-    val activeText = colors.onPrimary.toArgb()
-    val futureText = colors.onSurfaceVariant.toArgb()
     DashboardPanel(modifier) {
         Text("GÜNLÜK SORU GRAFİĞİ", color = colors.secondary,
             style = MaterialTheme.typography.labelSmall, letterSpacing = 1.2.sp)
