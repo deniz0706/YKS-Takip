@@ -24,8 +24,10 @@ class PremiumStatisticsScreenUiTest {
     @Test
     fun recent_trend_filter_shows_only_selected_exam_type() {
         val exams = listOf(
-            Exam(id = 1, title = "TYT Deneme", date = "2026-11-20", type = ExamType.TYT),
-            Exam(id = 2, title = "AYT Deneme", date = "2026-11-21", type = ExamType.AYT)
+            Exam(id = 1, title = "TYT Deneme 1", date = "2026-11-18", type = ExamType.TYT),
+            Exam(id = 2, title = "TYT Deneme 2", date = "2026-11-20", type = ExamType.TYT),
+            Exam(id = 3, title = "AYT Deneme 1", date = "2026-11-21", type = ExamType.AYT),
+            Exam(id = 4, title = "AYT Deneme 2", date = "2026-11-22", type = ExamType.AYT)
         )
 
         composeRule.setContent {
@@ -39,10 +41,14 @@ class PremiumStatisticsScreenUiTest {
             }
         }
 
+        composeRule.onNodeWithText("Toplam Deneme").assertExists()
+        composeRule.onNodeWithText("Genel Ortalama").assertDoesNotExist()
         composeRule.onNodeWithText("Son Denemeler").performScrollTo()
+        composeRule.onNodeWithText("Net gelişimi").assertExists()
         composeRule.onNodeWithText("AYT").performClick()
 
-        composeRule.onNodeWithText("AYT Deneme").assertExists()
-        composeRule.onNodeWithText("TYT Deneme").assertDoesNotExist()
+        composeRule.onNodeWithText("AYT Deneme 1").assertExists()
+        composeRule.onNodeWithText("TYT Deneme 1").assertDoesNotExist()
+        composeRule.onNodeWithText("Net gelişimi").assertExists()
     }
 }
