@@ -202,7 +202,7 @@ private fun PremiumActionCard(
             .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
@@ -244,7 +244,7 @@ private fun PremiumEmptyState(
     Card(
         modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.surfaceContainer)
     ) {
@@ -286,7 +286,7 @@ private fun PremiumExamCard(
             .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.card), depth = 9.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(YksTokens.Shape.card),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
