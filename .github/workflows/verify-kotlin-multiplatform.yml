@@ -5,6 +5,7 @@ on:
     branches:
       - '4.0/**'
       - '4.1/**'
+      - '4.2/**'
   pull_request:
     branches:
       - main
