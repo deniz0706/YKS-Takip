@@ -50,7 +50,6 @@ fun DashboardPanel(modifier: Modifier = Modifier, accent: Boolean = false, conte
     val shape = RoundedCornerShape(YksShape.panel)
     Column(
         modifier = modifier
-            .clip(shape)
             .clayRaised(shape = shape, depth = if (accent) 12.dp else 9.dp,
                 tint = if (accent) c.primaryContainer else c.surfaceContainerLow)
             .padding(YksSpacing.cardContent),
