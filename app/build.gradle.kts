@@ -114,7 +114,7 @@ dependencies {
     implementation("com.squareup.sqldelight:coroutines-extensions:1.5.5")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core:1.6.0")
     testImplementation("org.json:json:20260814")
     testImplementation("com.squareup.sqldelight:sqlite-driver:1.5.5")
