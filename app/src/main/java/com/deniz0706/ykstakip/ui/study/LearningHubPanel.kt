@@ -34,6 +34,7 @@ import com.deniz0706.ykstakip.ui.components.DashboardPanel
 import com.deniz0706.ykstakip.ui.components.DashboardProgress
 import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.util.ReviewSignal
+import com.deniz0706.ykstakip.util.ExamErrorNotebook
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,6 +45,8 @@ fun LearningHubPanel(
     outcomes: List<LearningOutcome>,
     questions: List<QuestionCard>,
     signals: List<ReviewSignal>,
+    errorSuggestions: List<ExamErrorNotebook.Suggestion> = emptyList(),
+    onImportErrorSuggestion: (ExamErrorNotebook.Suggestion) -> Unit = {},
     startingPane: String = "outcomes",
     startingExamType: String = "TYT",
     startingSubject: String = "",
@@ -212,6 +215,15 @@ fun LearningHubPanel(
                 }
                 Text("Konu başlıkları müfredat odaklıdır; eksik gördüğün konuyu ekleyebilirsin.",
                     color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        if (errorSuggestions.isNotEmpty()) {
+            item(key = "exam-error-notebook") {
+                ExamErrorNotebookPanel(
+                    suggestions = errorSuggestions,
+                    onImport = onImportErrorSuggestion,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
         if (actionFeedback != null) {
