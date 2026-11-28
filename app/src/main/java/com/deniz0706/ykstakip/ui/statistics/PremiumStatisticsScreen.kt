@@ -47,6 +47,7 @@ import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.ui.theme.YksTokens
+import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.util.Fmt
 
 /** Premium statistics and analytics screen for YKS Takip 4.0. */
@@ -145,7 +146,7 @@ private fun PremiumSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = YksText.pageTitle,
                 color = c.onSurface
             )
             Text(
