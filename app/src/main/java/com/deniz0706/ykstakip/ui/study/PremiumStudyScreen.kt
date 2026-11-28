@@ -57,6 +57,7 @@ import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.domain.model.StudyPlanItem
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.util.Fmt
+import com.deniz0706.ykstakip.util.ReviewAdvisor
 
 /** Premium study planning and tracking screen for YKS Takip 4.0. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,91 +102,120 @@ fun PremiumStudyScreen(
     var showDayEditor by remember { mutableStateOf(false) }
     val selectedDay = days.firstOrNull { it.date == selectedDate }
 
-    LazyColumn(
-        modifier = Modifier.clayCanvas(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            horizontal = YksTokens.Space.pageHorizontal,
-            vertical = YksTokens.Space.pageVertical
-        ),
-        verticalArrangement = Arrangement.spacedBy(YksTokens.Space.section)
-    ) {
-        // Header
-        item {
-            PremiumSectionHeader(
-                title = "Çalışma Günlüğü",
-                subtitle = "Günlük plan ve ilerleme",
-                colorScheme = c
-            )
-        }
-
-        // Tab navigation
-        item {
-            PremiumStudyTabs(
-                sections = listOf(
-                    "today" to "Bugün",
-                    "plan" to "Haftalık Plan",
-                    "learning" to "Öğrenme",
-                    "analysis" to "Analiz"
+    if (section == "learning") {
+        Column(modifier = Modifier.fillMaxSize().clayCanvas()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(
+                    horizontal = YksTokens.Space.pageHorizontal,
+                    vertical = YksTokens.Space.pageVertical
                 ),
-                selected = section,
-                onSelect = { section = it }
-            )
-        }
-
-        item { Spacer(modifier = Modifier.height(YksTokens.Space.md)) }
-
-        // Content
-        item {
-            if (section == "today") {
-                PremiumTodaySection(
-                    days = days,
-                    goal = goal,
-                    date = selectedDate,
-                    onEditToday = { showDayEditor = true },
-                    onPickDay = { showDatePicker = true }
+                verticalArrangement = Arrangement.spacedBy(YksTokens.Space.md)
+            ) {
+                PremiumSectionHeader(
+                    title = "Çalışma Günlüğü",
+                    subtitle = "Öğrenme merkezi · TYT ve AYT müfredatı",
+                    colorScheme = c
                 )
-            } else if (section == "plan") {
-                PremiumPlanSection(
-                    plan = plan,
-                    onAddPlan = onAddPlan,
-                    onEditPlan = onEditPlan,
-                    onTogglePlan = onTogglePlan,
-                    onDeletePlan = onDeletePlan,
-                    onOpenLearningFromPlan = onOpenLearningFromPlan
+                PremiumStudyTabs(
+                    sections = listOf(
+                        "today" to "Bugün",
+                        "plan" to "Haftalık Plan",
+                        "learning" to "Öğrenme",
+                        "analysis" to "Analiz"
+                    ),
+                    selected = section,
+                    onSelect = { section = it }
                 )
-            } else if (section == "learning") {
-                PremiumLearningSection(
+                TextButton(onClick = onRequestReviewNotifications) {
+                    Text("Tekrar bildirimlerini yenile")
+                }
+            }
+            LearningHubPanel(
+                outcomes = learningOutcomes,
+                questions = learningQuestions,
+                signals = ReviewAdvisor.recommendations(
                     outcomes = learningOutcomes,
                     questions = learningQuestions,
-                    field = learningField,
-                    onFieldChange = onLearningFieldChange,
-                    onComplete = onLearningComplete,
-                    onSubtopicComplete = onLearningSubtopicComplete,
-                    onWrong = onLearningWrong,
-                    onRequestReview = onLearningRequestReview,
-                    onReviewed = onLearningReviewed,
-                    onPostpone = onLearningPostpone,
-                    onCreate = onLearningCreate,
-                    onDelete = onLearningDelete,
-                    onQuestionCreate = onQuestionCreate,
-                    onQuestionDelete = onQuestionDelete,
-                    onQuestionReview = onQuestionReview,
-                    onQuestionUnsolved = onQuestionUnsolved,
-                    onQuestionCapture = onQuestionCapture,
-                    onQuestionGallery = onQuestionGallery,
-                    onQuestionPhotoRemove = onQuestionPhotoRemove,
-                    onRequestReviewNotifications = onRequestReviewNotifications
-                )
-            } else {
-                PremiumAnalysisSection(
-                    days = days,
-                    goal = goal,
                     exams = exams
+                ),
+                startingExamType = "TYT",
+                learningField = learningField,
+                onLearningFieldChange = onLearningFieldChange,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                onCompleted = onLearningComplete,
+                onSubtopicCompleted = onLearningSubtopicComplete,
+                onWrong = onLearningWrong,
+                onRequestReview = onLearningRequestReview,
+                onReviewed = onLearningReviewed,
+                onPostponeReview = onLearningPostpone,
+                onCreateOutcome = onLearningCreate,
+                onDeleteOutcome = onLearningDelete,
+                onCreateQuestion = onQuestionCreate,
+                onDeleteQuestion = onQuestionDelete,
+                onReviewQuestion = onQuestionReview,
+                onMarkUnsolved = onQuestionUnsolved,
+                onCapture = onQuestionCapture,
+                onGallery = onQuestionGallery,
+                onRemovePhoto = onQuestionPhotoRemove
+            )
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.clayCanvas(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                horizontal = YksTokens.Space.pageHorizontal,
+                vertical = YksTokens.Space.pageVertical
+            ),
+            verticalArrangement = Arrangement.spacedBy(YksTokens.Space.section)
+        ) {
+            item {
+                PremiumSectionHeader(
+                    title = "Çalışma Günlüğü",
+                    subtitle = "Günlük plan ve ilerleme",
+                    colorScheme = c
                 )
             }
+            item {
+                PremiumStudyTabs(
+                    sections = listOf(
+                        "today" to "Bugün",
+                        "plan" to "Haftalık Plan",
+                        "learning" to "Öğrenme",
+                        "analysis" to "Analiz"
+                    ),
+                    selected = section,
+                    onSelect = { section = it }
+                )
+            }
+            item { Spacer(modifier = Modifier.height(YksTokens.Space.md)) }
+            item {
+                if (section == "today") {
+                    PremiumTodaySection(
+                        days = days,
+                        goal = goal,
+                        date = selectedDate,
+                        onEditToday = { showDayEditor = true },
+                        onPickDay = { showDatePicker = true }
+                    )
+                } else if (section == "plan") {
+                    PremiumPlanSection(
+                        plan = plan,
+                        onAddPlan = onAddPlan,
+                        onEditPlan = onEditPlan,
+                        onTogglePlan = onTogglePlan,
+                        onDeletePlan = onDeletePlan,
+                        onOpenLearningFromPlan = onOpenLearningFromPlan
+                    )
+                } else {
+                    PremiumAnalysisSection(
+                        days = days,
+                        goal = goal,
+                        exams = exams
+                    )
+                }
+            }
+            item { Spacer(modifier = Modifier.height(120.dp)) }
         }
-
-        item { Spacer(modifier = Modifier.height(120.dp)) }
     }
 
     if (showDatePicker) {
