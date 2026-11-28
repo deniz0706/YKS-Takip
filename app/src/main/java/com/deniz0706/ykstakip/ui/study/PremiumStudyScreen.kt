@@ -219,7 +219,6 @@ fun PremiumStudyScreen(
                 } else {
                     PremiumAnalysisSection(
                         days = days,
-                        goal = goal,
                         onEditDay = { date ->
                             selectedDate = date
                             showDayEditor = true
@@ -768,7 +767,6 @@ private fun PremiumLearningRow(
 @Composable
 private fun PremiumAnalysisSection(
     days: List<StudyDay>,
-    goal: Int?,
     onEditDay: (String) -> Unit
 ) {
     val c = MaterialTheme.colorScheme
