@@ -174,24 +174,21 @@ private fun YksPhoneShell(
     context: Context,
     onDestinationChange: ((YksNavDestination) -> Unit)?
 ) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        bottomBar = {
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Full-bleed content remains behind the dock instead of being pushed above it.
+        YksNavHost(
+            navController = navController,
+            onDestinationChange = onDestinationChange,
+            context = context
+        )
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
             ClayBottomBar(
                 currentDestination = currentDestination,
                 onDestinationSelected = onDestinationSelected,
                 onQuickAdd = { navController.navigate("exams/new") }
-            )
-        }
-    ) { innerPadding ->
-        Surface(
-            modifier = Modifier.fillMaxSize().padding(bottom = innerPadding.calculateBottomPadding()),
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            YksNavHost(
-                navController = navController,
-                onDestinationChange = onDestinationChange,
-                context = context
             )
         }
     }
@@ -207,41 +204,32 @@ private fun YksTabletShell(
     context: Context,
     onDestinationChange: ((YksNavDestination) -> Unit)?
 ) {
-    val configuration = LocalConfiguration.current
-    val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        bottomBar = {
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Keep the app canvas edge-to-edge; individual screens own their internal spacing.
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize()
+                    .widthIn(max = YksTokens.Space.maxContentWidth)
+            ) {
+                YksNavHost(
+                    navController = navController,
+                    onDestinationChange = onDestinationChange,
+                    context = context
+                )
+            }
+        }
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
             ClayBottomBar(
                 currentDestination = currentDestination,
                 onDestinationSelected = onDestinationSelected,
                 onQuickAdd = { navController.navigate("exams/new") }
             )
-        }
-    ) { innerPadding ->
-        Surface(
-            modifier = Modifier.fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding()),
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(
-                    horizontal = if (isLandscape) YksTokens.Space.pageHorizontal else 12.dp,
-                    vertical = YksTokens.Space.pageVertical
-                ),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize()
-                        .widthIn(max = YksTokens.Space.maxContentWidth)
-                ) {
-                    YksNavHost(
-                        navController = navController,
-                        onDestinationChange = onDestinationChange,
-                        context = context
-                    )
-                }
-            }
         }
     }
 }
