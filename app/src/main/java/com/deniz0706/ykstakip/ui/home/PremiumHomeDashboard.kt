@@ -63,7 +63,6 @@ import com.deniz0706.ykstakip.util.Fmt
 fun PremiumHomeDashboard(
     exams: List<Exam>,
     onNewExam: (ExamType) -> Unit,
-    onOpenStudy: () -> Unit,
     onOpenAiCoach: () -> Unit,
     onOpenLearning: (String, String) -> Unit,
     aiCoachAdvice: String = "",
@@ -107,8 +106,6 @@ fun PremiumHomeDashboard(
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 PremiumHeader(
-                    todayQuestions = todayQuestions,
-                    dailyGoal = dailyGoal,
                     countdown = countdown,
                     type = type,
                     onTypeChange = { type = ExamType.valueOf(it) }
@@ -125,40 +122,20 @@ fun PremiumHomeDashboard(
             item {
                 PremiumTodayCard(
                     todayQuestions = todayQuestions,
-                    dailyGoal = dailyGoal,
-                    onOpenStudy = onOpenStudy,
-                    hasFocusSession = hasFocusSession
+                    dailyGoal = dailyGoal
                 )
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                PremiumActionRow(
-                    onNewExam = { onNewExam(type) },
-                    onOpenStudy = onOpenStudy,
-                    onOpenAiCoach = onOpenAiCoach,
-                    hasFocusSession = hasFocusSession
-                )
-            }
-            item {
+             item {
                 PremiumNextStepsCard(
                     reviewAlertCount = reviewAlertCount,
                     learningDoneCount = learningDoneCount,
                     learningTotalCount = learningTotalCount,
                     aiCoachAdvice = aiCoachAdvice,
                     aiCoachDate = aiCoachDate,
-                    onOpenLearning = onOpenLearning,
-                    onOpenAiCoach = onOpenAiCoach
+                    onOpenLearning = onOpenLearning
                 )
             }
-            item {
-                PremiumPerformanceCard(
-                    allCount = all.size,
-                    average = average,
-                    best = best,
-                    change = change,
-                    recentNets = all.takeLast(8).map { it.totalNet.toFloat() }
-                )
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
+             item(span = { GridItemSpan(maxLineSpan) }) {
                 Spacer(modifier = Modifier.height(120.dp))
             }
         }
@@ -167,8 +144,6 @@ fun PremiumHomeDashboard(
 
 @Composable
 private fun PremiumHeader(
-    todayQuestions: Int,
-    dailyGoal: Int?,
     countdown: Long?,
     type: ExamType,
     onTypeChange: (String) -> Unit
@@ -185,13 +160,12 @@ private fun PremiumHeader(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Bugün",
+                    text = "YKS Takip",
                     style = MaterialTheme.typography.headlineMedium,
                     color = c.onSurface
                 )
-                val goalText = dailyGoal?.let { "Günlük hedef: $it soru" } ?: "Hedefi ayarlayın"
                 Text(
-                    text = "$todayQuestions soru · $goalText",
+                    text = "Sınav hazırlık kokpitin",
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurfaceVariant
                 )
@@ -421,9 +395,7 @@ private fun PremiumActionButton(
 @Composable
 private fun PremiumTodayCard(
     todayQuestions: Int,
-    dailyGoal: Int?,
-    onOpenStudy: () -> Unit,
-    hasFocusSession: Boolean
+    dailyGoal: Int?
 ) {
     val c = MaterialTheme.colorScheme
     Row(
@@ -463,26 +435,7 @@ private fun PremiumTodayCard(
                 )
             }
         }
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(YksTokens.Shape.control))
-                .clickable(onClick = onOpenStudy)
-                .padding(horizontal = 10.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = if (hasFocusSession) "Devam" else "Başlat",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = c.primary
-            )
-            Text(
-                text = "Çalışma →",
-                style = MaterialTheme.typography.labelSmall,
-                color = c.onSurfaceVariant
-            )
-        }
-    }
+     }
 }
 
 @Composable
@@ -571,8 +524,7 @@ private fun PremiumNextStepsCard(
     learningTotalCount: Int,
     aiCoachAdvice: String,
     aiCoachDate: String,
-    onOpenLearning: (String, String) -> Unit,
-    onOpenAiCoach: () -> Unit
+    onOpenLearning: (String, String) -> Unit
 ) {
     val c = MaterialTheme.colorScheme
     Card(
@@ -601,13 +553,13 @@ private fun PremiumNextStepsCard(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            PremiumActionRowItem(
-                glyph = "✦",
-                title = "AI Koç ile konuş",
-                subtitle = if (aiCoachAdvice.isBlank()) "Denemelerinize göre kişisel öneri al." else aiCoachAdvice,
-                accent = c.primary,
-                onClick = onOpenAiCoach
-            )
+            if (aiCoachAdvice.isNotBlank()) {
+                Text(
+                    text = aiCoachAdvice,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.onSurface
+                )
+            }
             if (aiCoachAdvice.isNotBlank() && aiCoachDate.isNotBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
