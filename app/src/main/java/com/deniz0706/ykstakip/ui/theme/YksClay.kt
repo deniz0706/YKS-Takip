@@ -21,30 +21,32 @@ internal data class ClayTones(val top: Color, val bottom: Color, val rimLight: C
 internal fun clayTones(base: Color, dark: Boolean): ClayTones = ClayTones(
     top = lerp(base, Color.White, if (dark) 0.05f else 0.55f),
     bottom = lerp(base, Color.Black, if (dark) 0.20f else 0.05f),
-    rimLight = Color.White.copy(alpha = if (dark) 0.09f else 0.75f),
-    rimDark = Color.Black.copy(alpha = if (dark) 0.35f else 0.07f),
-    shadow = Color.Black.copy(alpha = if (dark) 0.60f else 0.14f)
+    rimLight = Color.White.copy(alpha = if (dark) 0.035f else 0.20f),
+    rimDark = Color.Black.copy(alpha = if (dark) 0.10f else 0.025f),
+    shadow = Color.Black.copy(alpha = if (dark) 0.28f else 0.085f)
 )
 
 @Composable
 fun Modifier.clayRaised(shape: Shape = RoundedCornerShape(YksTokens.Shape.panel), depth: Dp = 10.dp, tint: Color? = null): Modifier {
     val colors = MaterialTheme.colorScheme
     val tones = clayTones(tint ?: colors.surfaceContainerLow, colors.background.luminance() < 0.5f)
-    return this.shadow(depth, shape, clip = false, ambientColor = tones.shadow, spotColor = tones.shadow)
-        .background(Brush.linearGradient(listOf(tones.top, tones.bottom)), shape)
-        .border(1.dp, Brush.linearGradient(listOf(tones.rimLight, tones.rimDark)), shape)
+    // Soft-dome clay: broad, quiet shading and a diffused shadow.
+    // No glass-like rim or hard outline; the surface should feel molded, not laminated.
+    val softShadow = tones.shadow.copy(alpha = tones.shadow.alpha * 0.72f)
+    val domeTop = lerp(tint ?: colors.surfaceContainerLow, Color.White, if (colors.background.luminance() < 0.5f) 0.035f else 0.20f)
+    val domeBottom = lerp(tint ?: colors.surfaceContainerLow, Color.Black, if (colors.background.luminance() < 0.5f) 0.075f else 0.018f)
+    return this.shadow((depth * 0.72f).coerceAtLeast(2.dp), shape, clip = false,
+            ambientColor = softShadow, spotColor = softShadow)
+        .background(Brush.verticalGradient(listOf(domeTop, tones.top, domeBottom)), shape)
 }
 
 @Composable
 fun Modifier.clayInset(shape: Shape = RoundedCornerShape(YksTokens.Shape.pill)): Modifier {
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < 0.5f
-    val well = lerp(colors.background, Color.Black, if (dark) 0.30f else 0.04f)
-    val lip = lerp(colors.background, Color.White, if (dark) 0.04f else 0.60f)
-    val rimTop = Color.Black.copy(alpha = if (dark) 0.35f else 0.08f)
-    val rimBottom = Color.White.copy(alpha = if (dark) 0.06f else 0.70f)
+    val well = lerp(colors.background, Color.Black, if (dark) 0.16f else 0.018f)
+    val lip = lerp(colors.background, colors.surface, if (dark) 0.10f else 0.22f)
     return this.background(Brush.verticalGradient(listOf(well, lip)), shape)
-        .border(1.dp, Brush.verticalGradient(listOf(rimTop, rimBottom)), shape)
 }
 
 
