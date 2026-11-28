@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deniz0706.ykstakip.ui.components.DashboardRing
@@ -474,7 +475,9 @@ private fun PremiumNextStepsCard(
                 Text(
                     text = aiCoachAdvice,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = c.onSurface
+                    color = c.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (aiCoachAdvice.isNotBlank() && aiCoachDate.isNotBlank()) {
