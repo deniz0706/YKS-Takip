@@ -62,8 +62,6 @@ import com.deniz0706.ykstakip.util.Fmt
 @Composable
 fun PremiumHomeDashboard(
     exams: List<Exam>,
-    onNewExam: (ExamType) -> Unit,
-    onOpenAiCoach: () -> Unit,
     onOpenLearning: (String, String) -> Unit,
     aiCoachAdvice: String = "",
     aiCoachDate: String = "",
@@ -89,9 +87,7 @@ fun PremiumHomeDashboard(
     val change = if (latest != null && previous != null) latest - previous else null
     val goal = if (type == ExamType.TYT) targetTyt else targetAyt
     val countdown = if (type == ExamType.TYT) daysLeft else daysLeftAyt
-    val average = remember(all) { all.map { it.totalNet }.takeIf { it.isNotEmpty() }?.average() }
-    val best = remember(all) { all.maxOfOrNull { it.totalNet } }
-
+ 
     BoxWithConstraints(modifier = Modifier.clayCanvas()) {
         val tabletLayout = maxWidth >= 840.dp
         LazyVerticalGrid(
@@ -125,15 +121,17 @@ fun PremiumHomeDashboard(
                     dailyGoal = dailyGoal
                 )
             }
-             item {
-                PremiumNextStepsCard(
-                    reviewAlertCount = reviewAlertCount,
-                    learningDoneCount = learningDoneCount,
-                    learningTotalCount = learningTotalCount,
-                    aiCoachAdvice = aiCoachAdvice,
-                    aiCoachDate = aiCoachDate,
-                    onOpenLearning = onOpenLearning
-                )
+             if (reviewAlertCount > 0 || aiCoachAdvice.isNotBlank()) {
+                item {
+                    PremiumNextStepsCard(
+                        reviewAlertCount = reviewAlertCount,
+                        learningDoneCount = learningDoneCount,
+                        learningTotalCount = learningTotalCount,
+                        aiCoachAdvice = aiCoachAdvice,
+                        aiCoachDate = aiCoachDate,
+                        onOpenLearning = onOpenLearning
+                    )
+                }
             }
              item(span = { GridItemSpan(maxLineSpan) }) {
                 Spacer(modifier = Modifier.height(120.dp))
