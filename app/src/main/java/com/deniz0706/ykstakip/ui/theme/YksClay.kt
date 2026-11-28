@@ -2,7 +2,6 @@ package com.deniz0706.ykstakip.ui.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -16,13 +15,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-internal data class ClayTones(val top: Color, val bottom: Color, val rimLight: Color, val rimDark: Color, val shadow: Color)
+internal data class ClayTones(val top: Color, val shadow: Color)
 
 internal fun clayTones(base: Color, dark: Boolean): ClayTones = ClayTones(
-    top = lerp(base, Color.White, if (dark) 0.05f else 0.55f),
-    bottom = lerp(base, Color.Black, if (dark) 0.20f else 0.05f),
-    rimLight = Color.White.copy(alpha = if (dark) 0.035f else 0.20f),
-    rimDark = Color.Black.copy(alpha = if (dark) 0.10f else 0.025f),
+    top = lerp(base, Color.White, if (dark) 0.035f else 0.26f),
     shadow = Color.Black.copy(alpha = if (dark) 0.28f else 0.085f)
 )
 
@@ -33,7 +29,7 @@ fun Modifier.clayRaised(shape: Shape = RoundedCornerShape(YksTokens.Shape.panel)
     // Soft-dome clay: broad, quiet shading and a diffused shadow.
     // No glass-like rim or hard outline; the surface should feel molded, not laminated.
     val softShadow = tones.shadow.copy(alpha = tones.shadow.alpha * 0.72f)
-    val domeTop = lerp(tint ?: colors.surfaceContainerLow, Color.White, if (colors.background.luminance() < 0.5f) 0.035f else 0.20f)
+    val domeTop = lerp(tint ?: colors.surfaceContainerLow, Color.White, if (colors.background.luminance() < 0.5f) 0.025f else 0.14f)
     val domeBottom = lerp(tint ?: colors.surfaceContainerLow, Color.Black, if (colors.background.luminance() < 0.5f) 0.075f else 0.018f)
     return this.shadow((depth * 0.72f).coerceAtLeast(2.dp), shape, clip = false,
             ambientColor = softShadow, spotColor = softShadow)
