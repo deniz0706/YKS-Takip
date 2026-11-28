@@ -93,7 +93,8 @@ fun PremiumStudyScreen(
     onTogglePlan: (Long) -> Unit,
     onOpenLearningFromPlan: (StudyPlanItem) -> Unit,
     onDeletePlan: (StudyPlanItem) -> Unit,
-    initialSection: String = "today"
+    initialSection: String = "today",
+    onStudyRefresh: () -> Unit = {}
 ) {
     val c = MaterialTheme.colorScheme
     var section by remember(initialSection) { mutableStateOf(initialSection) }
@@ -195,7 +196,11 @@ fun PremiumStudyScreen(
                         goal = goal,
                         date = selectedDate,
                         onEditToday = { showDayEditor = true },
-                        onPickDay = { showDatePicker = true }
+                        onPickDay = { showDatePicker = true },
+                        plan = plan,
+                        onTogglePlan = onTogglePlan,
+                        onShowPlan = { section = "plan" },
+                        onSaved = onStudyRefresh
                     )
                 } else if (section == "plan") {
                     PremiumPlanSection(
@@ -210,7 +215,11 @@ fun PremiumStudyScreen(
                     PremiumAnalysisSection(
                         days = days,
                         goal = goal,
-                        exams = exams
+                        exams = exams,
+                        onEditDay = { date ->
+                            selectedDate = date
+                            showDayEditor = true
+                        }
                     )
                 }
             }
@@ -355,7 +364,11 @@ private fun PremiumTodaySection(
     goal: Int?,
     date: String,
     onEditToday: () -> Unit,
-    onPickDay: () -> Unit
+    onPickDay: () -> Unit,
+    plan: List<StudyPlanItem>,
+    onTogglePlan: (Long) -> Unit,
+    onShowPlan: () -> Unit,
+    onSaved: () -> Unit
 ) {
     val c = MaterialTheme.colorScheme
     val current = days.firstOrNull { it.date == date }
@@ -413,6 +426,19 @@ private fun PremiumTodaySection(
                 modifier = Modifier.weight(1f)
             )
         }
+        Spacer(modifier = Modifier.height(YksTokens.Space.md))
+        FocusSessionCard(
+            onSaved = onSaved,
+            modifier = Modifier.fillMaxWidth()
+        )
+        val todayCalendarDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
+        TodayAgendaPanel(
+            items = plan.filter { it.dayOfWeek == todayCalendarDay }.sortedBy { it.startTime },
+            onToggle = onTogglePlan,
+            onAdd = onShowPlan,
+            onShowPlan = onShowPlan,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -735,7 +761,8 @@ private fun PremiumLearningRow(
 private fun PremiumAnalysisSection(
     days: List<StudyDay>,
     goal: Int?,
-    exams: List<Exam>
+    exams: List<Exam>,
+    onEditDay: (String) -> Unit
 ) {
     val c = MaterialTheme.colorScheme
     val totalDays = days.size
@@ -782,6 +809,12 @@ private fun PremiumAnalysisSection(
                 modifier = Modifier.weight(1f)
             )
         }
+        Spacer(modifier = Modifier.height(YksTokens.Space.md))
+        StudyActivityHeatmap(
+            days = days,
+            onEditDay = onEditDay,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
