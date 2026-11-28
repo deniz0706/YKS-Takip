@@ -730,7 +730,7 @@ fun YksNavHost(
             )
         ) { backStackEntry ->
             PremiumStatisticsScreen(
-                exams = statsExams,
+                exams = homeUiState.exams,
                 obp = AppSettings.getObp(appContext)?.toDouble(),
                 targetTyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT)
