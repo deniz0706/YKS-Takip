@@ -216,8 +216,7 @@ private fun PremiumStatTile(
     val c = MaterialTheme.colorScheme
     Column(
         modifier = modifier
-             .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp)
-            .clip(RoundedCornerShape(YksTokens.Shape.panel))
+            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 10.dp, tint = c.surfaceContainerLow)
             .padding(YksTokens.Space.cardContent)
     ) {
         Text(text = label, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
