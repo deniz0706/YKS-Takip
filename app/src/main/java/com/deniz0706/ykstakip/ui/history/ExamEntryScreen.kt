@@ -38,6 +38,7 @@ import com.deniz0706.ykstakip.domain.model.SubjectConfig
 import com.deniz0706.ykstakip.domain.model.SubjectConfigs
 import com.deniz0706.ykstakip.domain.model.SubjectResult
 import com.deniz0706.ykstakip.ui.theme.YksTokens
+import com.deniz0706.ykstakip.ui.theme.YksText
 import java.time.LocalDate
 
 @Composable
@@ -100,7 +101,7 @@ fun ExamEntryScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("← Geri") }
-            Text(if (initialExam == null) "Yeni Deneme" else "Denemeyi Düzenle", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            Text(if (initialExam == null) "Yeni Deneme" else "Denemeyi Düzenle", style = YksText.pageTitle, color = colors.onSurface)
         }
 
         Card(
