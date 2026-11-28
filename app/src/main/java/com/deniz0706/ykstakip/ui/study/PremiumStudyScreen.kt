@@ -53,6 +53,7 @@ import com.deniz0706.ykstakip.domain.model.QuestionStatus
 import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.domain.model.StudyPlanItem
 import com.deniz0706.ykstakip.ui.theme.YksTokens
+import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.util.Fmt
 import com.deniz0706.ykstakip.util.ReviewAdvisor
 import com.deniz0706.ykstakip.util.ExamErrorNotebook
@@ -315,7 +316,7 @@ private fun PremiumSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = YksText.pageTitle,
                 color = c.onSurface
             )
             Text(
