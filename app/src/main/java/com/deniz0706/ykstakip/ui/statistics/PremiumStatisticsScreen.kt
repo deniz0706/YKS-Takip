@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.ui.theme.YksTokens
@@ -317,41 +318,37 @@ private fun PremiumProgressTile(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    val progress = if (target != null && target > 0) {
-        (current / target.coerceAtLeast(0.1)).coerceIn(0.0, 1.0)
-    } else 0.0
+    val denominator = target?.takeIf { it > 0 } ?: 100.0
+    val progress = (current / denominator).coerceIn(0.0, 1.0)
 
-    Column(modifier = modifier) {
-        Text(text = label, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = Fmt.net(current) + (if (unit.isNotBlank()) " $unit" else ""),
-            style = MaterialTheme.typography.headlineMedium,
-            color = accent,
-            fontWeight = FontWeight.Bold
-        )
-        if (target != null) {
+    Row(
+        modifier = modifier
+            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.card), depth = 7.dp, tint = c.surfaceContainerLow)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Hedef: ${Fmt.net(target)} · ${range}",
+                text = Fmt.net(current) + (if (unit.isNotBlank()) " $unit" else ""),
+                style = MaterialTheme.typography.headlineSmall,
+                color = accent,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = if (target != null) "Hedef: ${Fmt.net(target)}" else range,
                 style = MaterialTheme.typography.labelSmall,
                 color = c.onSurfaceVariant
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier.fillMaxWidth().height(4.dp)
-                .clip(RoundedCornerShape(YksTokens.Shape.pill)),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress.toFloat())
-                    .height(4.dp)
-                    .background(accent)
-                    .clip(RoundedCornerShape(YksTokens.Shape.pill))
-            )
-        }
+        DashboardRing(
+            fraction = progress.toFloat(),
+            center = "${(progress * 100).toInt()}%",
+            caption = if (target != null) "HEDEF" else "PUAN",
+            diameter = 68.dp
+        )
     }
 }
 
