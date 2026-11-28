@@ -107,7 +107,7 @@ fun ExamEntryScreen(
         Card(
         modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
             shape = RoundedCornerShape(YksTokens.Shape.panel),
-            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
             colors = CardDefaults.cardColors(containerColor = Color.Transparent)
         ) {
@@ -188,7 +188,7 @@ fun ExamEntryScreen(
         Card(
         modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
             shape = RoundedCornerShape(YksTokens.Shape.panel),
-            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
             colors = CardDefaults.cardColors(containerColor = Color.Transparent)
         ) {
@@ -250,7 +250,7 @@ private fun SubjectEntryCard(
     Card(
         modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.card),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
         colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)
     ) {
