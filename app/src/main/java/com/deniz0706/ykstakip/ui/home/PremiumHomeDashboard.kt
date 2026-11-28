@@ -585,9 +585,9 @@ private fun PremiumNextStepsCard(
 ) {
     val c = MaterialTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 7.dp),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.surface)
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         androidx.compose.foundation.layout.Column(
             modifier = Modifier.padding(YksTokens.Space.cardContent)
@@ -682,7 +682,7 @@ private fun PremiumPerformanceCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.surface)
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         androidx.compose.foundation.layout.Column(
             modifier = Modifier.padding(YksTokens.Space.cardContent)
