@@ -297,24 +297,41 @@ private fun PremiumNetCard(
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            AnimatedContent(
-                targetState = latest ?: 0.0,
-                transitionSpec = { fadeIn(tween(YksMotion.standardMs)) togetherWith fadeOut(tween(YksMotion.quickMs)) },
-                label = "hero-net"
-            ) { value ->
-                Text(
-                    text = Fmt.net(value),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = c.onSurface
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            if (change != null) {
-                Text(
-                    text = if (change >= 0) "↗ ${Fmt.netWithSign(change)} net" else "↘ ${Fmt.netWithSign(change)} net",
-                    color = if (change >= 0) c.primary else MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    AnimatedContent(
+                        targetState = latest ?: 0.0,
+                        transitionSpec = { fadeIn(tween(YksMotion.standardMs)) togetherWith fadeOut(tween(YksMotion.quickMs)) },
+                        label = "hero-net"
+                    ) { value ->
+                        Text(
+                            text = Fmt.net(value),
+                            style = MaterialTheme.typography.displayLarge,
+                            color = c.onSurface
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (change != null) {
+                        Text(
+                            text = if (change >= 0) "↗ ${Fmt.netWithSign(change)} net" else "↘ ${Fmt.netWithSign(change)} net",
+                            color = if (change >= 0) c.primary else MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Text("İlk denemeni ekle", color = c.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                DashboardRing(
+                    fraction = if (goal != null && goal > 0f) ((latest ?: 0.0) / goal).toFloat() else 0f,
+                    center = latest?.let { Fmt.net(it) } ?: "—",
+                    caption = if (goal != null) "net" else "başlangıç",
+                    diameter = 112.dp
                 )
             }
         }
