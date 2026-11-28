@@ -69,7 +69,7 @@ import kotlinx.coroutines.withContext
 private val GainColor = Color(0xFF3DDC97)
 
 /**
- * Kokpit: the clay home screen. Every number comes from real data (exams, today's
+ * Ana Sayfa: the clay home screen. Every number comes from real data (exams, today's
  * questions and goal, today's saved study minutes, days left to the exam).
  */
 @Composable
@@ -202,9 +202,9 @@ private fun ClayHeader(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Kokpit", style = MaterialTheme.typography.headlineMedium, color = c.onSurface)
+                Text("Ana Sayfa", style = MaterialTheme.typography.headlineMedium, color = c.onSurface)
                 Text(
-                    "Sınav hazırlık kokpitin",
+                    "Hazırlık durumun ve net gelişimin",
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurfaceVariant
                 )
@@ -388,7 +388,7 @@ private fun ClayNetCard(
                 values = recent,
                 reveal = reveal,
                 color = c.primary,
-                modifier = Modifier.fillMaxWidth().height(80.dp)
+                modifier = Modifier.fillMaxWidth().height(112.dp)
             )
             Text(
                 "Son ${recent.size} deneme",
@@ -439,15 +439,31 @@ private fun ClaySparkline(values: List<Float>, reveal: Float, color: Color, modi
                     endY = size.height
                 )
             )
+            // Layered, rounded strokes create a soft raised silicone tube rather than a sharp line.
             drawPath(
                 path = curve,
-                color = Color.Black.copy(alpha = 0.25f),
-                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+                color = Color.Black.copy(alpha = 0.13f),
+                style = Stroke(width = 15.dp.toPx(), cap = StrokeCap.Round)
             )
-            drawPath(path = curve, color = color, style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round))
-            drawCircle(color = color, radius = 5.dp.toPx(), center = points.last())
-            drawCircle(color = Color.White.copy(alpha = 0.7f), radius = 1.8.dp.toPx(),
-                center = points.last() + Offset(-1.5.dp.toPx(), -1.5.dp.toPx()))
+            drawPath(
+                path = curve,
+                color = color.copy(alpha = 0.42f),
+                style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawPath(
+                path = curve,
+                color = color,
+                style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawPath(
+                path = curve,
+                color = Color.White.copy(alpha = 0.38f),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawCircle(color = color.copy(alpha = 0.18f), radius = 10.dp.toPx(), center = points.last())
+            drawCircle(color = color, radius = 6.dp.toPx(), center = points.last())
+            drawCircle(color = Color.White.copy(alpha = 0.78f), radius = 2.dp.toPx(),
+                center = points.last() + Offset(-1.8.dp.toPx(), -1.8.dp.toPx()))
         }
     }
 }
