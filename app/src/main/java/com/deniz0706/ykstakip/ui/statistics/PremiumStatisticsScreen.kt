@@ -245,10 +245,10 @@ private fun PremiumTargetsCard(
 
             PremiumProgressGrid(
                 tiles = listOf(
-                    PremiumProgressData("TYT Hedef Neti", tytAverage, targetTyt?.toDouble(), "net", "0–120", c.primary),
-                    PremiumProgressData("AYT Hedef Neti", aytAverage, targetAyt?.toDouble(), "net", "0–80", c.secondary)
+                    PremiumProgressData("TYT Hedef Neti", tytAverage, targetTyt?.toDouble(), "net", "0–120", 120.0, c.primary),
+                    PremiumProgressData("AYT Hedef Neti", aytAverage, targetAyt?.toDouble(), "net", "0–80", 80.0, c.secondary)
                 ) + listOfNotNull(
-                    obp?.let { PremiumProgressData("OBP", it, null, "", "0–100", c.tertiary) }
+                    obp?.let { PremiumProgressData("OBP", it, null, "", "0–100", 100.0, c.tertiary) }
                 )
             )
         }
@@ -261,6 +261,7 @@ private data class PremiumProgressData(
     val target: Double?,
     val unit: String,
     val range: String,
+    val maxValue: Double,
     val accent: Color
 )
 
@@ -281,6 +282,7 @@ private fun PremiumProgressGrid(tiles: List<PremiumProgressData>) {
                             target = tile.target,
                             unit = tile.unit,
                             range = tile.range,
+                            maxValue = tile.maxValue,
                             accent = tile.accent,
                             modifier = Modifier.weight(1f)
                         )
@@ -299,11 +301,12 @@ private fun PremiumProgressTile(
     target: Double?,
     unit: String,
     range: String,
+    maxValue: Double,
     accent: Color,
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    val denominator = target?.takeIf { it > 0 } ?: 100.0
+    val denominator = target?.takeIf { it > 0 } ?: maxValue
     val progress = (current / denominator).coerceIn(0.0, 1.0)
 
     Row(
@@ -331,7 +334,7 @@ private fun PremiumProgressTile(
         DashboardRing(
             fraction = progress.toFloat(),
             center = "${(progress * 100).toInt()}%",
-            caption = if (target != null) "HEDEF" else "PUAN",
+            caption = if (target != null) "HEDEF" else if (unit.isBlank()) "PUAN" else "TAVAN",
             diameter = 68.dp
         )
     }
