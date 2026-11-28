@@ -48,14 +48,11 @@ fun DashboardPageHeader(eyebrow: String, title: String, subtitle: String, modifi
 fun DashboardPanel(modifier: Modifier = Modifier, accent: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(YksShape.panel)
-    val fill = if (accent) Brush.linearGradient(
-        listOf(c.primary.copy(alpha = 0.14f), c.secondary.copy(alpha = 0.045f), c.surfaceContainerHigh)
-    ) else Brush.linearGradient(listOf(c.surfaceContainerLow, c.surfaceContainerLow))
     Column(
         modifier = modifier
+            .clip(shape)
             .clayRaised(shape = shape, depth = if (accent) 12.dp else 9.dp,
                 tint = if (accent) c.primaryContainer else c.surfaceContainerLow)
-            .clip(shape)
             .padding(YksSpacing.cardContent),
         content = { CompositionLocalProvider(LocalContentColor provides c.onSurface) { content() } }
     )
@@ -181,8 +178,8 @@ fun DashboardEmptyState(
     val c = MaterialTheme.colorScheme
     Column(
         modifier.fillMaxWidth()
-            .clayRaised(shape = RoundedCornerShape(YksShape.card), depth = 7.dp, tint = c.surfaceContainerLow)
             .clip(RoundedCornerShape(YksShape.card))
+            .clayRaised(shape = RoundedCornerShape(YksShape.card), depth = 7.dp, tint = c.surfaceContainerLow)
             .padding(horizontal = 18.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
