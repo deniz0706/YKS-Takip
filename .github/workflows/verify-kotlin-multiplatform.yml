@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - '4.0/**'
+      - '4.1/**'
   pull_request:
     branches:
       - main
