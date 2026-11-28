@@ -346,7 +346,6 @@ private fun PremiumMessageBubble(
                         shape = RoundedCornerShape(YksTokens.Shape.control), depth = 7.dp, tint = bg
                     ) else Modifier.clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
                 )
-                .clip(RoundedCornerShape(YksTokens.Shape.control))
                 .padding(horizontal = 12.dp, vertical = 10.dp)
                 .widthIn(max = if (isUser) 260.dp else Dp.Unspecified)
         ) {
