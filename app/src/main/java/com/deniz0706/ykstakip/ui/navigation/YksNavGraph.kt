@@ -2,6 +2,13 @@ package com.deniz0706.ykstakip.ui.navigation
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -430,7 +437,27 @@ fun YksNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = YksNavDestination.Home.route
+        startDestination = YksNavDestination.Home.route,
+        enterTransition = {
+            fadeIn(animationSpec = tween(260)) +
+                slideInHorizontally(animationSpec = tween(340), initialOffsetX = { it / 12 }) +
+                scaleIn(initialScale = 0.975f, animationSpec = tween(340))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(150)) +
+                slideOutHorizontally(animationSpec = tween(180), targetOffsetX = { -it / 24 }) +
+                scaleOut(targetScale = 0.985f, animationSpec = tween(180))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(260)) +
+                slideInHorizontally(animationSpec = tween(340), initialOffsetX = { -it / 12 }) +
+                scaleIn(initialScale = 0.975f, animationSpec = tween(340))
+        },
+        popExitTransition = {
+            fadeOut(animationSpec = tween(150)) +
+                slideOutHorizontally(animationSpec = tween(180), targetOffsetX = { it / 24 }) +
+                scaleOut(targetScale = 0.985f, animationSpec = tween(180))
+        }
     ) {
         composable(
             route = "home",
