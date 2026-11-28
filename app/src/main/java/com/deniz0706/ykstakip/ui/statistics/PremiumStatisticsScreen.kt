@@ -182,7 +182,7 @@ private data class PremiumStatData(
 @Composable
 private fun PremiumStatGrid(tiles: List<PremiumStatData>) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 840.dp) 3 else 2
+        val columns = 2
         Column(verticalArrangement = Arrangement.spacedBy(YksTokens.Space.md)) {
             tiles.chunked(columns).forEach { row ->
                 Row(
