@@ -30,6 +30,7 @@ import com.deniz0706.ykstakip.domain.model.AytField
 import com.deniz0706.ykstakip.util.LearningFields
 import com.deniz0706.ykstakip.domain.model.QuestionCard
 import com.deniz0706.ykstakip.domain.model.QuestionStatus
+import com.deniz0706.ykstakip.ui.theme.clayRaised
 import com.deniz0706.ykstakip.ui.components.DashboardPanel
 import com.deniz0706.ykstakip.ui.components.DashboardProgress
 import com.deniz0706.ykstakip.ui.components.DashboardRing
@@ -228,7 +229,11 @@ fun LearningHubPanel(
         }
         if (actionFeedback != null) {
             item(key = "feedback") {
-                Surface(color = c.primaryContainer, shape = RoundedCornerShape(14.dp)) {
+                Surface(
+                    modifier = Modifier.clayRaised(shape = RoundedCornerShape(14.dp), depth = 6.dp, tint = c.primaryContainer),
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
                     Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(actionFeedback.orEmpty(), modifier = Modifier.weight(1f),
                             color = c.onPrimaryContainer, style = MaterialTheme.typography.bodySmall)
@@ -379,8 +384,13 @@ fun LearningHubPanel(
                                 style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    Surface(Modifier.fillMaxWidth(), color = c.surface,
-                        shape = RoundedCornerShape(13.dp)) {
+                    Surface(
+                        Modifier.fillMaxWidth().clayRaised(
+                            shape = RoundedCornerShape(13.dp), depth = 6.dp, tint = c.surfaceContainerLow
+                        ),
+                        color = Color.Transparent,
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
                         Column(Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = outcome.completed,
