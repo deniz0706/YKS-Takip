@@ -313,8 +313,6 @@ private fun AiRow(
 
 @Composable
 private fun DataRow(
-    onExport: () -> Unit,
-    onImport: () -> Unit,
     onImportStudy: () -> Unit,
     onExportStudy: () -> Unit,
     onUndoStudyImport: () -> Unit,
