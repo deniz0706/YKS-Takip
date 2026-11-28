@@ -34,6 +34,8 @@ import com.deniz0706.ykstakip.ui.theme.YksSpacing
 import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.ui.theme.clayInset
 import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayEnter
+import com.deniz0706.ykstakip.ui.theme.clayFloat
 import com.deniz0706.ykstakip.ui.theme.squishy
 import kotlin.math.cos
 import kotlin.math.sin
@@ -61,7 +63,7 @@ fun DashboardPanel(
 ) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(YksShape.panel)
-    val base = if (onClick != null) modifier.squishy(onClick = onClick) else modifier
+    val base = (if (onClick != null) modifier.squishy(onClick = onClick) else modifier).clayEnter()
     Column(
         modifier = base
             .clayRaised(shape = shape, depth = if (accent) 12.dp else 9.dp,
@@ -131,23 +133,26 @@ private fun DrawScope.clayTube(
     pivot: Offset
 ) {
     val round = Stroke(strokePx, cap = StrokeCap.Round)
-    // A shallow, matte channel gives the ring depth without a hard beveled edge.
-    drawArc(Color.Black.copy(alpha = 0.075f), -90f, 360f, false,
-        topLeft = origin + Offset(0f, strokePx * 0.08f), size = ringSize, style = round)
-    drawArc(grooveColor.copy(alpha = 0.72f), -90f, 360f, false,
-        topLeft = origin, size = ringSize, style = round)
+    // Recessed channel and offset shadow make the ring feel molded, not flat.
+    drawArc(Color.Black.copy(alpha = 0.12f), -90f, 360f, false,
+        topLeft = origin + Offset(0f, strokePx * 0.18f), size = ringSize,
+        style = Stroke(strokePx * 1.12f, cap = StrokeCap.Round))
+    drawArc(grooveColor.copy(alpha = 0.46f), -90f, 360f, false,
+        topLeft = origin, size = ringSize, style = Stroke(strokePx * 1.02f, cap = StrokeCap.Round))
     val sweep = (360f * progress).coerceIn(0f, 360f)
     if (sweep < 0.5f) return
-    drawArc(glow.copy(alpha = 0.10f), -90f, sweep, false, topLeft = origin, size = ringSize,
-        style = Stroke(strokePx * 1.28f, cap = StrokeCap.Round))
-    drawArc(Color.Black.copy(alpha = 0.10f), -90f, sweep, false,
-        topLeft = origin + Offset(0f, strokePx * 0.10f), size = ringSize, style = round)
+    drawArc(glow.copy(alpha = 0.18f), -90f, sweep, false, topLeft = origin, size = ringSize,
+        style = Stroke(strokePx * 1.48f, cap = StrokeCap.Round))
+    drawArc(Color.Black.copy(alpha = 0.18f), -90f, sweep, false,
+        topLeft = origin + Offset(0f, strokePx * 0.15f), size = ringSize,
+        style = Stroke(strokePx * 1.06f, cap = StrokeCap.Round))
     rotate(-90f, pivot) {
-        drawArc(tubeBrush, 0f, sweep, false, topLeft = origin, size = ringSize, style = round)
+        drawArc(tubeBrush, 0f, sweep, false, topLeft = origin, size = ringSize,
+            style = Stroke(strokePx * 0.96f, cap = StrokeCap.Round))
     }
-    drawArc(Color.White.copy(alpha = 0.16f), -90f, sweep.coerceAtMost(120f), false,
-        topLeft = origin + Offset(0f, -strokePx * 0.08f), size = ringSize,
-        style = Stroke(strokePx * 0.14f, cap = StrokeCap.Round))
+    drawArc(Color.White.copy(alpha = 0.34f), -90f, sweep.coerceAtMost(150f), false,
+        topLeft = origin + Offset(0f, -strokePx * 0.12f), size = ringSize,
+        style = Stroke(strokePx * 0.24f, cap = StrokeCap.Round))
     val angle = Math.toRadians((sweep - 90f).toDouble())
     val radius = ringSize.width / 2f
     val knob = Offset(pivot.x + radius * cos(angle).toFloat(), pivot.y + radius * sin(angle).toFloat())
@@ -165,7 +170,7 @@ fun DashboardRing(fraction: Float, center: String, modifier: Modifier = Modifier
     LaunchedEffect(target) { progress.animateTo(target, spring(dampingRatio = 0.62f, stiffness = 70f)) }
     val groove = c.surfaceDim
     Box(
-        modifier = modifier.size(diameter),
+        modifier = modifier.size(diameter).clayEnter().clayFloat(amplitudeDp = 1.4f, periodMs = 3600),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -204,7 +209,7 @@ fun ClayDualRing(
     LaunchedEffect(inner) { innerProgress.animateTo(inner.coerceIn(0f, 1f), spring(dampingRatio = 0.6f, stiffness = 70f)) }
     val groove = c.surfaceDim
     Box(
-        modifier = modifier.aspectRatio(1f).drawWithCache {
+        modifier = modifier.aspectRatio(1f).clayEnter().clayFloat(amplitudeDp = 1.8f, periodMs = 3900).drawWithCache {
             val dim = size.minDimension
             val outerStroke = dim * 0.115f
             val innerStroke = dim * 0.085f
