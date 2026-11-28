@@ -445,7 +445,7 @@ fun YksNavHost(
             PremiumHomeDashboard(
                 exams = homeUiState.exams,
                 onNewExam = { examType ->
-                    navController.navigate("exams/new")
+                    navController.navigate("exams/new?type=${examType.name}")
                 },
                 onOpenStudy = { navController.navigate("study") },
                 onOpenAiCoach = { navController.navigate("ai-coach") },
@@ -495,10 +495,17 @@ fun YksNavHost(
         }
 
         composable(
-            route = "exams/new",
-            arguments = emptyList()
-        ) {
+            route = "exams/new?type={type}",
+            arguments = listOf(navArgument("type") {
+                type = NavType.StringType
+                defaultValue = "TYT"
+            })
+        ) { backStackEntry ->
+            val initialType = runCatching {
+                ExamType.valueOf(backStackEntry.arguments?.getString("type") ?: "TYT")
+            }.getOrDefault(ExamType.TYT)
             ExamEntryScreen(
+                initialType = initialType,
                 onBack = { navController.popBackStack() },
                 onSave = { exam ->
                     coroutineScope.launch {
