@@ -44,7 +44,7 @@ import kotlin.math.sin
 @Composable
 fun DashboardPageHeader(eyebrow: String, title: String, subtitle: String, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().padding(top = YksSpacing.xs, bottom = YksSpacing.xxs),
+    Column(modifier.fillMaxWidth().clayEnter(0).padding(top = YksSpacing.xs, bottom = YksSpacing.xxs),
         verticalArrangement = Arrangement.spacedBy(YksSpacing.xxs)) {
         Text(eyebrow.uppercase(), color = c.primary, style = MaterialTheme.typography.labelSmall,
             letterSpacing = 1.7.sp, fontWeight = FontWeight.Bold)
@@ -96,7 +96,7 @@ fun DashboardProgress(fraction: Float, modifier: Modifier = Modifier, foreground
     val target = fraction.coerceIn(0f, 1f)
     LaunchedEffect(target) { progress.animateTo(target, spring(dampingRatio = 0.6f, stiffness = 90f)) }
     Box(
-        modifier.height(14.dp)
+        modifier.height(16.dp).clayEnter(1)
             .clayInset(shape = RoundedCornerShape(100.dp))
             .padding(2.dp)
             .drawWithCache {
@@ -156,8 +156,11 @@ private fun DrawScope.clayTube(
     val angle = Math.toRadians((sweep - 90f).toDouble())
     val radius = ringSize.width / 2f
     val knob = Offset(pivot.x + radius * cos(angle).toFloat(), pivot.y + radius * sin(angle).toFloat())
-    drawCircle(glow.copy(alpha = 0.34f), radius = strokePx * 0.10f,
-        center = knob + Offset(-strokePx * 0.06f, -strokePx * 0.08f))
+    drawCircle(Color.Black.copy(alpha = 0.20f), radius = strokePx * 0.54f,
+        center = knob + Offset(0f, strokePx * 0.18f))
+    drawCircle(glow.copy(alpha = 0.94f), radius = strokePx * 0.50f, center = knob)
+    drawCircle(Color.White.copy(alpha = 0.48f), radius = strokePx * 0.18f,
+        center = knob + Offset(-strokePx * 0.16f, -strokePx * 0.18f))
 }
 
 /** Single 3D jelly ring on a raised clay disc. The sweep springs with a little overshoot. */
@@ -266,7 +269,7 @@ fun DashboardEmptyState(
 ) {
     val c = MaterialTheme.colorScheme
     Column(
-        modifier.fillMaxWidth()
+        modifier.fillMaxWidth().clayEnter(2)
             .clip(RoundedCornerShape(YksShape.card))
             .clayRaised(shape = RoundedCornerShape(YksShape.card), depth = 7.dp, tint = c.surfaceContainerLow)
             .padding(horizontal = 18.dp, vertical = 22.dp),
