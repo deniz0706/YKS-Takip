@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,8 @@ import com.deniz0706.ykstakip.ui.theme.YksSpacing
 import com.deniz0706.ykstakip.ui.theme.YksShape
 import com.deniz0706.ykstakip.ui.theme.YksMotion
 import com.deniz0706.ykstakip.ui.theme.YksText
+import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayInset
 
 /** Shared, borderless visual primitives used by every main screen. */
 @Composable
@@ -48,8 +51,14 @@ fun DashboardPanel(modifier: Modifier = Modifier, accent: Boolean = false, conte
     val fill = if (accent) Brush.linearGradient(
         listOf(c.primary.copy(alpha = 0.14f), c.secondary.copy(alpha = 0.045f), c.surfaceContainerHigh)
     ) else Brush.linearGradient(listOf(c.surfaceContainerLow, c.surfaceContainerLow))
-    Column(modifier.clip(shape).background(fill).padding(YksSpacing.cardContent),
-        content = { CompositionLocalProvider(LocalContentColor provides c.onSurface) { content() } })
+    Column(
+        modifier = modifier
+            .clayRaised(shape = shape, depth = if (accent) 12.dp else 9.dp,
+                tint = if (accent) c.primaryContainer else c.surfaceContainerLow)
+            .clip(shape)
+            .padding(YksSpacing.cardContent),
+        content = { CompositionLocalProvider(LocalContentColor provides c.onSurface) { content() } }
+    )
 }
 
 @Composable
@@ -74,15 +83,26 @@ fun DashboardProgress(fraction: Float, modifier: Modifier = Modifier, foreground
     val progress = remember { Animatable(0f) }
     val target = fraction.coerceIn(0f, 1f)
     LaunchedEffect(target) { progress.animateTo(target, tween(YksMotion.progressMs)) }
-    Box(modifier.height(8.dp).drawWithCache {
-        val radius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
-        val track = c.surfaceContainerHighest
-        onDrawBehind {
-            drawRoundRect(track, cornerRadius = radius)
-            if (progress.value > 0f) drawRoundRect(foreground,
-                size = androidx.compose.ui.geometry.Size(size.width * progress.value, size.height), cornerRadius = radius)
-        }
-    })
+    Box(
+        modifier.height(13.dp)
+            .clayInset(shape = RoundedCornerShape(100.dp))
+            .padding(2.dp)
+            .drawWithCache {
+                val radius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
+                val fill = Brush.verticalGradient(listOf(foreground.copy(alpha = 0.78f), foreground,
+                    foreground.copy(alpha = 0.82f)))
+                onDrawBehind {
+                    if (progress.value > 0f) {
+                        drawRoundRect(brush = fill,
+                            size = androidx.compose.ui.geometry.Size(size.width * progress.value, size.height),
+                            cornerRadius = radius)
+                        drawRoundRect(Color.White.copy(alpha = 0.22f),
+                            size = androidx.compose.ui.geometry.Size(size.width * progress.value, size.height * 0.28f),
+                            cornerRadius = radius)
+                    }
+                }
+            }
+    )
 }
 
 @Composable
@@ -93,14 +113,34 @@ fun DashboardRing(fraction: Float, center: String, modifier: Modifier = Modifier
     val target = fraction.coerceIn(0f, 1f)
     LaunchedEffect(target) { progress.animateTo(target, tween(YksMotion.emphasisMs + YksMotion.progressMs)) }
     val track = c.surfaceContainerHighest
-    Box(modifier.size(diameter), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().drawWithCache {
-            val style = Stroke(8.dp.toPx(), cap = StrokeCap.Round)
-            onDrawBehind {
-                drawArc(track, -90f, 360f, false, style = style)
-                drawArc(c.primary, -90f, 360f * progress.value, false, style = style)
-            }
-        })
+    Box(
+        modifier = modifier.size(diameter)
+            .clayRaised(shape = CircleShape, depth = 12.dp, tint = c.surfaceContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.fillMaxSize().padding(10.dp)
+                .clayInset(shape = CircleShape)
+                .padding(5.dp)
+                .drawWithCache {
+                    val strokeWidth = 10.dp.toPx()
+                    val ringSize = androidx.compose.ui.geometry.Size(size.width - strokeWidth, size.height - strokeWidth)
+                    val origin = androidx.compose.ui.geometry.Offset(strokeWidth / 2f, strokeWidth / 2f)
+                    val style = Stroke(strokeWidth, cap = StrokeCap.Round)
+                    onDrawBehind {
+                        drawArc(Color.Black.copy(alpha = 0.10f), -90f, 360f, false,
+                            topLeft = origin.copy(y = origin.y + 1.5.dp.toPx()), size = ringSize, style = style)
+                        drawArc(track, -90f, 360f, false, topLeft = origin, size = ringSize, style = style)
+                        drawArc(brush = Brush.sweepGradient(listOf(c.secondary, c.primary, c.tertiary, c.primary)),
+                            startAngle = -90f, sweepAngle = 360f * progress.value, useCenter = false,
+                            topLeft = origin, size = ringSize, style = style)
+                        if (progress.value > 0f) drawArc(Color.White.copy(alpha = 0.30f), -90f,
+                            (360f * progress.value).coerceAtMost(110f), false,
+                            topLeft = origin.copy(y = origin.y - 1.dp.toPx()), size = ringSize,
+                            style = Stroke(strokeWidth * 0.22f, cap = StrokeCap.Round))
+                    }
+                }
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(center, style = YksText.smallNumber, color = c.onSurface)
             if (caption.isNotEmpty()) Text(caption, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
@@ -139,8 +179,11 @@ fun DashboardEmptyState(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(YksShape.card))
-        .background(c.surfaceContainerLow).padding(horizontal = 18.dp, vertical = 22.dp),
+    Column(
+        modifier.fillMaxWidth()
+            .clayRaised(shape = RoundedCornerShape(YksShape.card), depth = 7.dp, tint = c.surfaceContainerLow)
+            .clip(RoundedCornerShape(YksShape.card))
+            .padding(horizontal = 18.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, color = c.onSurface, style = MaterialTheme.typography.titleMedium,
