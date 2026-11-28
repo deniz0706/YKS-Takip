@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.ui.theme.YksTokens
+import com.deniz0706.ykstakip.ui.theme.YksText
 
 /** Premium settings screen for YKS Takip 4.0. */
 @Composable
@@ -185,7 +186,7 @@ private fun PremiumSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = YksText.pageTitle,
                 color = c.onSurface
             )
             Text(
