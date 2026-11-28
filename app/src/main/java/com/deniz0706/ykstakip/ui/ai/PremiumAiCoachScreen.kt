@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.ui.theme.YksTokens
+import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.viewmodel.AiCoachViewModel
 
 /** Premium AI Coach screen for YKS Takip 4.0. */
@@ -221,7 +222,7 @@ private fun PremiumAiHeader(colorScheme: ColorScheme) {
             )
             Text(
                 text = "YKS sürecini birlikte yönetelim",
-                style = MaterialTheme.typography.headlineSmall,
+                style = YksText.pageTitle,
                 color = c.onSurface,
                 fontWeight = FontWeight.SemiBold
             )
