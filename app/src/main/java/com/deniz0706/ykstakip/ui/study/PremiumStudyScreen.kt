@@ -3,6 +3,7 @@ package com.deniz0706.ykstakip.ui.study
 import com.deniz0706.ykstakip.ui.theme.clayCanvas
 import com.deniz0706.ykstakip.ui.theme.clayInset
 import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayEnter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -345,10 +346,10 @@ private fun PremiumStudyTabs(
                 modifier = Modifier
                     .weight(1f)
                     .then(
-                        if (isSelected) Modifier.clayRaised(
+                        if (isSelected) Modifier.clayEnter().clayRaised(
                             shape = RoundedCornerShape(YksTokens.Shape.input), depth = 7.dp,
                             tint = c.primaryContainer
-                        ) else Modifier.clayInset(shape = RoundedCornerShape(YksTokens.Shape.input))
+                        ) else Modifier.clayEnter().clayInset(shape = RoundedCornerShape(YksTokens.Shape.input))
                     )
                     .clickable { onSelect(key) }
                     .padding(vertical = 10.dp),
@@ -587,7 +588,7 @@ private fun PremiumDayCard(
     val c = colorScheme
     Card(
         modifier = Modifier.fillMaxWidth()
-            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
+            .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
@@ -634,7 +635,7 @@ private fun PremiumPlanItemRow(
     val c = colorScheme
     Column(
         modifier = Modifier.fillMaxWidth()
-            .clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
+            .clayEnter().clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -729,7 +730,7 @@ private fun PremiumLearningRow(
     val c = colorScheme
     Row(
         modifier = Modifier.fillMaxWidth()
-            .clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
+            .clayEnter().clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
             .clip(RoundedCornerShape(YksTokens.Shape.control))
             .padding(vertical = 8.dp, horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -835,7 +836,7 @@ private fun PremiumStatTile(
     val c = MaterialTheme.colorScheme
     Column(
         modifier = modifier
-             .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp)
+             .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp)
             .clip(RoundedCornerShape(YksTokens.Shape.panel))
             .padding(YksTokens.Space.cardContent)
     ) {
@@ -865,7 +866,7 @@ private fun PremiumActionTile(
     val c = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Box(
         modifier = modifier
-             .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp)
+             .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp)
             .clip(RoundedCornerShape(YksTokens.Shape.panel))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
