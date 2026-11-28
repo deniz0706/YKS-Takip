@@ -73,6 +73,7 @@ import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.LearningOutcome
 import com.deniz0706.ykstakip.domain.model.QuestionCard
 import com.deniz0706.ykstakip.domain.repository.LearningRepository
+import com.deniz0706.ykstakip.util.ReviewAdvisor
 
 import com.deniz0706.ykstakip.ui.ai.PremiumAiCoachScreen
 import com.deniz0706.ykstakip.ui.history.PremiumExamDetailScreen
@@ -272,7 +273,6 @@ fun YksNavHost(
     val statisticsViewModel: StatisticsViewModel = viewModel(
         factory = StatisticsViewModelFactory(appContext as android.app.Application)
     )
-    val statsExams by statisticsViewModel.exams.asFlow().collectAsState(initial = emptyList())
 
     // Study screen: real plan data from StudyPlanRepository
     val studyPlanRepository = remember(appContext) { StudyPlanRepository(appContext) }
@@ -452,7 +452,13 @@ fun YksNavHost(
                 onOpenLearning = { _, _ -> navController.navigate("study?section=learning") },
                 aiCoachAdvice = aiCoachAdvice,
                 aiCoachDate = aiCoachDate,
-                reviewAlertCount = 0,
+                reviewAlertCount = remember(learningOutcomes, learningQuestions, homeUiState.exams) {
+                    ReviewAdvisor.recommendations(
+                        outcomes = learningOutcomes,
+                        questions = learningQuestions,
+                        exams = homeUiState.exams
+                    ).count { it.urgent }
+                },
                 learningDoneCount = homeUiState.learningDoneCount,
                 learningTotalCount = homeUiState.learningTotalCount,
                 hasFocusSession = false,
