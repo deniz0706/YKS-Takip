@@ -463,10 +463,12 @@ fun YksNavHost(
                 learningTotalCount = homeUiState.learningTotalCount,
                 hasFocusSession = false,
                 daysLeft = homeUiState.daysLeft,
-                todayQuestions = homeUiState.todayQuestions,
-                dailyGoal = homeUiState.dailyGoal,
-                targetTyt = homeUiState.targetTyt,
-                targetAyt = homeUiState.targetAyt,
+                todayQuestions = studyDays.firstOrNull {
+                    it.date == java.time.LocalDate.now().toString()
+                }?.questionCount ?: 0,
+                dailyGoal = studyGoal,
+                targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
+                targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
                 daysLeftAyt = null
             )
             onDestinationChange?.invoke(YksNavDestination.Home)
