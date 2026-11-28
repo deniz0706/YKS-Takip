@@ -58,6 +58,7 @@ import com.deniz0706.ykstakip.domain.model.StudyPlanItem
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.util.Fmt
 import com.deniz0706.ykstakip.util.ReviewAdvisor
+import com.deniz0706.ykstakip.util.ExamErrorNotebook
 
 /** Premium study planning and tracking screen for YKS Takip 4.0. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,7 +95,8 @@ fun PremiumStudyScreen(
     onOpenLearningFromPlan: (StudyPlanItem) -> Unit,
     onDeletePlan: (StudyPlanItem) -> Unit,
     initialSection: String = "today",
-    onStudyRefresh: () -> Unit = {}
+    onStudyRefresh: () -> Unit = {},
+    onImportErrorSuggestion: (ExamErrorNotebook.Suggestion) -> Unit = {}
 ) {
     val c = MaterialTheme.colorScheme
     var section by remember(initialSection) { mutableStateOf(initialSection) }
@@ -139,6 +141,12 @@ fun PremiumStudyScreen(
                     questions = learningQuestions,
                     exams = exams
                 ),
+                errorSuggestions = ExamErrorNotebook.suggestions(
+                    exams = exams,
+                    outcomes = learningOutcomes,
+                    questions = learningQuestions
+                ),
+                onImportErrorSuggestion = onImportErrorSuggestion,
                 startingExamType = "TYT",
                 learningField = learningField,
                 onLearningFieldChange = onLearningFieldChange,
