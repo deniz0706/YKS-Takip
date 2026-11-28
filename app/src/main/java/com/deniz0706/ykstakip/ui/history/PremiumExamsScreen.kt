@@ -35,7 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
-import com.deniz0706.ykstakip.ui.theme.YksTokens
+import com.deniz.yks
 import com.deniz0706.ykstakip.util.Fmt
 
 /** Premium exam history screen for YKS Takip 4.0. */
@@ -173,7 +173,7 @@ private fun PremiumSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = YksText.pageTitle,
                 color = c.onSurface
             )
             Text(
