@@ -2,6 +2,7 @@ package com.deniz0706.ykstakip.ui.statistics
 
 import com.deniz0706.ykstakip.ui.theme.clayCanvas
 import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayEnter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -202,7 +203,7 @@ private fun PremiumStatTile(
     val c = MaterialTheme.colorScheme
     Column(
         modifier = modifier
-            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 10.dp, tint = c.surfaceContainerLow)
+            .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 10.dp, tint = c.surfaceContainerLow)
             .padding(YksTokens.Space.cardContent)
     ) {
         Text(text = label, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -228,7 +229,7 @@ private fun PremiumTargetsCard(
 ) {
     val c = MaterialTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
@@ -312,7 +313,7 @@ private fun PremiumProgressTile(
 
     Row(
         modifier = modifier
-            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.card), depth = 7.dp, tint = c.surfaceContainerLow)
+            .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.card), depth = 7.dp, tint = c.surfaceContainerLow)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -352,7 +353,7 @@ private fun PremiumRecentTrendCard(exams: List<Exam>) {
         }
     }
     Card(
-        modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
