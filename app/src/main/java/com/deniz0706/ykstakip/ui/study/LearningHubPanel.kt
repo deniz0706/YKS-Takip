@@ -90,15 +90,15 @@ fun LearningHubPanel(
             LearningFields.includes(examType, it.subject, learningField) }
     }
     val subjects = remember(scoped) { scoped.map { it.subject }.distinct() }
-    val subject = subjectFilter.takeIf { it in subjects } ?: subjects.firstOrNull().orEmpty()
-    val courseOutcomes = remember(scoped, subject) { scoped.filter { it.subject == subject } }
+    val subject = subjectFilter.takeIf { it == "Tümü" || it in subjects } ?: "Tümü"
+    val courseOutcomes = remember(scoped, subject) { if (subject == "Tümü") scoped else scoped.filter { it.subject == subject } }
     val topics = remember(courseOutcomes) { courseOutcomes.map { it.topic }.distinct() }
     val topic = topicFilter.takeIf { it in topics } ?: "Tümü"
     val available = remember(outcomes) { outcomes.associateBy { it.id } }
     val linkedQuestionIds = remember(questions) { questions.map { it.outcomeId }.toSet() }
     val courseQuestions = remember(questions, available, examType, subject) {
         questions.filter { card ->
-            available[card.outcomeId]?.let { it.examType == examType && it.subject == subject } == true
+            available[card.outcomeId]?.let { it.examType == examType && (subject == "Tümü" || it.subject == subject) } == true
         }
     }
     val topicStats = remember(courseOutcomes) {
@@ -275,6 +275,10 @@ fun LearningHubPanel(
                                 overflow = TextOverflow.Ellipsis)
                         }
                         DropdownMenu(expanded = subjectMenu, onDismissRequest = { subjectMenu = false }) {
+                            DropdownMenuItem(text = { Text("Tüm dersler") }, onClick = {
+                                subjectFilter = "Tümü"; topicFilter = ""
+                                focusedReviewId = null; subjectMenu = false
+                            })
                             subjects.forEach { item ->
                                 DropdownMenuItem(text = { Text(item) }, onClick = {
                                     subjectFilter = item; topicFilter = ""
