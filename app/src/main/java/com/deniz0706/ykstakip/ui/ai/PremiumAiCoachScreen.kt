@@ -2,6 +2,7 @@ package com.deniz0706.ykstakip.ui.ai
 
 import com.deniz0706.ykstakip.ui.theme.clayCanvas
 import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayEnter
 import com.deniz0706.ykstakip.ui.theme.clayInset
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -139,7 +140,7 @@ fun PremiumAiCoachScreen(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().clayRaised(
+            modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(
                 shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp, tint = c.surfaceContainer
             ),
             color = Color.Transparent
@@ -251,7 +252,7 @@ private fun PremiumAiHeader(colorScheme: ColorScheme) {
 private fun PremiumApiKeyMissingCard(colorScheme: ColorScheme, onApiKeyMissing: () -> Unit) {
     val c = colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.input), depth = 8.dp),
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.input), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.input),
         elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
@@ -343,9 +344,9 @@ private fun PremiumMessageBubble(
         Column(
             Modifier
                 .then(
-                    if (isUser) Modifier.clayRaised(
+                    if (isUser) Modifier.clayEnter().clayRaised(
                         shape = RoundedCornerShape(YksTokens.Shape.control), depth = 7.dp, tint = bg
-                    ) else Modifier.clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
+                    ) else Modifier.clayEnter().clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
                 )
                 .padding(horizontal = 12.dp, vertical = 10.dp)
                 .widthIn(max = if (isUser) 260.dp else Dp.Unspecified)
