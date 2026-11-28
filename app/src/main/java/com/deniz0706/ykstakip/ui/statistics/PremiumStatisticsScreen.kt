@@ -93,20 +93,8 @@ fun PremiumStatisticsScreen(
             PremiumStatGrid(
                 tiles = listOf(
                     PremiumStatData("Toplam Deneme", exams.size.toString(), "kayıtlı sınav", c.primary),
-                    PremiumStatData("TYT Ortalama", Fmt.net(tytAverage), "${tytExams.size} deneme", c.secondary),
-                    PremiumStatData("AYT Ortalama", Fmt.net(aytAverage), "${aytExams.size} deneme", c.tertiary)
-                )
-            )
-        }
-
-        item { Spacer(modifier = Modifier.height(YksTokens.Space.sm)) }
-
-        // Personal records and OBP use the same responsive metric grid.
-        item {
-            PremiumStatGrid(
-                tiles = listOf(
-                    PremiumStatData("TYT En İyi", Fmt.net(tytBest), "kişisel rekor", c.primary),
-                    PremiumStatData("AYT En İyi", Fmt.net(aytBest), "kişisel rekor", c.secondary)
+                    PremiumStatData("TYT En İyi", Fmt.net(tytBest), "kişisel rekor", c.secondary),
+                    PremiumStatData("AYT En İyi", Fmt.net(aytBest), "kişisel rekor", c.tertiary)
                 )
             )
         }
