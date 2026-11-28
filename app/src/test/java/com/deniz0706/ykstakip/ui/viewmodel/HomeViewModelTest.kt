@@ -38,7 +38,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun changingExamTypeRefiltersAlreadyLoadedExamsWithoutRepositoryEmission() {
+    fun dashboardRetainsBothExamTypesForItsOwnSelector() {
         val exams = MutableStateFlow(
             listOf(
                 exam(1L, ExamType.TYT),
@@ -51,13 +51,13 @@ class HomeViewModelTest {
             FakeLearningRepository()
         )
 
-        assertEquals(listOf(1L), viewModel.uiState.value.exams.map { it.id })
+        assertEquals(listOf(1L, 2L), viewModel.uiState.value.exams.map { it.id }.sorted())
 
-        // No repository flow emits here. Selection itself must trigger recomputation.
+        // The dashboard owns the visual filter; the shared state must retain both exam types.
         viewModel.selectExamType(ExamType.AYT)
 
         assertEquals(ExamType.AYT, viewModel.uiState.value.selectedType)
-        assertEquals(listOf(2L), viewModel.uiState.value.exams.map { it.id })
+        assertEquals(listOf(1L, 2L), viewModel.uiState.value.exams.map { it.id }.sorted())
     }
 
     private fun exam(id: Long, type: ExamType, field: AytField? = null) = Exam(
