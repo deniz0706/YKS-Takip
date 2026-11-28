@@ -68,7 +68,6 @@ fun PremiumHomeDashboard(
     reviewAlertCount: Int = 0,
     learningDoneCount: Int = 0,
     learningTotalCount: Int = 0,
-    hasFocusSession: Boolean = false,
     daysLeft: Long? = null,
     todayQuestions: Int = 0,
     dailyGoal: Int? = null,
