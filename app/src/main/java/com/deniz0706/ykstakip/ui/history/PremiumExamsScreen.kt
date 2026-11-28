@@ -88,7 +88,7 @@ fun PremiumExamsScreen(
             PremiumActionCard(
                 label = "+ Yeni Deneme Ekle",
                 subtitle = "Performans takibi için ilk denemenizi kaydedin.",
-                icon = "Deneme",
+                icon = "▤",
                 accent = c.primary,
                 onClick = onNewExam,
                 colorScheme = c,
