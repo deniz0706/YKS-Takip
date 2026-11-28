@@ -253,7 +253,7 @@ private fun PremiumApiKeyMissingCard(colorScheme: ColorScheme, onApiKeyMissing: 
     Card(
         modifier = Modifier.fillMaxWidth().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.input), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.input),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.errorContainer)
     ) {
@@ -291,7 +291,7 @@ private fun PremiumErrorCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(YksTokens.Shape.input),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 6.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
 
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.errorContainer)
     ) {
