@@ -444,11 +444,6 @@ fun YksNavHost(
 
             PremiumHomeDashboard(
                 exams = homeUiState.exams,
-                onNewExam = { examType ->
-                    navController.navigate("exams/new?type=${examType.name}")
-                },
-                onOpenStudy = { navController.navigate("study") },
-                onOpenAiCoach = { navController.navigate("ai-coach") },
                 onOpenLearning = { _, _ -> navController.navigate("study?section=learning") },
                 aiCoachAdvice = aiCoachAdvice,
                 aiCoachDate = aiCoachDate,
@@ -461,8 +456,7 @@ fun YksNavHost(
                 },
                 learningDoneCount = learningOutcomes.count { it.completed },
                 learningTotalCount = learningOutcomes.size,
-                hasFocusSession = false,
-                daysLeft = homeUiState.daysLeft,
+                 daysLeft = homeUiState.daysLeft,
                 todayQuestions = studyDays.firstOrNull {
                     it.date == java.time.LocalDate.now().toString()
                 }?.questionCount ?: 0,
