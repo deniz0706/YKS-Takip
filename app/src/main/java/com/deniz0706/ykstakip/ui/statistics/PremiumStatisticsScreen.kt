@@ -123,6 +123,21 @@ fun PremiumStatisticsScreen(
             )
         }
 
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Analiz aralığı", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    listOf("7", "10", "30", "Tümü").forEach { option ->
+                        FilterChip(
+                            selected = selectedRange == option,
+                            onClick = { selectedRange = option },
+                            label = { Text(option) }
+                        )
+                    }
+                }
+            }
+        }
+
         item { PremiumIntelligenceCard(exams = exams, type = ExamType.TYT, window = selectedWindow) }
         items(aytFields) { field ->
             PremiumIntelligenceCard(exams = exams, type = ExamType.AYT, aytField = field, window = selectedWindow)
@@ -397,16 +412,6 @@ private fun PremiumRecentTrendCard(
                         selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
                         label = { Text(filter) }
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                listOf("7", "10", "30", "Tümü").forEach { option ->
-                    FilterChip(
-                        selected = selectedRange == option,
-                        onClick = { onRangeChange(option) },
-                        label = { Text(option) }
                     )
                 }
             }
