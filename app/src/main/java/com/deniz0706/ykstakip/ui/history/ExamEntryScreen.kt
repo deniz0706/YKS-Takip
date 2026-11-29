@@ -297,14 +297,8 @@ private fun SubjectEntryCard(
                 Text("${config.questionCount} soru", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ScoreInput("Doğru", correct, { raw ->
-                    val parsed = raw.toIntOrNull()
-                    onCorrectChange(parsed?.coerceAtMost(config.questionCount - wrongValue)?.takeIf { it > 0 }?.toString().orEmpty())
-                }, Modifier.weight(1f), config.questionCount - wrongValue)
-                ScoreInput("Yanlış", wrong, { raw ->
-                    val parsed = raw.toIntOrNull()
-                    onWrongChange(parsed?.coerceAtMost(config.questionCount - correctValue)?.takeIf { it > 0 }?.toString().orEmpty())
-                }, Modifier.weight(1f), config.questionCount - correctValue)
+                ScoreInput("Doğru", correct, onCorrectChange, Modifier.weight(1f), config.questionCount)
+                ScoreInput("Yanlış", wrong, onWrongChange, Modifier.weight(1f), config.questionCount)
                 Column(Modifier.weight(1f)) {
                     Text("Boş", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     Text(remaining.toString(), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
