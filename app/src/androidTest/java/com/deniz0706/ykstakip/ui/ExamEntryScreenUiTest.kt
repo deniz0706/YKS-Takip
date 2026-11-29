@@ -63,4 +63,29 @@ class ExamEntryScreenUiTest {
         composeRule.onNodeWithText("Net: 38,00").assertExists()
     }
 
+    @Test
+    fun subject_time_input_is_capped_at_99_minutes() {
+        val saved = AtomicReference<Exam?>(null)
+
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(
+                    onBack = {},
+                    onSave = { saved.set(it) }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Deneme adı *").performTextInput("Süre Sınırı")
+        composeRule.onAllNodesWithText("Süre (dakika, isteğe bağlı)").onFirst()
+            .performTextInput("999")
+        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+
+        composeRule.runOnIdle {
+            val exam = saved.get()
+            assertNotNull(exam)
+            assertEquals(99, exam!!.subjects.first().timeMinutes)
+        }
+    }
+
 }
