@@ -78,7 +78,6 @@ fun PremiumStatisticsScreen(
     }
     val tytExams = exams.filter { it.type.label == "TYT" }.sortedBy { it.date }
     val aytExams = exams.filter { it.type.label == "AYT" }.sortedBy { it.date }
-    val aytFields = remember(aytExams) { aytExams.mapNotNull { it.aytField }.distinct() }
 
     val tytAverage = remember(tytExams) {
         if (tytExams.isNotEmpty()) tytExams.map { it.totalNet }.average() else 0.0
@@ -146,9 +145,11 @@ fun PremiumStatisticsScreen(
             }
         }
 
-        item { PremiumIntelligenceCard(exams = exams, type = ExamType.TYT, window = selectedWindow) }
-        items(aytFields) { field ->
-            PremiumIntelligenceCard(exams = exams, type = ExamType.AYT, aytField = field, window = selectedWindow)
+        item {
+            PremiumIntelligenceCard(
+                exams = exams,
+                window = selectedWindow
+            )
         }
 
         item { Spacer(modifier = Modifier.height(YksTokens.Space.md)) }
