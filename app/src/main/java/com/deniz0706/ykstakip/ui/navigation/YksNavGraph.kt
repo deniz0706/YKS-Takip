@@ -273,6 +273,7 @@ fun YksNavHost(
     val studyPlanRepository = remember(appContext) { StudyPlanRepository(appContext) }
     var studyPlan by remember { mutableStateOf(studyPlanRepository.getAll()) }
     var studyGoal by remember { mutableStateOf(AppSettings.getDailyGoal(appContext)) }
+    var studyTimeGoalHours by remember { mutableStateOf(AppSettings.getDailyStudyGoalHours(appContext)) }
 
     val learningRepository = remember(appContext) { com.deniz0706.ykstakip.data.LearningRepository.getInstance(appContext) }
     var learningOutcomes by remember { mutableStateOf(learningRepository.outcomes()) }
@@ -419,6 +420,7 @@ fun YksNavHost(
                         com.deniz0706.ykstakip.data.SettingsBackupManager.importJson(appContext, raw)
                     }
                     studyGoal = AppSettings.getDailyGoal(appContext)
+                    studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     navController.navigate("settings") {
                         popUpTo("settings") { inclusive = true }
                         launchSingleTop = true
@@ -558,6 +560,9 @@ fun YksNavHost(
                     it.date == java.time.LocalDate.now().toString()
                 }?.questionCount ?: 0,
                 dailyGoal = studyGoal,
+                dailyStudyGoalMinutes = studyTimeGoalHours * 60,
+                studyDays = studyDays,
+                obp = AppSettings.getObp(appContext)?.toDouble(),
                 targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
                 daysLeftAyt = null
@@ -896,16 +901,20 @@ fun YksNavHost(
                 ayt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT)?.toString() ?: "",
                 obp = AppSettings.getObp(appContext)?.toString() ?: "",
                 daily = AppSettings.getDailyGoal(appContext)?.toString() ?: "",
-                onSave = { tytVal, aytVal, obpVal, dailyVal ->
+                studyHours = studyTimeGoalHours.toString(),
+                onSave = { tytVal, aytVal, obpVal, dailyVal, studyHoursVal ->
                     val tytFloat = if (tytVal.isNotBlank()) tytVal.toFloatOrNull() else null
                     val aytFloat = if (aytVal.isNotBlank()) aytVal.toFloatOrNull() else null
                     val obpFloat = if (obpVal.isNotBlank()) obpVal.toFloatOrNull() else null
                     val dailyInt = if (dailyVal.isNotBlank()) dailyVal.toIntOrNull() else null
+                    val studyHoursInt = studyHoursVal.toIntOrNull() ?: studyTimeGoalHours
                     AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT, tytFloat)
                     AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT, aytFloat)
                     AppSettings.setObp(appContext, obpFloat)
                     AppSettings.setDailyGoal(appContext, dailyInt)
+                    AppSettings.setDailyStudyGoalHours(appContext, studyHoursInt)
                     studyGoal = AppSettings.getDailyGoal(appContext)
+                    studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     null
                 },
                 aiBaseUrl = AppSettings.getAiBaseUrl(appContext),
