@@ -74,8 +74,8 @@ internal fun PremiumIntelligenceCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (type == ExamType.TYT) "TYT Branş İstatistikleri"
-                    else "AYT Branş İstatistikleri · ${aytField?.name ?: "Tüm alanlar"}",
+                text = if (type == ExamType.TYT) "Branş İstatistikleri · TYT"
+                    else "Branş İstatistikleri · AYT ${aytField?.name ?: "Tüm alanlar"}",
                 style = MaterialTheme.typography.titleMedium,
                 color = c.onSurface
             )
