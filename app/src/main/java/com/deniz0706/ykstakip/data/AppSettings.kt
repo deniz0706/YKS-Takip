@@ -80,9 +80,9 @@ object AppSettings {
         StudySummaryWidgetProvider.updateAll(context)
     }
 
-    /** Daily study-time target in hours; defaults to a clear 8-hour reference. */
+    /** Daily study-time target in hours; defaults to a 16-hour daily scale. */
     fun getDailyStudyGoalHours(context: Context): Int =
-        prefs(context).getInt(KEY_DAILY_STUDY_GOAL_HOURS, 8).coerceIn(1, 16)
+        prefs(context).getInt(KEY_DAILY_STUDY_GOAL_HOURS, 16).coerceIn(1, 16)
 
     fun setDailyStudyGoalHours(context: Context, value: Int) {
         require(value in 1..16) { "Günlük çalışma hedefi 1–16 saat arasında olmalı." }
