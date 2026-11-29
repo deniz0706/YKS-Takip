@@ -59,6 +59,10 @@ internal fun PremiumIntelligenceCard(
     val report = remember(exams, type, aytField, window) {
         PerformanceIntelligence.analyze(exams, type, aytField, window = window)
     }
+    var selectedSubject by remember(type, aytField) { mutableStateOf<String?>(null) }
+    val availableSubjects = remember(report.subjects) { report.subjects.map { it.subject } }
+    val activeSubject = selectedSubject?.takeIf { it in availableSubjects }
+    val activeSubjectStats = report.subjects.firstOrNull { it.subject == activeSubject }
     val c = MaterialTheme.colorScheme
 
     Card(
@@ -100,22 +104,43 @@ internal fun PremiumIntelligenceCard(
                     }
                 }
 
-                MetricHistoryChart(title = "Deneme Geneli", exams = filtered, subjectName = null)
-
-                report.subjects.forEach { subject ->
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(subject.subject, style = MaterialTheme.typography.titleSmall, color = c.onSurface)
-                            Text("${String.format(java.util.Locale("tr", "TR"), "%.2f", subject.recentAverage)} net ort.",
-                                style = MaterialTheme.typography.labelMedium, color = c.primary)
-                        }
-                        MetricHistoryChart(title = subject.subject, exams = filtered, subjectName = subject.subject)
-                        Text(
-                            "${subject.sampleCount} deneme · son ${String.format(java.util.Locale("tr", "TR"), "%.2f", subject.latestNet)} net · doğru oranı %${(subject.averageAccuracy * 100).toInt()}",
-                            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant
+                Text("Branş seç", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = activeSubject == null,
+                        onClick = { selectedSubject = null },
+                        label = { Text("Genel") }
+                    )
+                    availableSubjects.forEach { subject ->
+                        FilterChip(
+                            selected = activeSubject == subject,
+                            onClick = { selectedSubject = subject },
+                            label = { Text(subject) }
                         )
                     }
                 }
+
+                if (activeSubjectStats != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${activeSubjectStats.sampleCount} deneme", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text(
+                            "${String.format(java.util.Locale("tr", "TR"), "%.2f", activeSubjectStats.recentAverage)} net ort.",
+                            style = MaterialTheme.typography.labelMedium, color = c.primary
+                        )
+                    }
+                    Text(
+                        "Son deneme: ${String.format(java.util.Locale("tr", "TR"), "%.2f", activeSubjectStats.latestNet)} net · doğru oranı %${(activeSubjectStats.averageAccuracy * 100).toInt()}",
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant
+                    )
+                }
+                MetricHistoryChart(
+                    title = activeSubject ?: "Deneme Geneli",
+                    exams = filtered,
+                    subjectName = activeSubject
+                )
                 if (report.insufficientData) {
                     Text("Kayıt sayısı az; eğilimler kesin sonuç olarak yorumlanmamalı.",
                         style = MaterialTheme.typography.labelSmall, color = c.tertiary)
