@@ -468,10 +468,29 @@ private fun ClaySparkline(values: List<Float>, reveal: Float, color: Color, modi
                 color = Color.White.copy(alpha = 0.52f),
                 style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
             )
-            drawCircle(color = color.copy(alpha = 0.18f), radius = 10.dp.toPx(), center = points.last())
-            drawCircle(color = color, radius = 6.dp.toPx(), center = points.last())
-            drawCircle(color = Color.White.copy(alpha = 0.78f), radius = 2.dp.toPx(),
-                center = points.last() + Offset(-1.8.dp.toPx(), -1.8.dp.toPx()))
+            // The glossy bead travels along the curve with the drawing front.
+            val progress = reveal.coerceIn(0f, 1f)
+            val scaled = progress * (points.lastIndex)
+            val segment = scaled.toInt().coerceIn(0, points.lastIndex - 1)
+            val t = (scaled - segment).coerceIn(0f, 1f)
+            val start = points[segment]
+            val end = points[segment + 1]
+            val controlX = (start.x + end.x) / 2f
+            val oneMinusT = 1f - t
+            val marker = Offset(
+                x = oneMinusT * oneMinusT * oneMinusT * start.x +
+                    3f * oneMinusT * oneMinusT * t * controlX +
+                    3f * oneMinusT * t * t * controlX + t * t * t * end.x,
+                y = oneMinusT * oneMinusT * oneMinusT * start.y +
+                    3f * oneMinusT * oneMinusT * t * start.y +
+                    3f * oneMinusT * t * t * end.y + t * t * t * end.y
+            )
+            drawCircle(color = color.copy(alpha = 0.20f), radius = 13.dp.toPx(), center = marker)
+            drawCircle(color = Color.Black.copy(alpha = 0.16f), radius = 8.dp.toPx(),
+                center = marker + Offset(0f, 2.dp.toPx()))
+            drawCircle(color = color, radius = 6.dp.toPx(), center = marker)
+            drawCircle(color = Color.White.copy(alpha = 0.82f), radius = 2.2.dp.toPx(),
+                center = marker + Offset(-1.8.dp.toPx(), -1.8.dp.toPx()))
         }
     }
 }
