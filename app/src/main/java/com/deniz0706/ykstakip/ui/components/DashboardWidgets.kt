@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -134,32 +135,33 @@ private fun DrawScope.clayTube(
 ) {
     val round = Stroke(strokePx, cap = StrokeCap.Round)
     // Recessed channel and offset shadow make the ring feel molded, not flat.
-    drawArc(Color.Black.copy(alpha = 0.12f), -90f, 360f, false,
-        topLeft = origin + Offset(0f, strokePx * 0.18f), size = ringSize,
-        style = Stroke(strokePx * 1.12f, cap = StrokeCap.Round))
-    drawArc(grooveColor.copy(alpha = 0.46f), -90f, 360f, false,
-        topLeft = origin, size = ringSize, style = Stroke(strokePx * 1.02f, cap = StrokeCap.Round))
+    // A soft underside gives the tube height; avoid a dark engraved groove.
+    drawArc(Color.Black.copy(alpha = 0.075f), -90f, 360f, false,
+        topLeft = origin + Offset(0f, strokePx * 0.16f), size = ringSize,
+        style = Stroke(strokePx * 1.10f, cap = StrokeCap.Round))
+    drawArc(grooveColor.copy(alpha = 0.16f), -90f, 360f, false,
+        topLeft = origin, size = ringSize, style = Stroke(strokePx * 1.00f, cap = StrokeCap.Round))
     val sweep = (360f * progress).coerceIn(0f, 360f)
     if (sweep < 0.5f) return
-    drawArc(glow.copy(alpha = 0.18f), -90f, sweep, false, topLeft = origin, size = ringSize,
+    drawArc(glow.copy(alpha = 0.09f), -90f, sweep, false, topLeft = origin, size = ringSize,
         style = Stroke(strokePx * 1.48f, cap = StrokeCap.Round))
-    drawArc(Color.Black.copy(alpha = 0.18f), -90f, sweep, false,
+    drawArc(Color.Black.copy(alpha = 0.10f), -90f, sweep, false,
         topLeft = origin + Offset(0f, strokePx * 0.15f), size = ringSize,
         style = Stroke(strokePx * 1.06f, cap = StrokeCap.Round))
     rotate(-90f, pivot) {
         drawArc(tubeBrush, 0f, sweep, false, topLeft = origin, size = ringSize,
             style = Stroke(strokePx * 0.96f, cap = StrokeCap.Round))
     }
-    drawArc(Color.White.copy(alpha = 0.34f), -90f, sweep.coerceAtMost(150f), false,
+    drawArc(Color.White.copy(alpha = 0.13f), -90f, sweep.coerceAtMost(150f), false,
         topLeft = origin + Offset(0f, -strokePx * 0.12f), size = ringSize,
-        style = Stroke(strokePx * 0.24f, cap = StrokeCap.Round))
+        style = Stroke(strokePx * 0.16f, cap = StrokeCap.Round))
     val angle = Math.toRadians((sweep - 90f).toDouble())
     val radius = ringSize.width / 2f
     val knob = Offset(pivot.x + radius * cos(angle).toFloat(), pivot.y + radius * sin(angle).toFloat())
-    drawCircle(Color.Black.copy(alpha = 0.20f), radius = strokePx * 0.54f,
+    drawCircle(Color.Black.copy(alpha = 0.12f), radius = strokePx * 0.54f,
         center = knob + Offset(0f, strokePx * 0.18f))
     drawCircle(glow.copy(alpha = 0.94f), radius = strokePx * 0.50f, center = knob)
-    drawCircle(Color.White.copy(alpha = 0.48f), radius = strokePx * 0.18f,
+    drawCircle(Color.White.copy(alpha = 0.22f), radius = strokePx * 0.18f,
         center = knob + Offset(-strokePx * 0.16f, -strokePx * 0.18f))
 }
 
@@ -182,7 +184,15 @@ fun DashboardRing(fraction: Float, center: String, modifier: Modifier = Modifier
                 val ringSize = Size(size.width - stroke, size.height - stroke)
                 val origin = Offset(stroke / 2f, stroke / 2f)
                 val pivot = Offset(size.width / 2f, size.height / 2f)
-                val tube = Brush.sweepGradient(listOf(c.secondary, c.primary, c.tertiary, c.secondary), pivot)
+                val baseTube = c.primary
+                val tube = Brush.sweepGradient(
+                    listOf(
+                        lerp(baseTube, Color.White, 0.10f),
+                        baseTube,
+                        lerp(baseTube, Color.Black, 0.08f),
+                        baseTube
+                    ), pivot
+                )
                 onDrawBehind {
                     clayTube(origin, ringSize, stroke, progress.value, tube, groove, c.primary, pivot)
                 }
