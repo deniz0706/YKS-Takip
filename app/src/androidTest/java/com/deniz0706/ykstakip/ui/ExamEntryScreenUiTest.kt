@@ -59,8 +59,8 @@ class ExamEntryScreenUiTest {
         composeRule.onAllNodesWithText("Doğru").onFirst().performTextInput("99")
         composeRule.onAllNodesWithText("Yanlış").onFirst().performTextInput("8")
 
-        // The correct count is capped at the 32 questions remaining after 8 wrong answers.
-        composeRule.onNodeWithText("Net: 30,00").assertExists()
+        // Each answer field is capped at the subject's 40-question limit; the combined total remains invalid until corrected.
+        composeRule.onNodeWithText("Net: 38,00").assertExists()
     }
 
 }
