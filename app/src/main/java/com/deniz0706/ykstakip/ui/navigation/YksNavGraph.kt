@@ -348,6 +348,88 @@ fun YksNavHost(
             }
         }
     }
+    val exportExamJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri?.let { destination ->
+            coroutineScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        com.deniz0706.ykstakip.data.BackupManager.writeToUri(
+                            appContext.contentResolver, destination, homeUiState.exams
+                        )
+                    }
+                }.onFailure {
+                    android.widget.Toast.makeText(appContext, "Deneme yedeği oluşturulamadı.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    val importExamJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { source ->
+            coroutineScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    com.deniz0706.ykstakip.data.BackupManager.readFromUri(appContext.contentResolver, source)
+                }
+                when (result) {
+                    is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Success -> {
+                        result.exams.forEach { examViewModel.saveExam(it) }
+                        examViewModel.refresh()
+                        android.widget.Toast.makeText(appContext, "${result.exams.size} deneme içe aktarıldı.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                    is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Error -> {
+                        android.widget.Toast.makeText(appContext, result.message, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+    val exportSettingsJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri?.let { destination ->
+            coroutineScope.launch {
+                runCatching {
+                    val json = withContext(Dispatchers.IO) {
+                        com.deniz0706.ykstakip.data.SettingsBackupManager.exportJson(appContext)
+                    }
+                    withContext(Dispatchers.IO) {
+                        appContext.contentResolver.openOutputStream(destination)?.use { it.write(json.toByteArray()) }
+                    }
+                }.onFailure {
+                    android.widget.Toast.makeText(appContext, "Ayar yedeği oluşturulamadı.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    val importSettingsJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { source ->
+            coroutineScope.launch {
+                runCatching {
+                    val raw = withContext(Dispatchers.IO) {
+                        appContext.contentResolver.openInputStream(source)?.use {
+                            java.io.BufferedReader(java.io.InputStreamReader(it)).readText()
+                        } ?: throw java.io.IOException("Dosya okunamadı.")
+                    }
+                    withContext(Dispatchers.IO) {
+                        com.deniz0706.ykstakip.data.SettingsBackupManager.importJson(appContext, raw)
+                    }
+                    studyGoal = AppSettings.getDailyGoal(appContext)
+                    navController.navigate("settings") {
+                        popUpTo("settings") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                    android.widget.Toast.makeText(appContext, "Ayarlar geri yüklendi.", android.widget.Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    android.widget.Toast.makeText(appContext, it.message ?: "Ayar yedeği okunamadı.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     val exportStudyLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -857,6 +939,18 @@ fun YksNavHost(
                         )
                         android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                     }
+                },
+                onImportExamJson = {
+                    importExamJsonLauncher.launch(arrayOf("application/json"))
+                },
+                onExportExamJson = {
+                    exportExamJsonLauncher.launch("yks-exams-backup.json")
+                },
+                onImportSettingsJson = {
+                    importSettingsJsonLauncher.launch(arrayOf("application/json"))
+                },
+                onExportSettingsJson = {
+                    exportSettingsJsonLauncher.launch("yks-settings-backup.json")
                 },
                 onImportStudy = {
                     importStudyLauncher.launch(arrayOf("application/json"))
