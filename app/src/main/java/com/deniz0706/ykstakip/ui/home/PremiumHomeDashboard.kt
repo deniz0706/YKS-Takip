@@ -500,7 +500,7 @@ private fun ClayNetCard(
                 modifier = Modifier.fillMaxWidth().height(196.dp)
             )
             Text(
-                "Son ${if (selectedRange == "Tümü") "tüm" else visibleRecent.size.toString()} deneme · Net gelişimi",
+                if (selectedRange == "Tümü") "Tüm denemeler · Net gelişimi" else "Son ${visibleRecent.size} deneme · Net gelişimi",
                 style = MaterialTheme.typography.labelSmall,
                 color = c.onSurfaceVariant
             )
