@@ -1,6 +1,8 @@
 package com.deniz0706.ykstakip.ui.statistics
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -146,7 +148,7 @@ private fun MetricHistoryChart(title: String, exams: List<Exam>, subjectName: St
     }
     val safeIndex = selectedIndex.coerceIn(0, (points.size - 1).coerceAtLeast(0))
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             ExamMetric.values().forEach { option ->
                 FilterChip(
                     selected = metric == option,
