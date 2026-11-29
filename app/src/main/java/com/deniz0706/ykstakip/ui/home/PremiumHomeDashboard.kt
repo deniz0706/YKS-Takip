@@ -56,6 +56,7 @@ import com.deniz0706.ykstakip.ui.components.ClayDualRing
 import com.deniz0706.ykstakip.ui.components.DashboardMetric
 import com.deniz0706.ykstakip.ui.components.DashboardPanel
 import com.deniz0706.ykstakip.ui.components.DashboardRing
+import com.deniz0706.ykstakip.ui.components.NetTrendChart
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.clayCanvas
 import com.deniz0706.ykstakip.ui.theme.clayEnter
@@ -134,6 +135,7 @@ fun PremiumHomeDashboard(
                     change = change,
                     goal = goal,
                     recent = recent,
+                    recentLabels = all.map { it.date },
                     modifier = Modifier.clayEnter(1)
                 )
             }
@@ -418,6 +420,7 @@ private fun ClayNetCard(
     change: Double?,
     goal: Float?,
     recent: List<Float>,
+    recentLabels: List<String>,
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
@@ -430,14 +433,12 @@ private fun ClayNetCard(
             else -> recent
         }
     }
-    val reveal = remember { Animatable(0f) }
-    LaunchedEffect(visibleRecent) {
-        reveal.snapTo(0f)
-        if (visibleRecent.size >= 2) {
-            reveal.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 1600, easing = FastOutSlowInEasing)
-            )
+    val visibleLabels = remember(recentLabels, selectedRange) {
+        when (selectedRange) {
+            "7" -> recentLabels.takeLast(7)
+            "10" -> recentLabels.takeLast(10)
+            "30" -> recentLabels.takeLast(30)
+            else -> recentLabels
         }
     }
     DashboardPanel(modifier = modifier.fillMaxWidth()) {
@@ -509,11 +510,11 @@ private fun ClayNetCard(
         }
         if (visibleRecent.size >= 2) {
             Spacer(Modifier.height(14.dp))
-            ClaySparkline(
-                values = visibleRecent,
-                reveal = reveal.value,
-                color = c.primary,
-                modifier = Modifier.fillMaxWidth().height(196.dp)
+            NetTrendChart(
+                values = visibleRecent.map { it.toDouble() },
+                labels = visibleLabels,
+                target = goal,
+                modifier = Modifier.fillMaxWidth()
             )
             Text(
                 if (selectedRange == "Tümü") "Tüm denemeler · Net gelişimi" else "Son ${visibleRecent.size} deneme · Net gelişimi",
