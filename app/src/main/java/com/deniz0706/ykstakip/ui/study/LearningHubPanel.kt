@@ -377,12 +377,18 @@ fun LearningHubPanel(
                     if (topics.size > 1 &&
                         (index == 0 || filtered[index - 1].topic != outcome.topic)) {
                         val stats = topicStats[outcome.topic] ?: (0 to 0)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(outcome.topic, color = c.secondary, fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            Text("${stats.first}/${stats.second}", color = c.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelSmall)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(outcome.topic, color = c.secondary, fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text("${stats.first}/${stats.second}", color = c.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                            DashboardProgress(
+                                if (stats.second == 0) 0f else stats.first.toFloat() / stats.second,
+                                Modifier.fillMaxWidth()
+                            )
                         }
                     }
                     Surface(
