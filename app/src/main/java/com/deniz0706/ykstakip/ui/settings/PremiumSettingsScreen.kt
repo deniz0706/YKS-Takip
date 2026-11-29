@@ -47,7 +47,8 @@ fun PremiumSettingsScreen(
     ayt: String,
     obp: String,
     daily: String,
-    onSave: (String, String, String, String) -> String?,
+    studyHours: String,
+    onSave: (String, String, String, String, String) -> String?,
     aiBaseUrl: String,
     aiModel: String,
     hasAiKey: Boolean,
@@ -122,6 +123,7 @@ fun PremiumSettingsScreen(
                     ayt = ayt,
                     obp = obp,
                     daily = daily,
+                    studyHours = studyHours,
                     onSave = onSave,
                     colorScheme = c
                 )
@@ -317,6 +319,7 @@ private fun PremiumGoalRow(
     var aytValue by remember { mutableStateOf(ayt) }
     var obpValue by remember { mutableStateOf(obp) }
     var dailyValue by remember { mutableStateOf(daily) }
+    var studyHoursValue by remember { mutableStateOf(studyHours) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.padding(horizontal = 12.dp)) {
@@ -351,18 +354,27 @@ private fun PremiumGoalRow(
             placeholder = "Günlük",
             colorScheme = c
         )
+        Spacer(modifier = Modifier.height(12.dp))
+        PremiumInputField(
+            label = "Günlük çalışma süresi hedefi · 1–16 saat",
+            value = studyHoursValue,
+            onValueChange = { studyHoursValue = it.filter(Char::isDigit).take(2) },
+            placeholder = "Saat",
+            colorScheme = c
+        )
         Spacer(modifier = Modifier.height(16.dp))
         val tytValid = tytValue.isBlank() || (tytValue.toFloatOrNull()?.let { it in 0f..120f } == true)
         val aytValid = aytValue.isBlank() || (aytValue.toFloatOrNull()?.let { it in 0f..80f } == true)
         val obpValid = obpValue.isBlank() || (obpValue.toFloatOrNull()?.let { it in 0f..100f } == true)
         val dailyValid = dailyValue.isBlank() || (dailyValue.toIntOrNull()?.let { it in 0..5000 } == true)
-        val valuesValid = tytValid && aytValid && obpValid && dailyValid
+        val studyHoursValid = studyHoursValue.toIntOrNull()?.let { it in 1..16 } == true
+        val valuesValid = tytValid && aytValid && obpValid && dailyValid && studyHoursValid
         androidx.compose.material3.Button(
             onClick = {
                 saveMessage = if (!valuesValid) {
-                    "TYT 0–120, AYT 0–80, OBP 0–100 ve günlük hedef 0–5000 aralığında olmalı."
+                    "TYT 0–120, AYT 0–80, OBP 0–100, soru hedefi 0–5000 ve çalışma hedefi 1–16 saat olmalı."
                 } else {
-                    onSave(tytValue, aytValue, obpValue, dailyValue) ?: "Hedefler kaydedildi."
+                    onSave(tytValue, aytValue, obpValue, dailyValue, studyHoursValue) ?: "Hedefler kaydedildi."
                 }
             },
             modifier = Modifier.fillMaxWidth()
