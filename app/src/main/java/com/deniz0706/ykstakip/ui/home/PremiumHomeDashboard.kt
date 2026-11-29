@@ -692,3 +692,73 @@ private fun ClayActionRow(glyph: String, title: String, subtitle: String, accent
         }
     }
 }
+
+
+@Composable
+private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
+    val c = MaterialTheme.colorScheme
+    val today = remember { java.time.LocalDate.now() }
+    val entries = remember(days, today) {
+        (6 downTo 0).map { offset ->
+            val date = today.minusDays(offset.toLong())
+            date to (days.firstOrNull { it.date == date.toString() }?.studyMinutes ?: 0)
+        }
+    }
+    val totalMinutes = entries.sumOf { it.second }
+    val averageMinutes = totalMinutes / 7
+    DashboardPanel(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("Çalışma ritmi", style = MaterialTheme.typography.titleMedium,
+                    color = c.onSurface, fontWeight = FontWeight.SemiBold)
+                Text("Son 7 gün", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(ClayHomeMath.formatStudyTime(totalMinutes), style = MaterialTheme.typography.titleLarge,
+                    color = c.primary, fontWeight = FontWeight.Bold)
+                Text("toplam süre", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Canvas(Modifier.fillMaxWidth().height(88.dp)) {
+            val maximum = maxOf(goalMinutes, entries.maxOfOrNull { it.second } ?: 0, 1).toFloat()
+            val slot = size.width / entries.size
+            val barWidth = slot * 0.48f
+            val targetY = size.height * (1f - goalMinutes / maximum)
+            drawLine(
+                color = c.secondary.copy(alpha = 0.45f),
+                start = androidx.compose.ui.geometry.Offset(0f, targetY),
+                end = androidx.compose.ui.geometry.Offset(size.width, targetY),
+                strokeWidth = 1.5.dp.toPx()
+            )
+            entries.forEachIndexed { index, entry ->
+                val height = (entry.second / maximum * size.height).coerceAtLeast(if (entry.second > 0) 4.dp.toPx() else 0f)
+                val left = slot * index + (slot - barWidth) / 2f
+                drawRoundRect(
+                    color = if (entry.first == today) c.primary else c.primary.copy(alpha = 0.58f),
+                    topLeft = androidx.compose.ui.geometry.Offset(left, size.height - height),
+                    size = androidx.compose.ui.geometry.Size(barWidth, height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f)
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            entries.forEach { (date, _) ->
+                Text(
+                    date.format(java.time.format.DateTimeFormatter.ofPattern("EE", java.util.Locale("tr", "TR"))),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (date == today) c.primary else c.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Günlük hedef: ${goalMinutes / 60}s", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            Text("Günlük ort.: ${ClayHomeMath.formatStudyTime(averageMinutes)}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+        }
+    }
+}
