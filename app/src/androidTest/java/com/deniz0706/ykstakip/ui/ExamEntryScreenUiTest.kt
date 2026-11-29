@@ -2,6 +2,7 @@ package com.deniz0706.ykstakip.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,4 +48,19 @@ class ExamEntryScreenUiTest {
             assertEquals(120, exam.totalQuestions)
         }
     }
+    @Test
+    fun subject_net_updates_live_and_answer_values_are_bounded() {
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(onBack = {}, onSave = {})
+            }
+        }
+
+        composeRule.onAllNodesWithText("Doğru").onFirst().performTextInput("99")
+        composeRule.onAllNodesWithText("Yanlış").onFirst().performTextInput("8")
+
+        // The correct count is capped at the 32 questions remaining after 8 wrong answers.
+        composeRule.onNodeWithText("Net: 30,00").assertExists()
+    }
+
 }
