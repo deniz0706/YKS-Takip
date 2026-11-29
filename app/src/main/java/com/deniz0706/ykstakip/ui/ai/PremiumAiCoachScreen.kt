@@ -140,7 +140,10 @@ fun PremiumAiCoachScreen(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 104.dp)
+                .clayEnter().clayRaised(
                 shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp, tint = c.surfaceContainer
             ),
             color = Color.Transparent
