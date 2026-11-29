@@ -121,11 +121,12 @@ fun PremiumStatisticsScreen(
             PremiumTargetsCard(
                 targetTyt = targetTyt,
                 targetAyt = targetAyt,
-                obp = obp,
                 tytAverage = tytAverage,
                 aytAverage = aytAverage
             )
         }
+
+        item { PremiumRankingCard(exams = exams, obp = obp) }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -252,7 +253,6 @@ private fun PremiumStatTile(
 private fun PremiumTargetsCard(
     targetTyt: Float?,
     targetAyt: Float?,
-    obp: Double?,
     tytAverage: Double,
     aytAverage: Double
 ) {
@@ -278,8 +278,6 @@ private fun PremiumTargetsCard(
                 tiles = listOf(
                     PremiumProgressData("TYT Hedef Neti", tytAverage, targetTyt?.toDouble(), "net", "0–120", 120.0, c.primary),
                     PremiumProgressData("AYT Hedef Neti", aytAverage, targetAyt?.toDouble(), "net", "0–80", 80.0, c.secondary)
-                ) + listOfNotNull(
-                    obp?.let { PremiumProgressData("OBP", it, null, "", "0–100", 100.0, c.tertiary) }
                 )
             )
         }
@@ -340,33 +338,35 @@ private fun PremiumProgressTile(
     val denominator = target?.takeIf { it > 0 } ?: maxValue
     val progress = (current / denominator).coerceIn(0.0, 1.0)
 
-    Row(
+    Column(
         modifier = modifier
             .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.card), depth = 7.dp, tint = c.surfaceContainerLow)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = label, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = Fmt.net(current) + (if (unit.isNotBlank()) " $unit" else ""),
-                style = MaterialTheme.typography.headlineSmall,
-                color = accent,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = if (target != null) "Hedef: ${Fmt.net(target)}" else range,
-                style = MaterialTheme.typography.labelSmall,
-                color = c.onSurfaceVariant
-            )
-        }
+        Text(text = label, style = MaterialTheme.typography.titleSmall, color = c.onSurface, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = Fmt.net(current) + (if (unit.isNotBlank()) " $unit" else ""),
+            style = MaterialTheme.typography.headlineSmall,
+            color = accent,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = if (target != null) "Hedef: ${Fmt.net(target)} $unit" else "Üst sınır: $range",
+            style = MaterialTheme.typography.labelSmall,
+            color = c.onSurfaceVariant
+        )
         DashboardRing(
             fraction = progress.toFloat(),
             center = "${(progress * 100).toInt()}%",
-            caption = if (target != null) "HEDEF" else if (unit.isBlank()) "PUAN" else "TAVAN",
-            diameter = 68.dp
+            caption = "",
+            diameter = 104.dp
+        )
+        Text(
+            text = if (target != null) "Hedefin ${(progress * 100).toInt()}%'si" else "Kapasite kullanımı",
+            style = MaterialTheme.typography.labelMedium,
+            color = c.onSurfaceVariant
         )
     }
 }
