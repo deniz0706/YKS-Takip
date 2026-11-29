@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -138,10 +137,8 @@ fun PremiumHomeDashboard(
                     modifier = Modifier.clayEnter(1)
                 )
             }
-            if (obp != null) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    PremiumRankingCard(exams = exams, obp = obp)
-                }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                PremiumRankingCard(exams = exams, obp = obp)
             }
             if (latestExam != null) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
