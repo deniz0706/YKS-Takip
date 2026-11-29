@@ -11,6 +11,7 @@ object AppSettings {
     private const val KEY_TARGET_AYT = "target_net_ayt"
     private const val KEY_EXAM_DATE = "yks_exam_date_millis" // yyyy-MM-dd formatında epoch millis
     private const val KEY_DAILY_GOAL = "daily_question_goal"
+    private const val KEY_DAILY_STUDY_GOAL_HOURS = "daily_study_goal_hours"
     private const val KEY_OBP = "obp"
     private const val KEY_LEARNING_FIELD = "learning_ayt_field"
     private const val KEY_AI_BASE_URL = "ai_base_url"
@@ -76,6 +77,16 @@ object AppSettings {
         prefs(context).edit().apply {
             if (value == null) remove(KEY_DAILY_GOAL) else putInt(KEY_DAILY_GOAL, value)
         }.apply()
+        StudySummaryWidgetProvider.updateAll(context)
+    }
+
+    /** Daily study-time target in hours; defaults to a clear 8-hour reference. */
+    fun getDailyStudyGoalHours(context: Context): Int =
+        prefs(context).getInt(KEY_DAILY_STUDY_GOAL_HOURS, 8).coerceIn(1, 16)
+
+    fun setDailyStudyGoalHours(context: Context, value: Int) {
+        require(value in 1..16) { "Günlük çalışma hedefi 1–16 saat arasında olmalı." }
+        prefs(context).edit().putInt(KEY_DAILY_STUDY_GOAL_HOURS, value).apply()
         StudySummaryWidgetProvider.updateAll(context)
     }
 
