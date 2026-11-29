@@ -46,7 +46,7 @@ class PremiumStatisticsScreenUiTest {
         }
 
         composeRule.onNodeWithText("Toplam Deneme").assertExists()
-        composeRule.onNodeWithText("TYT Branş İstatistikleri").assertExists()
+        composeRule.onNodeWithText("TYT Branş İstatistikleri").performScrollTo().assertExists()
         composeRule.onNodeWithText("Deneme Geneli").assertExists()
         composeRule.onNodeWithText("Türkçe").assertExists()
         composeRule.onAllNodesWithText("Dk / soru").onFirst().assertExists()
