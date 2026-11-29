@@ -1,7 +1,7 @@
 package com.deniz0706.ykstakip.ui.home
 
 internal object ClayHomeMath {
-    const val DEFAULT_STUDY_GOAL_MINUTES = 480
+    const val DEFAULT_STUDY_GOAL_MINUTES = 960
     const val EXAM_SPAN_DAYS = 365L
 
     fun fraction(done: Int, total: Int?): Float {
