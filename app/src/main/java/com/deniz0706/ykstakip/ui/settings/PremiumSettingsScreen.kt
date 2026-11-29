@@ -357,7 +357,7 @@ private fun PremiumGoalRow(
         )
         Spacer(modifier = Modifier.height(12.dp))
         PremiumInputField(
-            label = "Günlük çalışma süresi hedefi · 1–16 saat",
+            label = "Çalışma süresi halkası ölçeği · 1–16 saat",
             value = studyHoursValue,
             onValueChange = { studyHoursValue = it.filter(Char::isDigit).take(2) },
             placeholder = "Saat",
