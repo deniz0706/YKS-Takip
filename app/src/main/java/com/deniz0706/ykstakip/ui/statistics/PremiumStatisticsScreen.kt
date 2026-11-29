@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
+import com.deniz0706.ykstakip.domain.model.AytField
+import com.deniz0706.ykstakip.util.YksRankingEstimator
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.util.Fmt
@@ -571,5 +574,164 @@ private fun PremiumTrendRow(exam: Exam, colorScheme: ColorScheme) {
             color = c.primary,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+
+private data class RankingChartPoint(
+    val date: String,
+    val title: String,
+    val rank: Int
+)
+
+/** Ranking estimate and interactive historical trend, driven by the calibrated ranking engine. */
+@Composable
+fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
+    val c = MaterialTheme.colorScheme
+    var selectedMode by remember { mutableStateOf("SAY") }
+    val tytExams = remember(exams) { exams.filter { it.type == ExamType.TYT }.sortedBy { it.date } }
+    val sayExams = remember(exams) {
+        exams.filter { it.type == ExamType.AYT && it.aytField == AytField.SAYISAL }.sortedBy { it.date }
+    }
+    val latestTyt = tytExams.lastOrNull()
+    val latestSay = sayExams.lastOrNull()
+    val tytEstimate = remember(latestTyt, obp) {
+        if (latestTyt != null && obp != null) YksRankingEstimator.estimateTyt(latestTyt, obp) else null
+    }
+    val sayEstimate = remember(latestTyt, latestSay, obp) {
+        if (latestTyt != null && latestSay != null && obp != null) {
+            YksRankingEstimator.estimateAyt(latestTyt, latestSay, obp, AytField.SAYISAL)
+        } else null
+    }
+    val history = remember(tytExams, sayExams, obp, selectedMode) {
+        if (obp == null) emptyList() else if (selectedMode == "TYT") {
+            tytExams.mapNotNull { exam ->
+                YksRankingEstimator.estimateTyt(exam, obp)?.let {
+                    RankingChartPoint(exam.date, exam.title, it.center)
+                }
+            }
+        } else {
+            sayExams.mapNotNull { ayt ->
+                val pairedTyt = tytExams.lastOrNull { it.date <= ayt.date } ?: return@mapNotNull null
+                YksRankingEstimator.estimateAyt(pairedTyt, ayt, obp, AytField.SAYISAL)?.let {
+                    RankingChartPoint(ayt.date, ayt.title, it.center)
+                }
+            }
+        }
+    }
+    val currentEstimate = if (selectedMode == "TYT") tytEstimate else sayEstimate
+    val chartPoints = remember(history, currentEstimate, selectedMode, latestTyt, latestSay) {
+        val currentDate = if (selectedMode == "TYT") latestTyt?.date else latestSay?.date
+        if (currentEstimate != null && currentDate != null && history.lastOrNull()?.date != currentDate) {
+            history + RankingChartPoint(currentDate, "Güncel tahmin", currentEstimate.center)
+        } else history
+    }
+    var selectedIndex by remember(chartPoints, selectedMode) {
+        mutableIntStateOf((chartPoints.lastIndex).coerceAtLeast(0))
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth().clayEnter()
+            .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp),
+        shape = RoundedCornerShape(YksTokens.Shape.panel),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Column(
+            modifier = Modifier.padding(YksTokens.Space.cardContent),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Sıralama Motoru", style = MaterialTheme.typography.titleLarge, color = c.onSurface)
+            Text(
+                "OBP hedef değil; yerleştirme puanına eklenen girdidir. Tahminler 2026 sıralama dağılımıyla hesaplanır.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = selectedMode == "TYT", onClick = { selectedMode = "TYT" }, label = { Text("TYT") })
+                FilterChip(selected = selectedMode == "SAY", onClick = { selectedMode = "SAY" }, label = { Text("Sayısal") })
+            }
+            if (obp == null || obp !in 0.0..100.0) {
+                Text("Sıralama tahmini için Ayarlar bölümüne geçip OBP değerini gir.", color = c.error,
+                    style = MaterialTheme.typography.bodyMedium)
+            } else if (currentEstimate == null) {
+                Text(
+                    if (selectedMode == "TYT") "TYT denemesi eklediğinde tahmini sıralaman burada görünecek."
+                    else "Sayısal sıralama için hem TYT hem Sayısal AYT denemesi gerekli.",
+                    color = c.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(if (selectedMode == "TYT") "Tahmini TYT sırası" else "Tahmini Sayısal sırası",
+                        style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+                    Text("%,d".format(java.util.Locale("tr", "TR"), currentEstimate.center),
+                        style = MaterialTheme.typography.displaySmall, color = c.primary, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        "Olası aralık: %s – %s".format(
+                            java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(currentEstimate.lower),
+                            java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(currentEstimate.upper)
+                        ),
+                        style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant
+                    )
+                }
+                if (chartPoints.isNotEmpty()) {
+                    Text("Sıralama gelişimi · dokunarak denemeyi seç",
+                        style = MaterialTheme.typography.labelLarge, color = c.onSurface)
+                    val safeIndex = selectedIndex.coerceIn(0, chartPoints.lastIndex)
+                    val point = chartPoints[safeIndex]
+                    Text("${point.date} · ${point.title}: %s".format(
+                        java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(point.rank)
+                    ), style = MaterialTheme.typography.labelMedium, color = c.primary)
+                    androidx.compose.foundation.Canvas(
+                        Modifier.fillMaxWidth().height(124.dp)
+                            .pointerInput(chartPoints, selectedMode) {
+                                androidx.compose.foundation.gestures.detectTapGestures { tap ->
+                                    if (chartPoints.size > 1) {
+                                        selectedIndex = ((tap.x / size.width) * chartPoints.lastIndex)
+                                            .toInt().coerceIn(0, chartPoints.lastIndex)
+                                    }
+                                }
+                            }
+                    ) {
+                        val values = chartPoints.map { it.rank.toFloat() }
+                        val best = values.minOrNull() ?: 1f
+                        val worst = values.maxOrNull() ?: best + 1f
+                        val range = (worst - best).coerceAtLeast(1f)
+                        val inset = 12.dp.toPx()
+                        val chartWidth = size.width - inset * 2
+                        val chartHeight = size.height - inset * 2
+                        val points = values.mapIndexed { index, value ->
+                            androidx.compose.ui.geometry.Offset(
+                                inset + chartWidth * index / (values.lastIndex).coerceAtLeast(1),
+                                inset + chartHeight * ((value - best) / range)
+                            )
+                        }
+                        repeat(3) { index ->
+                            val y = inset + chartHeight * index / 2f
+                            drawLine(c.outlineVariant.copy(alpha = 0.55f),
+                                androidx.compose.ui.geometry.Offset(inset, y),
+                                androidx.compose.ui.geometry.Offset(size.width - inset, y), 1.dp.toPx())
+                        }
+                        if (points.size > 1) {
+                            val path = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(points.first().x, points.first().y)
+                                points.drop(1).forEach { lineTo(it.x, it.y) }
+                            }
+                            drawPath(path, c.primary.copy(alpha = 0.18f),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(11.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                            drawPath(path, c.primary,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                        }
+                        points.forEachIndexed { index, p ->
+                            drawCircle(if (index == safeIndex) c.tertiary else c.primary,
+                                radius = if (index == safeIndex) 6.dp.toPx() else 3.5.dp.toPx(), center = p)
+                        }
+                    }
+                    Text("Grafikte yukarı yön daha iyi sıralamayı gösterir.",
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
