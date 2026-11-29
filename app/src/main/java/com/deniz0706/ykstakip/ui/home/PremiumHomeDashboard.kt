@@ -521,7 +521,7 @@ private fun ClaySparkline(values: List<Float>, reveal: Float, color: Color, modi
             drawPath(
                 path = area,
                 brush = Brush.verticalGradient(
-                    colors = listOf(color.copy(alpha = 0.42f), color.copy(alpha = 0.16f), color.copy(alpha = 0.015f)),
+                    colors = listOf(color.copy(alpha = 0.24f), color.copy(alpha = 0.09f), color.copy(alpha = 0.008f)),
                     startY = 0f,
                     endY = size.height
                 )
@@ -529,23 +529,31 @@ private fun ClaySparkline(values: List<Float>, reveal: Float, color: Color, modi
             // Layered, rounded strokes create a soft raised silicone tube rather than a sharp line.
             drawPath(
                 path = curve,
-                color = Color.Black.copy(alpha = 0.20f),
-                style = Stroke(width = 25.dp.toPx(), cap = StrokeCap.Round)
+                color = Color.Black.copy(alpha = 0.085f),
+                style = Stroke(width = 24.dp.toPx(), cap = StrokeCap.Round)
             )
             drawPath(
                 path = curve,
-                color = color.copy(alpha = 0.34f),
-                style = Stroke(width = 21.dp.toPx(), cap = StrokeCap.Round)
+                color = color.copy(alpha = 0.16f),
+                style = Stroke(width = 20.dp.toPx(), cap = StrokeCap.Round)
             )
             drawPath(
                 path = curve,
-                color = color,
-                style = Stroke(width = 15.dp.toPx(), cap = StrokeCap.Round)
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        androidx.compose.ui.graphics.lerp(color, Color.White, 0.10f),
+                        color,
+                        androidx.compose.ui.graphics.lerp(color, Color.Black, 0.09f)
+                    ),
+                    startY = 0f,
+                    endY = size.height
+                ),
+                style = Stroke(width = 16.dp.toPx(), cap = StrokeCap.Round)
             )
             drawPath(
                 path = curve,
-                color = Color.White.copy(alpha = 0.52f),
-                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                color = Color.White.copy(alpha = 0.16f),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
             )
             // The glossy bead travels along the curve with the drawing front.
             val progress = reveal.coerceIn(0f, 1f)
@@ -564,11 +572,11 @@ private fun ClaySparkline(values: List<Float>, reveal: Float, color: Color, modi
                     3f * oneMinusT * oneMinusT * t * start.y +
                     3f * oneMinusT * t * t * end.y + t * t * t * end.y
             )
-            drawCircle(color = color.copy(alpha = 0.20f), radius = 13.dp.toPx(), center = marker)
-            drawCircle(color = Color.Black.copy(alpha = 0.16f), radius = 8.dp.toPx(),
+            drawCircle(color = color.copy(alpha = 0.12f), radius = 12.dp.toPx(), center = marker)
+            drawCircle(color = Color.Black.copy(alpha = 0.09f), radius = 8.dp.toPx(),
                 center = marker + Offset(0f, 2.dp.toPx()))
             drawCircle(color = color, radius = 6.dp.toPx(), center = marker)
-            drawCircle(color = Color.White.copy(alpha = 0.82f), radius = 2.2.dp.toPx(),
+            drawCircle(color = Color.White.copy(alpha = 0.32f), radius = 2.dp.toPx(),
                 center = marker + Offset(-1.8.dp.toPx(), -1.8.dp.toPx()))
         }
     }
