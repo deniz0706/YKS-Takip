@@ -104,6 +104,7 @@ fun PremiumStudyScreen(
         ReviewAdvisor.recommendations(outcomes = learningOutcomes, questions = learningQuestions, exams = exams)
     }
     var section by remember(initialSection) { mutableStateOf(initialSection) }
+    var learningStartingPane by remember { mutableStateOf("outcomes") }
     var selectedDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showDayEditor by remember { mutableStateOf(false) }
@@ -147,6 +148,7 @@ fun PremiumStudyScreen(
                     questions = learningQuestions
                 ),
                 onImportErrorSuggestion = onImportErrorSuggestion,
+                startingPane = learningStartingPane,
                 startingExamType = "TYT",
                 learningField = learningField,
                 onLearningFieldChange = onLearningFieldChange,
@@ -219,7 +221,10 @@ fun PremiumStudyScreen(
                         onDeletePlan = onDeletePlan,
                         onOpenLearningFromPlan = onOpenLearningFromPlan,
                         prioritySignals = prioritySignals,
-                        onOpenLearning = { section = "learning" }
+                        onOpenLearning = {
+                            learningStartingPane = "review"
+                            section = "learning"
+                        }
                     )
                 } else {
                     PremiumAnalysisSection(
