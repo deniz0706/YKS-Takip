@@ -622,7 +622,9 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     val currentEstimate = if (selectedMode == "TYT") tytEstimate else sayEstimate
     val chartPoints = remember(history, currentEstimate, selectedMode, latestTyt, latestSay) {
         val currentDate = if (selectedMode == "TYT") latestTyt?.date else latestSay?.date
-        if (currentEstimate != null && currentDate != null && history.lastOrNull()?.date != currentDate) {
+        if (currentEstimate != null && currentDate != null &&
+            (history.lastOrNull()?.date != currentDate || history.lastOrNull()?.rank != currentEstimate.center)
+        ) {
             history + RankingChartPoint(currentDate, "Güncel tahmin", currentEstimate.center)
         } else history
     }
@@ -646,6 +648,11 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 "OBP hedef değil; yerleştirme puanına eklenen girdidir. Tahminler 2026 sıralama dağılımıyla hesaplanır.",
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant
+            )
+            Text(
+                obp?.let { "Hesaplamada kullanılan OBP: ${Fmt.net(it)}" } ?: "OBP girilmedi · sıralama tahmini kapalı",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (obp == null) c.error else c.primary
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = selectedMode == "TYT", onClick = { selectedMode = "TYT" }, label = { Text("TYT") })
