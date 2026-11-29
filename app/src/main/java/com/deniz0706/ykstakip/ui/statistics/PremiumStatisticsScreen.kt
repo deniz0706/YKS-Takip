@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.ui.components.DashboardRing
+import com.deniz0706.ykstakip.ui.components.ExamComparisonPanel
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.AytField
@@ -151,6 +152,14 @@ fun PremiumStatisticsScreen(
         }
 
         item { Spacer(modifier = Modifier.height(YksTokens.Space.md)) }
+
+        // Selectable head-to-head exam comparison.
+        item {
+            ExamComparisonPanel(
+                exams = exams.sortedBy { it.date },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         // Recent exams trend
         item {
