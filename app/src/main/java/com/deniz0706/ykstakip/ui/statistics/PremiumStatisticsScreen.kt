@@ -149,8 +149,7 @@ fun PremiumStatisticsScreen(
         item {
             PremiumRecentTrendCard(
                 exams = exams.sortedBy { it.date },
-                selectedRange = selectedRange,
-                onRangeChange = { selectedRange = it }
+                selectedRange = selectedRange
             )
         }
 
@@ -371,8 +370,7 @@ private fun PremiumProgressTile(
 @Composable
 private fun PremiumRecentTrendCard(
     exams: List<Exam>,
-    selectedRange: String,
-    onRangeChange: (String) -> Unit
+    selectedRange: String
 ) {
     val c = MaterialTheme.colorScheme
     var selectedFilter by remember { mutableStateOf("TYT") }
