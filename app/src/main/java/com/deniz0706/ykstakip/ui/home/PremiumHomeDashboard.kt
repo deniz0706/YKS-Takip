@@ -396,7 +396,7 @@ private fun ClayHeroCard(
             modifier = Modifier.fillMaxWidth()
         )
         Text(
-            "Çalışma hedefi: ${dailyStudyGoalMinutes / 60}s",
+            "Çalışma süresi ölçeği: ${dailyStudyGoalMinutes / 60}s",
             style = MaterialTheme.typography.labelMedium,
             color = c.secondary,
             fontWeight = FontWeight.SemiBold,
@@ -757,7 +757,7 @@ private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Günlük hedef: ${goalMinutes / 60}s", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            Text("Günlük ölçek: ${goalMinutes / 60}s", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             Text("Günlük ort.: ${ClayHomeMath.formatStudyTime(averageMinutes)}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
         }
     }
