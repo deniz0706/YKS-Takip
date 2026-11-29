@@ -76,7 +76,7 @@ fun ExamEntryScreen(
     val times = remember(initialExam) {
         mutableStateMapOf<String, String>().apply {
             initialExam?.subjects?.forEach { subject ->
-                put(subject.subject, subject.timeMinutes.toString())
+                put(subject.subject, subject.timeMinutes.coerceIn(0, 99).toString())
             }
         }
     }
@@ -193,7 +193,7 @@ fun ExamEntryScreen(
                 onCorrectChange = { answers["${config.name}:correct"] = it },
                 onWrongChange = { answers["${config.name}:wrong"] = it },
                 onTimeChange = { times[config.name] = it },
-                maxTime = if (type == ExamType.TYT) 165 else 180
+                maxTime = 99
             )
         }
 
@@ -311,7 +311,7 @@ private fun SubjectEntryCard(
             OutlinedTextField(
                 value = time,
                 onValueChange = { raw ->
-                    val parsed = raw.filter(Char::isDigit).take(3).toIntOrNull()
+                    val parsed = raw.filter(Char::isDigit).take(2).toIntOrNull()
                     onTimeChange(parsed?.coerceAtMost(maxTime)?.takeIf { it > 0 }?.toString().orEmpty())
                 },
                 modifier = Modifier.fillMaxWidth(),
