@@ -1,7 +1,7 @@
 package com.deniz0706.ykstakip.ui.home
 
 internal object ClayHomeMath {
-    const val STUDY_MINUTES_REFERENCE = 240
+    const val DEFAULT_STUDY_GOAL_MINUTES = 480
     const val EXAM_SPAN_DAYS = 365L
 
     fun fraction(done: Int, total: Int?): Float {
@@ -9,8 +9,10 @@ internal object ClayHomeMath {
         return (done.coerceAtLeast(0).toFloat() / total.toFloat()).coerceIn(0f, 1f)
     }
 
-    fun studyFraction(minutes: Int): Float =
-        (minutes.coerceAtLeast(0).toFloat() / STUDY_MINUTES_REFERENCE).coerceIn(0f, 1f)
+    fun studyFraction(minutes: Int, goalMinutes: Int = DEFAULT_STUDY_GOAL_MINUTES): Float {
+        if (goalMinutes <= 0) return 0f
+        return (minutes.coerceAtLeast(0).toFloat() / goalMinutes.toFloat()).coerceIn(0f, 1f)
+    }
 
     fun countdownFraction(daysLeft: Long?): Float {
         if (daysLeft == null || daysLeft < 0L) return 0f
