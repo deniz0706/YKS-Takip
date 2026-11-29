@@ -59,6 +59,7 @@ import com.deniz0706.ykstakip.util.Fmt
 import com.deniz0706.ykstakip.util.ReviewAdvisor
 import com.deniz0706.ykstakip.util.ExamErrorNotebook
 import com.deniz0706.ykstakip.util.StudyPlanAnalytics
+import com.deniz0706.ykstakip.util.ReviewSignal
 
 /** Premium study planning and tracking screen for YKS Takip 4.0. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,6 +100,9 @@ fun PremiumStudyScreen(
     onImportErrorSuggestion: (ExamErrorNotebook.Suggestion) -> Unit = {}
 ) {
     val c = MaterialTheme.colorScheme
+    val prioritySignals = remember(learningOutcomes, learningQuestions, exams) {
+        ReviewAdvisor.recommendations(outcomes = learningOutcomes, questions = learningQuestions, exams = exams)
+    }
     var section by remember(initialSection) { mutableStateOf(initialSection) }
     var selectedDate by remember { mutableStateOf(java.time.LocalDate.now().toString()) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -136,11 +140,7 @@ fun PremiumStudyScreen(
             LearningHubPanel(
                 outcomes = learningOutcomes,
                 questions = learningQuestions,
-                signals = ReviewAdvisor.recommendations(
-                    outcomes = learningOutcomes,
-                    questions = learningQuestions,
-                    exams = exams
-                ),
+                signals = prioritySignals,
                 errorSuggestions = ExamErrorNotebook.suggestions(
                     exams = exams,
                     outcomes = learningOutcomes,
@@ -217,7 +217,9 @@ fun PremiumStudyScreen(
                         onEditPlan = onEditPlan,
                         onTogglePlan = onTogglePlan,
                         onDeletePlan = onDeletePlan,
-                        onOpenLearningFromPlan = onOpenLearningFromPlan
+                        onOpenLearningFromPlan = onOpenLearningFromPlan,
+                        prioritySignals = prioritySignals,
+                        onOpenLearning = { section = "learning" }
                     )
                 } else {
                     PremiumAnalysisSection(
@@ -459,7 +461,9 @@ private fun PremiumPlanSection(
     onEditPlan: (StudyPlanItem) -> Unit,
     onTogglePlan: (Long) -> Unit,
     onDeletePlan: (StudyPlanItem) -> Unit,
-    onOpenLearningFromPlan: (StudyPlanItem) -> Unit
+    onOpenLearningFromPlan: (StudyPlanItem) -> Unit,
+    prioritySignals: List<ReviewSignal>,
+    onOpenLearning: () -> Unit
 ) {
     val c = MaterialTheme.colorScheme
     val planSummary = remember(plan) { StudyPlanAnalytics.summarize(plan) }
@@ -477,6 +481,34 @@ private fun PremiumPlanSection(
         verticalArrangement = Arrangement.spacedBy(YksTokens.Space.md)
     ) {
         Text("Haftalık Plan", style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant)
+        if (prioritySignals.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth().clayEnter()
+                    .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 7.dp),
+                shape = RoundedCornerShape(YksTokens.Shape.panel),
+                elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
+            ) {
+                Column(Modifier.padding(YksTokens.Space.cardContent), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("SONUÇLARINA GÖRE ÖNCELİKLER", color = c.secondary,
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("Tekrar ve deneme kayıtlarından belirlenen konular",
+                        color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    prioritySignals.take(3).forEach { signal ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${signal.outcome.subject} · ${signal.outcome.topic}",
+                                color = c.onSurface, style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold)
+                            Text(signal.explanation, color = c.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    TextButton(onClick = onOpenLearning, modifier = Modifier.align(Alignment.End)) {
+                        Text("Tekrar merkezinde incele")
+                    }
+                }
+            }
+        }
         Card(
             modifier = Modifier.fillMaxWidth().clayEnter()
                 .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 7.dp),
