@@ -102,7 +102,8 @@ fun PremiumHomeDashboard(
     }
 
     val all = remember(exams, type) { exams.filter { it.type == type }.sortedBy { it.date } }
-    val latest = all.lastOrNull()?.totalNet
+    val latestExam = all.lastOrNull()
+    val latest = latestExam?.totalNet
     val previous = all.getOrNull(all.lastIndex - 1)?.totalNet
     val change = if (latest != null && previous != null) latest - previous else null
     val goal = if (type == ExamType.TYT) targetTyt else targetAyt
@@ -142,12 +143,17 @@ fun PremiumHomeDashboard(
                     modifier = Modifier.clayEnter(1)
                 )
             }
+            if (latestExam != null) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayLastExamCard(exam = latestExam, modifier = Modifier.clayEnter(2))
+                }
+            }
             item {
                 ClayHeroCard(
                     todayQuestions = todayQuestions,
                     dailyGoal = dailyGoal,
                     todayMinutes = todayMinutes,
-                    modifier = Modifier.clayEnter(2)
+                    modifier = Modifier.clayEnter(3)
                 )
             }
             item {
@@ -272,6 +278,68 @@ private fun ClayTypeToggle(type: ExamType, onTypeChange: (ExamType) -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ClayLastExamCard(exam: Exam, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    DashboardPanel(modifier = modifier.fillMaxWidth(), accent = true) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("SON DENEME", style = MaterialTheme.typography.labelSmall,
+                    color = c.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(exam.title, style = MaterialTheme.typography.titleMedium,
+                    color = c.onSurface, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(exam.date, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(Fmt.net(exam.totalNet), style = MaterialTheme.typography.headlineMedium,
+                    color = c.primary, fontWeight = FontWeight.ExtraBold)
+                Text("toplam net", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ClayExamCount("Doğru", exam.totalCorrect, GainColor, Modifier.weight(1f))
+            ClayExamCount("Yanlış", exam.totalWrong, c.error, Modifier.weight(1f))
+            ClayExamCount("Boş", exam.totalBlank, c.onSurfaceVariant, Modifier.weight(1f))
+        }
+        val strongest = exam.subjects.sortedByDescending { it.net }.take(3)
+        if (strongest.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                strongest.forEach { subject ->
+                    Column(
+                        modifier = Modifier.weight(1f).clayInset(RoundedCornerShape(14.dp))
+                            .padding(horizontal = 10.dp, vertical = 9.dp)
+                    ) {
+                        Text(subject.subject, style = MaterialTheme.typography.labelSmall,
+                            color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(Fmt.net(subject.net), style = MaterialTheme.typography.titleMedium,
+                            color = c.onSurface, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClayExamCount(label: String, value: Int, color: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.clayInset(RoundedCornerShape(14.dp)).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(value.toString(), style = MaterialTheme.typography.titleLarge,
+            color = color, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
