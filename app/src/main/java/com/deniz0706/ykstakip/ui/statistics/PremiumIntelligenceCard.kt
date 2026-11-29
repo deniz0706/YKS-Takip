@@ -29,7 +29,7 @@ internal fun PremiumIntelligenceCard(
     aytField: AytField? = null,
     window: Int = 5
 ) {
-    val report = remember(exams, type, aytField) {
+    val report = remember(exams, type, aytField, window) {
         PerformanceIntelligence.analyze(exams, type, aytField, window = window)
     }
     val c = MaterialTheme.colorScheme
