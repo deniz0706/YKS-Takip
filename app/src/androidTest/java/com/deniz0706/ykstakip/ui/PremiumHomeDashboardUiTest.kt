@@ -34,15 +34,16 @@ class PremiumHomeDashboardUiTest {
             }
         }
 
-        composeRule.onNodeWithText("YKS Takip").assertExists()
-        composeRule.onNodeWithText("Bugünkü ilerleme").assertExists()
-        composeRule.onNodeWithText("5 / 10 soru").assertExists()
-        composeRule.onNodeWithText("50%").assertExists()
-        composeRule.onNodeWithText("Genel Ortalama").assertDoesNotExist()
-        composeRule.onNodeWithText("Kişisel Rekor").assertDoesNotExist()
+        composeRule.onNodeWithText("Ana Sayfa").assertExists()
+        composeRule.onNodeWithText("Hazırlık durumun ve net gelişimin").assertExists()
+        composeRule.onNodeWithText("Bugün").assertExists()
+        composeRule.onNodeWithText("5/10").assertExists()
+        composeRule.onNodeWithText("soru").assertExists()
+        composeRule.onNodeWithText("Ortalama").assertExists()
+        composeRule.onNodeWithText("Rekor").assertExists()
+        composeRule.onNodeWithText("İlk denemeni ekle").assertExists()
         composeRule.onNodeWithText("AI Koç ile konuş").assertDoesNotExist()
         composeRule.onNodeWithText("+ Yeni Deneme").assertDoesNotExist()
-        composeRule.onNodeWithText("Çalışmaya Başla").assertDoesNotExist()
     }
 
     @Test
@@ -67,7 +68,7 @@ class PremiumHomeDashboardUiTest {
         composeRule.onNodeWithText("AYT").assertExists()
         composeRule.onNodeWithText("TYT Net Özeti").assertExists()
         composeRule.onNodeWithText("SEÇİLEN DENEME · 2/2").assertExists()
-        composeRule.onNodeWithText("Oynat").assertExists()
+        composeRule.onNodeWithText("↻ Oynat").assertExists()
     }
 
     @Test
