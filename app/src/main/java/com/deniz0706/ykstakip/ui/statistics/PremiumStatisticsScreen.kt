@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -596,24 +598,24 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     val latestTyt = tytExams.lastOrNull()
     val latestSay = sayExams.lastOrNull()
     val tytEstimate = remember(latestTyt, obp) {
-        if (latestTyt != null && obp != null) YksRankingEstimator.estimateTyt(latestTyt, obp) else null
+        if (latestTyt != null && obp != null) YksRankingEstimator.estimateTyt(latestTyt.toRankingEngineExam(), obp) else null
     }
     val sayEstimate = remember(latestTyt, latestSay, obp) {
         if (latestTyt != null && latestSay != null && obp != null) {
-            YksRankingEstimator.estimateAyt(latestTyt, latestSay, obp, AytField.SAYISAL)
+            YksRankingEstimator.estimateAyt(latestTyt.toRankingEngineExam(), latestSay.toRankingEngineExam(), obp, com.deniz0706.ykstakip.domain.AytField.SAYISAL)
         } else null
     }
     val history = remember(tytExams, sayExams, obp, selectedMode) {
         if (obp == null) emptyList() else if (selectedMode == "TYT") {
             tytExams.mapNotNull { exam ->
-                YksRankingEstimator.estimateTyt(exam, obp)?.let {
+                YksRankingEstimator.estimateTyt(exam.toRankingEngineExam(), obp)?.let {
                     RankingChartPoint(exam.date, exam.title, it.center)
                 }
             }
         } else {
             sayExams.mapNotNull { ayt ->
                 val pairedTyt = tytExams.lastOrNull { it.date <= ayt.date } ?: return@mapNotNull null
-                YksRankingEstimator.estimateAyt(pairedTyt, ayt, obp, AytField.SAYISAL)?.let {
+                YksRankingEstimator.estimateAyt(pairedTyt.toRankingEngineExam(), ayt.toRankingEngineExam(), obp, com.deniz0706.ykstakip.domain.AytField.SAYISAL)?.let {
                     RankingChartPoint(ayt.date, ayt.title, it.center)
                 }
             }
@@ -693,7 +695,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     androidx.compose.foundation.Canvas(
                         Modifier.fillMaxWidth().height(124.dp)
                             .pointerInput(chartPoints, selectedMode) {
-                                androidx.compose.foundation.gestures.detectTapGestures { tap ->
+                                detectTapGestures { tap ->
                                     if (chartPoints.size > 1) {
                                         selectedIndex = ((tap.x / size.width) * chartPoints.lastIndex)
                                             .toInt().coerceIn(0, chartPoints.lastIndex)
@@ -742,3 +744,26 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
         }
     }
 }
+
+
+/** Adapts the newer UI exam model to the original calibrated ranking engine contract. */
+private fun Exam.toRankingEngineExam(): com.deniz0706.ykstakip.domain.Exam =
+    com.deniz0706.ykstakip.domain.Exam(
+        id = id,
+        title = title,
+        date = date,
+        type = com.deniz0706.ykstakip.domain.ExamType.valueOf(type.name),
+        aytField = aytField?.let { com.deniz0706.ykstakip.domain.AytField.valueOf(it.name) },
+        subjects = subjects.map { subject ->
+            com.deniz0706.ykstakip.domain.SubjectResult(
+                subject = subject.subject,
+                questionCount = subject.questionCount,
+                correct = subject.correct,
+                wrong = subject.wrong,
+                timeMinutes = subject.timeMinutes,
+                weakTopics = subject.weakTopics
+            )
+        },
+        notes = notes,
+        publisher = publisher
+    )
