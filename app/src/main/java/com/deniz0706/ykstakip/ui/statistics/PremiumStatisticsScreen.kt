@@ -39,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -454,10 +456,47 @@ private fun PremiumStatisticsTrendChart(exams: List<Exam>) {
                     cubicTo(middle, previous.y, middle, current.y, current.x, current.y)
                 }
             }
-            drawPath(path, color = c.primary, style = Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            val area = Path().apply {
+                addPath(path)
+                lineTo(points.last().x, size.height - inset)
+                lineTo(points.first().x, size.height - inset)
+                close()
+            }
+            drawPath(
+                area,
+                brush = Brush.verticalGradient(
+                    listOf(c.primary.copy(alpha = 0.20f), c.primary.copy(alpha = 0.055f), Color.Transparent),
+                    startY = inset,
+                    endY = size.height - inset
+                )
+            )
+            // Broad rounded body with a quiet underside: a molded ridge, not a glass filament.
+            drawPath(path, color = Color.Black.copy(alpha = 0.075f),
+                style = Stroke(width = 20.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(path, color = c.primary.copy(alpha = 0.17f),
+                style = Stroke(width = 17.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(
+                path,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        androidx.compose.ui.graphics.lerp(c.primary, Color.White, 0.09f),
+                        c.primary,
+                        androidx.compose.ui.graphics.lerp(c.primary, Color.Black, 0.08f)
+                    ),
+                    startY = 0f,
+                    endY = size.height
+                ),
+                style = Stroke(width = 13.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawPath(path, color = Color.White.copy(alpha = 0.15f),
+                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
             val last = points.last()
-            drawCircle(c.primary, radius = 4.dp.toPx(), center = last)
-            drawCircle(c.surface, radius = 1.8.dp.toPx(), center = last)
+            drawCircle(c.primary.copy(alpha = 0.12f), radius = 10.dp.toPx(), center = last)
+            drawCircle(Color.Black.copy(alpha = 0.08f), radius = 7.dp.toPx(),
+                center = last + androidx.compose.ui.geometry.Offset(0f, 1.5.dp.toPx()))
+            drawCircle(c.primary, radius = 5.dp.toPx(), center = last)
+            drawCircle(Color.White.copy(alpha = 0.30f), radius = 1.6.dp.toPx(),
+                center = last + androidx.compose.ui.geometry.Offset(-1.2.dp.toPx(), -1.2.dp.toPx()))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(exams.first().date, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
