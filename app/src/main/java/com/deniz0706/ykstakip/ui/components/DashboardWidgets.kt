@@ -189,8 +189,20 @@ fun DashboardRing(fraction: Float, center: String, modifier: Modifier = Modifier
             }
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(center, style = YksText.smallNumber, color = c.onSurface)
-            if (caption.isNotEmpty()) Text(caption, style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            Text(
+                center,
+                style = MaterialTheme.typography.titleMedium,
+                color = c.onSurface,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+            if (caption.isNotEmpty()) Text(
+                caption,
+                style = MaterialTheme.typography.labelSmall,
+                color = c.onSurfaceVariant,
+                maxLines = 1
+            )
         }
     }
 }
