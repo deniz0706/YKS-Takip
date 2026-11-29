@@ -29,28 +29,31 @@ internal fun clayTones(base: Color, dark: Boolean): ClayTones = ClayTones(
 fun Modifier.clayRaised(shape: Shape = RoundedCornerShape(YksTokens.Shape.panel), depth: Dp = 10.dp, tint: Color? = null): Modifier {
     val colors = MaterialTheme.colorScheme
     val tones = clayTones(tint ?: colors.surfaceContainerLow, colors.background.luminance() < 0.5f)
-    // Soft-dome clay: broad, quiet shading and a diffused shadow.
-    // No glass-like rim or hard outline; the surface should feel molded, not laminated.
-    val softShadow = tones.shadow.copy(alpha = tones.shadow.alpha * 0.72f)
-    val domeTop = lerp(tint ?: colors.surfaceContainerLow, Color.White, if (colors.background.luminance() < 0.5f) 0.025f else 0.14f)
-    val domeBottom = lerp(tint ?: colors.surfaceContainerLow, Color.Black, if (colors.background.luminance() < 0.5f) 0.075f else 0.018f)
-    val ambientShadow = tones.shadow.copy(alpha = tones.shadow.alpha * 0.42f)
+    // Matte, inflated clay: shallow tonal roll-off and a broad contact shadow.
+    // Deliberately avoids glass rims, sharp specular streaks and high-contrast gradients.
+    val base = tint ?: colors.surfaceContainerLow
+    val dark = colors.background.luminance() < 0.5f
+    val softShadow = tones.shadow.copy(alpha = tones.shadow.alpha * 0.58f)
+    val domeTop = lerp(base, Color.White, if (dark) 0.018f else 0.075f)
+    val domeMid = lerp(base, Color.White, if (dark) 0.008f else 0.025f)
+    val domeBottom = lerp(base, Color.Black, if (dark) 0.045f else 0.035f)
+    val ambientShadow = tones.shadow.copy(alpha = tones.shadow.alpha * 0.34f)
     return this
-        .shadow((depth * 0.92f).coerceAtLeast(2.dp), shape, clip = false,
+        .shadow((depth * 0.82f).coerceAtLeast(2.dp), shape, clip = false,
             ambientColor = ambientShadow, spotColor = ambientShadow)
-        .shadow((depth * 0.38f).coerceAtLeast(1.dp), shape, clip = false,
+        .shadow((depth * 0.32f).coerceAtLeast(1.dp), shape, clip = false,
             ambientColor = softShadow, spotColor = softShadow)
-        .background(Brush.verticalGradient(listOf(domeTop, tones.top, domeBottom)), shape)
+        .background(Brush.verticalGradient(listOf(domeTop, domeMid, domeBottom)), shape)
         .clip(shape)
         .drawWithCache {
-            val softHighlight = Brush.radialGradient(
-                colors = listOf(Color.White.copy(alpha = 0.15f), Color.Transparent),
-                center = Offset(size.width * 0.20f, size.height * 0.04f),
-                radius = size.maxDimension * 1.05f
+            val upperDome = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = if (dark) 0.025f else 0.055f), Color.Transparent),
+                center = Offset(size.width * 0.30f, size.height * 0.08f),
+                radius = size.maxDimension * 0.92f
             )
             onDrawWithContent {
                 drawContent()
-                drawRect(brush = softHighlight)
+                drawRect(brush = upperDome)
             }
         }
 }
