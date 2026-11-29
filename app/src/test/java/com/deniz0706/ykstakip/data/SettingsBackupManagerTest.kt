@@ -30,7 +30,7 @@ class SettingsBackupManagerTest {
         AppSettings.setTargetNet(context, ExamType.AYT, null)
         AppSettings.setExamDateMillis(context, null)
         AppSettings.setDailyGoal(context, null)
-        AppSettings.setDailyStudyGoalHours(context, 8)
+        AppSettings.setDailyStudyGoalHours(context, 16)
         AppSettings.setLearningField(context, AytField.SAYISAL)
         AppSettings.setAiBaseUrl(context, "https://integrate.api.nvidia.com/v1")
         AppSettings.setAiModel(context, "mistralai/mistral-large-4-1t-a52b")
@@ -110,7 +110,7 @@ class SettingsBackupManagerTest {
         assertNull(parsed.targetNetAyt)
         assertNull(parsed.examDateMillis)
         assertNull(parsed.dailyGoal)
-        assertEquals(8, parsed.dailyStudyGoalHours)
+        assertEquals(16, parsed.dailyStudyGoalHours)
         assertEquals(AytField.SAYISAL, parsed.learningField)
         assertFalse(parsed.aiBaseUrl?.startsWith("https://custom") ?: false)
     }
