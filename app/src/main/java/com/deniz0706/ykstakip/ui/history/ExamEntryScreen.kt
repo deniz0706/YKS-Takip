@@ -27,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -190,7 +192,8 @@ fun ExamEntryScreen(
                 time = times[config.name].orEmpty(),
                 onCorrectChange = { answers["${config.name}:correct"] = it },
                 onWrongChange = { answers["${config.name}:wrong"] = it },
-                onTimeChange = { times[config.name] = it }
+                onTimeChange = { times[config.name] = it },
+                maxTime = if (type == ExamType.TYT) 165 else 180
             )
         }
 
@@ -274,7 +277,8 @@ private fun SubjectEntryCard(
     time: String,
     onCorrectChange: (String) -> Unit,
     onWrongChange: (String) -> Unit,
-    onTimeChange: (String) -> Unit
+    onTimeChange: (String) -> Unit,
+    maxTime: Int
 ) {
     val colors = MaterialTheme.colorScheme
     val correctValue = correct.toIntOrNull() ?: 0
@@ -293,18 +297,32 @@ private fun SubjectEntryCard(
                 Text("${config.questionCount} soru", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ScoreInput("Doğru", correct, onCorrectChange, Modifier.weight(1f))
-                ScoreInput("Yanlış", wrong, onWrongChange, Modifier.weight(1f))
+                ScoreInput("Doğru", correct, { raw ->
+                    val parsed = raw.toIntOrNull()
+                    onCorrectChange(parsed?.coerceAtMost(config.questionCount - wrongValue)?.takeIf { it > 0 }?.toString().orEmpty())
+                }, Modifier.weight(1f), config.questionCount - wrongValue)
+                ScoreInput("Yanlış", wrong, { raw ->
+                    val parsed = raw.toIntOrNull()
+                    onWrongChange(parsed?.coerceAtMost(config.questionCount - correctValue)?.takeIf { it > 0 }?.toString().orEmpty())
+                }, Modifier.weight(1f), config.questionCount - correctValue)
                 Column(Modifier.weight(1f)) {
                     Text("Boş", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     Text(remaining.toString(), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Net: ${String.format(java.util.Locale("tr", "TR"), "%.2f", correctValue - wrongValue * 0.25)}", style = MaterialTheme.typography.titleSmall, color = colors.primary)
+                Text("En fazla $maxTime dk", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            }
             OutlinedTextField(
                 value = time,
-                onValueChange = { onTimeChange(it.filter(Char::isDigit).take(3)) },
+                onValueChange = { raw ->
+                    val parsed = raw.filter(Char::isDigit).take(3).toIntOrNull()
+                    onTimeChange(parsed?.coerceAtMost(maxTime)?.takeIf { it > 0 }?.toString().orEmpty())
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 label = { Text("Süre (dakika, isteğe bağlı)") }
             )
             if (correctValue + wrongValue > config.questionCount) {
@@ -319,13 +337,18 @@ private fun ScoreInput(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    maxValue: Int
 ) {
     OutlinedTextField(
         value = value,
-        onValueChange = { onValueChange(it.filter(Char::isDigit).take(2)) },
+        onValueChange = { raw ->
+            val parsed = raw.filter(Char::isDigit).take(2).toIntOrNull()
+            onValueChange(parsed?.coerceAtMost(maxValue)?.takeIf { it > 0 }?.toString().orEmpty())
+        },
         modifier = modifier,
         singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         label = { Text(label) }
     )
 }
