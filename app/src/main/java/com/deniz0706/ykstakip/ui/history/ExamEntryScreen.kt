@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,11 +19,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +51,7 @@ import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksText
 import java.time.LocalDate
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExamEntryScreen(
     onBack: () -> Unit,
@@ -55,6 +65,7 @@ fun ExamEntryScreen(
     var title by remember(initialExam) { mutableStateOf(initialExam?.title.orEmpty()) }
     var publisher by remember(initialExam) { mutableStateOf(initialExam?.publisher.orEmpty()) }
     var date by remember(initialExam) { mutableStateOf(initialExam?.date ?: LocalDate.now().toString()) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var notes by remember(initialExam) { mutableStateOf(initialExam?.notes.orEmpty()) }
     val answers = remember(initialExam) {
         mutableStateMapOf<String, String>().apply {
@@ -151,11 +162,12 @@ fun ExamEntryScreen(
                 )
                 OutlinedTextField(
                     value = date,
-                    onValueChange = { date = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = {},
+                    readOnly = true,
+                    modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true },
                     singleLine = true,
-                    label = { Text("Tarih (YYYY-AA-GG)") },
-                    isError = date.isNotBlank() && !validDate
+                    label = { Text("Deneme tarihi") },
+                    trailingIcon = { TextButton(onClick = { showDatePicker = true }) { Text("Seç") } }
                 )
                 OutlinedTextField(
                     value = notes,
@@ -231,6 +243,30 @@ fun ExamEntryScreen(
             Text(if (initialExam == null) "Denemeyi Kaydet" else "Değişiklikleri Kaydet")
         }
         Spacer(Modifier.height(72.dp))
+    }
+
+    if (showDatePicker) {
+        val initialMillis = runCatching {
+            LocalDate.parse(date).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        }.getOrNull()
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        date = java.time.Instant.ofEpochMilli(millis)
+                            .atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()
+                    }
+                    showDatePicker = false
+                }) { Text("Tarihi seç") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Vazgeç") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
     }
 }
 
