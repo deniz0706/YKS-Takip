@@ -67,7 +67,7 @@ internal fun PremiumIntelligenceCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text(if (window == Int.MAX_VALUE) "Tüm denemelerin ortalaması" else "Son $window deneme ortalaması", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text(if (window == Int.MAX_VALUE) "Tüm denemelerin ortalaması" else "Seçili dönem ortalaması", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                         Text(
                             report.recentAverage?.let { String.format(java.util.Locale("tr", "TR"), "%.2f net", it) } ?: "—",
                             style = MaterialTheme.typography.titleLarge,
@@ -106,10 +106,11 @@ internal fun PremiumIntelligenceCard(
                             Text(
                                 String.format(
                                     java.util.Locale("tr", "TR"),
-                                    "%.2f net · son %.2f · %d%% doğru%s",
+                                    "%.2f net · son %.2f · %d%% doğru · %d kayıt%s",
                                     subject.recentAverage,
                                     subject.latestNet,
                                     (subject.averageAccuracy * 100).toInt(),
+                                    subject.sampleCount,
                                     subject.change?.let { " · ${if (it >= 0) "+" else ""}${String.format(java.util.Locale("tr", "TR"), "%.2f", it)}" } ?: ""
                                 ),
                                 style = MaterialTheme.typography.labelMedium,
