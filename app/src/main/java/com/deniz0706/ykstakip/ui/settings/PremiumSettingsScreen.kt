@@ -311,7 +311,8 @@ private fun PremiumGoalRow(
     ayt: String,
     obp: String,
     daily: String,
-    onSave: (String, String, String, String) -> String?,
+    studyHours: String,
+    onSave: (String, String, String, String, String) -> String?,
     colorScheme: ColorScheme
 ) {
     val c = colorScheme
