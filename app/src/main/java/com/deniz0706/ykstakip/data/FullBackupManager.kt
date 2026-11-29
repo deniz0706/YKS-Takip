@@ -288,7 +288,7 @@ object FullBackupManager {
             // cannot alter user settings merely by being previewed.
             val settings = prepared.settingsJson?.let {
                 SettingsBackupManager.importJson(app, it)
-            } ?: SettingsBackupManager.Parsed(null, null, null, null, null, null, null, null)
+            } ?: SettingsBackupManager.Parsed(null, null, null, null, null, null, null, null, null)
             val studyPlan = prepared.studyPlanJson?.let {
                 StudyPlanBackupManager.importJson(app, it)
             } ?: StudyPlanBackupManager.Parsed(emptyList())
