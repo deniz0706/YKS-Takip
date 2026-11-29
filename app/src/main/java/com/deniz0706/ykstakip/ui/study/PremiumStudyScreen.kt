@@ -866,7 +866,8 @@ private fun PremiumActionTile(
     val c = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Box(
         modifier = modifier
-             .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp)
+            .height(76.dp)
+            .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp)
             .clip(RoundedCornerShape(YksTokens.Shape.panel))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -876,8 +877,10 @@ private fun PremiumActionTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(text = icon, style = MaterialTheme.typography.titleLarge, color = accent)
-            Spacer(modifier = Modifier.height(8.dp))
+            if (icon.isNotBlank()) {
+                Text(text = icon, style = MaterialTheme.typography.titleLarge, color = accent)
+                Spacer(modifier = Modifier.height(4.dp))
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,
