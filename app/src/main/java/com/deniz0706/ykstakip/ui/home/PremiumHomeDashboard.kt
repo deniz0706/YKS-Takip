@@ -450,6 +450,17 @@ private fun ClayNetCard(
                 } else {
                     Text("İlk denemeni ekle", color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 }
+                if (goal != null && goal > 0f && latest != null) {
+                    Spacer(Modifier.height(7.dp))
+                    val gap = goal.toDouble() - latest
+                    Text(
+                        text = if (gap > 0.0) "Hedefe ${Fmt.net(gap)} net kaldı"
+                            else "Hedefin ${Fmt.net(-gap)} net üzerindesin",
+                        color = if (gap > 0.0) c.primary else GainColor,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
             DashboardRing(
                 fraction = if (goal != null && goal > 0f) ((latest ?: 0.0) / goal).toFloat() else 0f,
