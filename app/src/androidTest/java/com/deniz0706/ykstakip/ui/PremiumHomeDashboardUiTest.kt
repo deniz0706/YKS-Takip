@@ -66,6 +66,8 @@ class PremiumHomeDashboardUiTest {
         composeRule.onNodeWithText("TYT").assertExists()
         composeRule.onNodeWithText("AYT").assertExists()
         composeRule.onNodeWithText("TYT Net Özeti").assertExists()
+        composeRule.onNodeWithText("SEÇİLEN DENEME · 2/2").assertExists()
+        composeRule.onNodeWithText("Oynat").assertExists()
     }
 
     @Test
