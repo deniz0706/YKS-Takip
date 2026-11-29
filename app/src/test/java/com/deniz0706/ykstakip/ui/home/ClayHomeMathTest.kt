@@ -24,10 +24,12 @@ class ClayHomeMathTest {
         assertEquals(0f, ClayHomeMath.fraction(-5, 200), 0.0001f)
     }
 
-    @Test fun studyFractionReachesOneAtReferenceMinutes() {
-        assertEquals(1f, ClayHomeMath.studyFraction(ClayHomeMath.STUDY_MINUTES_REFERENCE), 0.0001f)
-        assertEquals(1f, ClayHomeMath.studyFraction(600), 0.0001f)
-        assertEquals(0.5f, ClayHomeMath.studyFraction(120), 0.0001f)
+    @Test fun studyFractionUsesConfiguredDailyGoalInsteadOfFourHourHardcode() {
+        assertEquals(1f, ClayHomeMath.studyFraction(480, 480), 0.0001f)
+        assertEquals(0.5f, ClayHomeMath.studyFraction(240, 480), 0.0001f)
+        assertEquals(1f, ClayHomeMath.studyFraction(600, 480), 0.0001f)
+        assertEquals(0.25f, ClayHomeMath.studyFraction(120, 480), 0.0001f)
+        assertEquals(0f, ClayHomeMath.studyFraction(120, 0), 0.0001f)
     }
 
     @Test fun countdownFractionGrowsAsTheExamApproaches() {
