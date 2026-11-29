@@ -28,6 +28,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -374,6 +375,7 @@ private fun PremiumRecentTrendCard(
 ) {
     val c = MaterialTheme.colorScheme
     var selectedFilter by remember { mutableStateOf("TYT") }
+    var showAllExams by remember(selectedFilter, selectedRange) { mutableStateOf(false) }
     val filteredExams = remember(exams, selectedFilter) {
         when (selectedFilter) {
             "AYT" -> exams.filter { it.type == ExamType.AYT }
@@ -432,11 +434,14 @@ private fun PremiumRecentTrendCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    chartExams.asReversed().forEach { exam ->
-                        PremiumTrendRow(
-                            exam = exam,
-                            colorScheme = c
-                        )
+                    val visibleExams = if (showAllExams) chartExams.asReversed() else chartExams.asReversed().take(5)
+                    visibleExams.forEach { exam ->
+                        PremiumTrendRow(exam = exam, colorScheme = c)
+                    }
+                    if (chartExams.size > 5) {
+                        TextButton(onClick = { showAllExams = !showAllExams }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (showAllExams) "Daha az göster" else "Tüm ${chartExams.size} denemeyi göster")
+                        }
                     }
                 }
             }
