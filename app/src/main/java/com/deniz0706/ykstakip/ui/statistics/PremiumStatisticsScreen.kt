@@ -553,26 +553,27 @@ private fun PremiumStatisticsTrendChart(exams: List<Exam>) {
 private fun PremiumTrendRow(exam: Exam, colorScheme: ColorScheme) {
     val c = colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            text = exam.date,
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.onSurfaceVariant,
-            modifier = Modifier.width(70.dp)
-        )
-        Text(
-            text = "${exam.type.label} · ${exam.title}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.onSurface,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = exam.date,
+                style = MaterialTheme.typography.labelSmall,
+                color = c.onSurfaceVariant
+            )
+            Text(
+                text = "${exam.type.label} · ${exam.title}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurface,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+        }
         Text(
             text = Fmt.net(exam.totalNet),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.titleMedium,
             color = c.primary,
             fontWeight = FontWeight.Bold
         )
