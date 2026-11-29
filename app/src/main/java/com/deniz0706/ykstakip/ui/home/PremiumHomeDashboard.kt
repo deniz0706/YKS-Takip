@@ -148,7 +148,7 @@ fun PremiumHomeDashboard(
                     ClayLastExamCard(exam = latestExam, modifier = Modifier.clayEnter(2))
                 }
             }
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 ClayHeroCard(
                     todayQuestions = todayQuestions,
                     dailyGoal = dailyGoal,
@@ -156,7 +156,7 @@ fun PremiumHomeDashboard(
                     modifier = Modifier.clayEnter(3)
                 )
             }
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
                     modifier = Modifier.fillMaxWidth().clayEnter(3),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
