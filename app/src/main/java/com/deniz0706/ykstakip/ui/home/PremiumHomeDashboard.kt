@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,7 +109,7 @@ fun PremiumHomeDashboard(
     val change = if (latest != null && previous != null) latest - previous else null
     val goal = if (type == ExamType.TYT) targetTyt else targetAyt
     val countdown = if (type == ExamType.TYT) daysLeft else daysLeftAyt
-    val recent = remember(all) { all.takeLast(8).map { it.totalNet.toFloat() } }
+    val recent = remember(all) { all.map { it.totalNet.toFloat() } }
     val average = remember(all) { all.map { it.totalNet }.takeIf { it.isNotEmpty() }?.average() }
     val best = remember(all) { all.maxOfOrNull { it.totalNet } }
 
@@ -404,10 +405,19 @@ private fun ClayNetCard(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
+    var selectedRange by remember { mutableStateOf("10") }
+    val visibleRecent = remember(recent, selectedRange) {
+        when (selectedRange) {
+            "7" -> recent.takeLast(7)
+            "10" -> recent.takeLast(10)
+            "30" -> recent.takeLast(30)
+            else -> recent
+        }
+    }
     val reveal = remember { Animatable(0f) }
-    LaunchedEffect(recent) {
+    LaunchedEffect(visibleRecent) {
         reveal.snapTo(0f)
-        if (recent.size >= 2) {
+        if (visibleRecent.size >= 2) {
             reveal.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 1600, easing = FastOutSlowInEasing)
@@ -469,16 +479,28 @@ private fun ClayNetCard(
                 diameter = 112.dp
             )
         }
-        if (recent.size >= 2) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            listOf("7", "10", "30", "Tümü").forEach { option ->
+                FilterChip(
+                    selected = selectedRange == option,
+                    onClick = { selectedRange = option },
+                    label = { Text(option) }
+                )
+            }
+        }
+        if (visibleRecent.size >= 2) {
             Spacer(Modifier.height(14.dp))
             ClaySparkline(
-                values = recent,
+                values = visibleRecent,
                 reveal = reveal.value,
                 color = c.primary,
                 modifier = Modifier.fillMaxWidth().height(196.dp)
             )
             Text(
-                "Son ${recent.size} deneme · Net gelişimi",
+                "Son ${if (selectedRange == "Tümü") "tüm" else visibleRecent.size.toString()} deneme · Net gelişimi",
                 style = MaterialTheme.typography.labelSmall,
                 color = c.onSurfaceVariant
             )
