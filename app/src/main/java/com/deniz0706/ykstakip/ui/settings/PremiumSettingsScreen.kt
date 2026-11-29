@@ -53,6 +53,10 @@ fun PremiumSettingsScreen(
     hasAiKey: Boolean,
     onSaveAi: (String, String, String) -> String?,
     onTestAi: () -> Unit,
+    onImportExamJson: () -> Unit,
+    onExportExamJson: () -> Unit,
+    onImportSettingsJson: () -> Unit,
+    onExportSettingsJson: () -> Unit,
     onImportStudy: () -> Unit,
     onExportStudy: () -> Unit,
     onUndoStudyImport: () -> Unit,
@@ -154,6 +158,10 @@ fun PremiumSettingsScreen(
                 colorScheme = c
             ) {
                 PremiumDataRow(
+                    onImportExamJson = onImportExamJson,
+                    onExportExamJson = onExportExamJson,
+                    onImportSettingsJson = onImportSettingsJson,
+                    onExportSettingsJson = onExportSettingsJson,
                     onImportStudy = onImportStudy,
                     onExportStudy = onExportStudy,
                     onUndoStudyImport = onUndoStudyImport,
@@ -472,6 +480,10 @@ private fun PremiumAiRow(
 
 @Composable
 private fun PremiumDataRow(
+    onImportExamJson: () -> Unit,
+    onExportExamJson: () -> Unit,
+    onImportSettingsJson: () -> Unit,
+    onExportSettingsJson: () -> Unit,
     onImportStudy: () -> Unit,
     onExportStudy: () -> Unit,
     onUndoStudyImport: () -> Unit,
@@ -485,6 +497,64 @@ private fun PremiumDataRow(
 ) {
     val c = colorScheme
     Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+        Text(
+            text = "Denemeler · JSON",
+            style = MaterialTheme.typography.titleMedium,
+            color = c.onSurface,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Eski deneme JSON yedeklerinle uyumlu.",
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        PremiumActionButton(
+            label = "Denemeleri JSON olarak yedekle",
+            onClick = onExportExamJson,
+            accent = c.primary,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        PremiumOutlinedActionButton(
+            label = "Deneme JSON yedeğini içe aktar",
+            onClick = onImportExamJson,
+            accent = c.primary,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+        androidx.compose.material3.HorizontalDivider(color = c.outlineVariant)
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Ayarlar · JSON",
+            style = MaterialTheme.typography.titleMedium,
+            color = c.onSurface,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "OBP, net hedefleri ve çalışma hedefi gibi ayarları yedekler.",
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        PremiumActionButton(
+            label = "Ayarları JSON olarak yedekle",
+            onClick = onExportSettingsJson,
+            accent = c.primary,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        PremiumOutlinedActionButton(
+            label = "Ayarlar JSON yedeğini içe aktar",
+            onClick = onImportSettingsJson,
+            accent = c.primary,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+        androidx.compose.material3.HorizontalDivider(color = c.outlineVariant)
+        Spacer(modifier = Modifier.height(16.dp))
         // Full backup section
         Text(
             text = "Tam Yedek · ZIP",
