@@ -62,6 +62,13 @@ fun PremiumStatisticsScreen(
     targetAyt: Float?
 ) {
     val c = MaterialTheme.colorScheme
+    var selectedRange by remember { mutableStateOf("10") }
+    val selectedWindow = when (selectedRange) {
+        "7" -> 7
+        "10" -> 10
+        "30" -> 30
+        else -> Int.MAX_VALUE
+    }
     val tytExams = exams.filter { it.type.label == "TYT" }.sortedBy { it.date }
     val aytExams = exams.filter { it.type.label == "AYT" }.sortedBy { it.date }
     val aytFields = remember(aytExams) { aytExams.mapNotNull { it.aytField }.distinct() }
@@ -116,9 +123,9 @@ fun PremiumStatisticsScreen(
             )
         }
 
-        item { PremiumIntelligenceCard(exams = exams, type = ExamType.TYT) }
+        item { PremiumIntelligenceCard(exams = exams, type = ExamType.TYT, window = selectedWindow) }
         items(aytFields) { field ->
-            PremiumIntelligenceCard(exams = exams, type = ExamType.AYT, aytField = field)
+            PremiumIntelligenceCard(exams = exams, type = ExamType.AYT, aytField = field, window = selectedWindow)
         }
 
         item { Spacer(modifier = Modifier.height(YksTokens.Space.md)) }
@@ -126,7 +133,9 @@ fun PremiumStatisticsScreen(
         // Recent exams trend
         item {
             PremiumRecentTrendCard(
-                exams = exams.sortedByDescending { it.date }.take(10).reversed()
+                exams = exams.sortedBy { it.date },
+                selectedRange = selectedRange,
+                onRangeChange = { selectedRange = it }
             )
         }
 
@@ -345,13 +354,25 @@ private fun PremiumProgressTile(
 }
 
 @Composable
-private fun PremiumRecentTrendCard(exams: List<Exam>) {
+private fun PremiumRecentTrendCard(
+    exams: List<Exam>,
+    selectedRange: String,
+    onRangeChange: (String) -> Unit
+) {
     val c = MaterialTheme.colorScheme
     var selectedFilter by remember { mutableStateOf("TYT") }
     val filteredExams = remember(exams, selectedFilter) {
         when (selectedFilter) {
             "AYT" -> exams.filter { it.type == ExamType.AYT }
             else -> exams.filter { it.type == ExamType.TYT }
+        }
+    }
+    val chartExams = remember(filteredExams, selectedRange) {
+        when (selectedRange) {
+            "7" -> filteredExams.takeLast(7)
+            "10" -> filteredExams.takeLast(10)
+            "30" -> filteredExams.takeLast(30)
+            else -> filteredExams
         }
     }
     Card(
@@ -379,15 +400,25 @@ private fun PremiumRecentTrendCard(exams: List<Exam>) {
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf("7", "10", "30", "Tümü").forEach { option ->
+                    FilterChip(
+                        selected = selectedRange == option,
+                        onClick = { onRangeChange(option) },
+                        label = { Text(option) }
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(12.dp))
 
-            val chronological = filteredExams
+            val chronological = chartExams
             if (chronological.size >= 2) {
                 PremiumStatisticsTrendChart(chronological)
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
-            if (filteredExams.isEmpty()) {
+            if (chartExams.isEmpty()) {
                 Text(
                     text = if (exams.isEmpty()) "Henüz deneme kaydı yok" else "Bu filtrede deneme bulunamadı",
                     style = MaterialTheme.typography.bodyMedium,
@@ -398,7 +429,7 @@ private fun PremiumRecentTrendCard(exams: List<Exam>) {
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    filteredExams.forEach { exam ->
+                    chartExams.asReversed().forEach { exam ->
                         PremiumTrendRow(
                             exam = exam,
                             colorScheme = c
