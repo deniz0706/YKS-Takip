@@ -58,6 +58,7 @@ import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.util.Fmt
 import com.deniz0706.ykstakip.util.ReviewAdvisor
 import com.deniz0706.ykstakip.util.ExamErrorNotebook
+import com.deniz0706.ykstakip.util.StudyPlanAnalytics
 
 /** Premium study planning and tracking screen for YKS Takip 4.0. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -461,6 +462,9 @@ private fun PremiumPlanSection(
     onOpenLearningFromPlan: (StudyPlanItem) -> Unit
 ) {
     val c = MaterialTheme.colorScheme
+    val planSummary = remember(plan) { StudyPlanAnalytics.summarize(plan) }
+    val completionPercent = if (planSummary.plannedMinutes <= 0) 0
+        else (planSummary.completedMinutes * 100 / planSummary.plannedMinutes).coerceIn(0, 100)
     val weekdays = listOf(
         2 to "Pazartesi", 3 to "Salı", 4 to "Çarşamba", 5 to "Perşembe",
         6 to "Cuma", 7 to "Cumartesi", 1 to "Pazar"
@@ -473,6 +477,45 @@ private fun PremiumPlanSection(
         verticalArrangement = Arrangement.spacedBy(YksTokens.Space.md)
     ) {
         Text("Haftalık Plan", style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant)
+        Card(
+            modifier = Modifier.fillMaxWidth().clayEnter()
+                .clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 7.dp),
+            shape = RoundedCornerShape(YksTokens.Shape.panel),
+            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
+        ) {
+            Column(Modifier.padding(YksTokens.Space.cardContent),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("PLAN ÖZETİ", color = c.secondary,
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("Planlanan süre", color = c.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall)
+                        Text("${planSummary.plannedMinutes / 60} sa ${planSummary.plannedMinutes % 60} dk",
+                            color = c.onSurface, style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Tamamlanan süre", color = c.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall)
+                        Text("${planSummary.completedMinutes / 60} sa ${planSummary.completedMinutes % 60} dk",
+                            color = c.primary, style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text("$completionPercent% süre bazlı tamamlanma · ${planSummary.completedSessions}/${planSummary.totalSessions} oturum",
+                    color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                planSummary.subjects.take(3).forEach { load ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(load.subject, color = c.onSurface,
+                            style = MaterialTheme.typography.labelMedium)
+                        Text("${load.completedMinutes}/${load.plannedMinutes} dk",
+                            color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
         Text(
             "Haftanın her günü için ders, konu ve saat ekleyin. Tamamlanan görevler haftalık olarak işaretlenir.",
             style = MaterialTheme.typography.bodySmall,
