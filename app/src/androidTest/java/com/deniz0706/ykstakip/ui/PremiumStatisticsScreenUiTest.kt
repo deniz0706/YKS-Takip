@@ -52,6 +52,8 @@ class PremiumStatisticsScreenUiTest {
         composeRule.onAllNodesWithText("Dk / soru").onFirst().assertExists()
         composeRule.onAllNodesWithText("Yanlış").onFirst().performClick()
         composeRule.onNodeWithText("Genel Ortalama").assertDoesNotExist()
+        composeRule.onNodeWithText("DENEME DÜELLOSU").performScrollTo().assertExists()
+        composeRule.onNodeWithText("İki denemeyi karşılaştır").assertExists()
         composeRule.onNodeWithText("Son Denemeler").performScrollTo()
         composeRule.onNodeWithText("Net gelişimi").assertExists()
         composeRule.onNodeWithText("AYT").performClick()
