@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,9 +50,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.deniz0706.ykstakip.data.StudyRepository
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
+import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.ui.components.ClayDualRing
 import com.deniz0706.ykstakip.ui.components.DashboardMetric
 import com.deniz0706.ykstakip.ui.components.DashboardPanel
@@ -65,9 +64,8 @@ import com.deniz0706.ykstakip.ui.theme.clayFloat
 import com.deniz0706.ykstakip.ui.theme.clayInset
 import com.deniz0706.ykstakip.ui.theme.clayRaised
 import com.deniz0706.ykstakip.ui.theme.squishy
+import com.deniz0706.ykstakip.ui.statistics.PremiumRankingCard
 import com.deniz0706.ykstakip.util.Fmt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private val GainColor = Color(0xFF3DDC97)
 
@@ -87,20 +85,16 @@ fun PremiumHomeDashboard(
     daysLeft: Long? = null,
     todayQuestions: Int = 0,
     dailyGoal: Int? = null,
+    dailyStudyGoalMinutes: Int = ClayHomeMath.DEFAULT_STUDY_GOAL_MINUTES,
+    studyDays: List<StudyDay> = emptyList(),
+    obp: Double? = null,
     targetTyt: Float? = null,
     targetAyt: Float? = null,
     daysLeftAyt: Long? = null
 ) {
-    val context = LocalContext.current
     var type by remember { mutableStateOf(ExamType.TYT) }
-
-    val todayMinutes by produceState(0, todayQuestions) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                StudyRepository(context).get(java.time.LocalDate.now().toString())?.studyMinutes ?: 0
-            }.getOrDefault(0)
-        }
-    }
+    val todayDate = remember { java.time.LocalDate.now().toString() }
+    val todayMinutes = studyDays.firstOrNull { it.date == todayDate }?.studyMinutes ?: 0
 
     val all = remember(exams, type) { exams.filter { it.type == type }.sortedBy { it.date } }
     val latestExam = all.lastOrNull()
@@ -144,6 +138,11 @@ fun PremiumHomeDashboard(
                     modifier = Modifier.clayEnter(1)
                 )
             }
+            if (obp != null) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    PremiumRankingCard(exams = exams, obp = obp)
+                }
+            }
             if (latestExam != null) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     ClayLastExamCard(exam = latestExam, modifier = Modifier.clayEnter(2))
@@ -154,8 +153,12 @@ fun PremiumHomeDashboard(
                     todayQuestions = todayQuestions,
                     dailyGoal = dailyGoal,
                     todayMinutes = todayMinutes,
+                    dailyStudyGoalMinutes = dailyStudyGoalMinutes,
                     modifier = Modifier.clayEnter(3)
                 )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                ClayWeeklyStudyCard(days = studyDays, goalMinutes = dailyStudyGoalMinutes)
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
@@ -349,6 +352,7 @@ private fun ClayHeroCard(
     todayQuestions: Int,
     dailyGoal: Int?,
     todayMinutes: Int,
+    dailyStudyGoalMinutes: Int,
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
@@ -360,7 +364,7 @@ private fun ClayHeroCard(
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             ClayDualRing(
                 outer = ClayHomeMath.fraction(todayQuestions, dailyGoal),
-                inner = ClayHomeMath.studyFraction(todayMinutes),
+                inner = ClayHomeMath.studyFraction(todayMinutes, dailyStudyGoalMinutes),
                 outerColor = c.primary,
                 innerColor = c.secondary,
                 modifier = Modifier.size(236.dp).clayFloat()
@@ -383,6 +387,21 @@ private fun ClayHeroCard(
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Dış halka: günlük soru hedefi · İç halka: günlük çalışma süresi",
+            style = MaterialTheme.typography.labelSmall,
+            color = c.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            "Çalışma hedefi: ${dailyStudyGoalMinutes / 60}s",
+            style = MaterialTheme.typography.labelMedium,
+            color = c.secondary,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
         if (dailyGoal == null || dailyGoal <= 0) {
             Spacer(Modifier.height(8.dp))
             Text(
