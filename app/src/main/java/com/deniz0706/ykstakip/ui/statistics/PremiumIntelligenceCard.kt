@@ -48,18 +48,24 @@ private enum class ExamMetric(val label: String, val shortLabel: String) {
 @Composable
 internal fun PremiumIntelligenceCard(
     exams: List<Exam>,
-    type: ExamType,
-    aytField: AytField? = null,
     window: Int = 5
 ) {
-    val filtered = remember(exams, type, aytField, window) {
-        exams.filter { it.type == type && (type != ExamType.AYT || aytField == null || it.aytField == aytField) }
+    var selectedType by remember { mutableStateOf(ExamType.TYT) }
+    val availableAytFields = remember(exams) {
+        exams.filter { it.type == ExamType.AYT }.mapNotNull { it.aytField }.distinct()
+    }
+    var selectedAytField by remember(availableAytFields) {
+        mutableStateOf(availableAytFields.firstOrNull())
+    }
+    val aytField = if (selectedType == ExamType.AYT) selectedAytField else null
+    val filtered = remember(exams, selectedType, aytField, window) {
+        exams.filter { it.type == selectedType && (selectedType != ExamType.AYT || aytField == null || it.aytField == aytField) }
             .sortedBy { it.date }.takeLast(window)
     }
-    val report = remember(exams, type, aytField, window) {
-        PerformanceIntelligence.analyze(exams, type, aytField, window = window)
+    val report = remember(exams, selectedType, aytField, window) {
+        PerformanceIntelligence.analyze(exams, selectedType, aytField, window = window)
     }
-    var selectedSubject by remember(type, aytField) { mutableStateOf<String?>(null) }
+    var selectedSubject by remember(selectedType, aytField) { mutableStateOf<String?>(null) }
     val availableSubjects = remember(report.subjects) { report.subjects.map { it.subject } }
     val activeSubject = selectedSubject?.takeIf { it in availableSubjects }
     val activeSubjectStats = report.subjects.firstOrNull { it.subject == activeSubject }
@@ -80,11 +86,38 @@ internal fun PremiumIntelligenceCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (type == ExamType.TYT) "Branş İstatistikleri · TYT"
-                    else "Branş İstatistikleri · AYT ${aytField?.name ?: "Tüm alanlar"}",
+                text = if (selectedType == ExamType.TYT) "Branş İstatistikleri · TYT"
+                    else "Branş İstatistikleri · AYT ${aytField?.label ?: "Tüm alanlar"}",
                 style = MaterialTheme.typography.titleMedium,
                 color = c.onSurface
             )
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                ExamType.values().forEach { option ->
+                    FilterChip(
+                        selected = selectedType == option,
+                        onClick = { selectedType = option },
+                        label = { Text(option.label) }
+                    )
+                }
+            }
+            if (selectedType == ExamType.AYT && availableAytFields.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    availableAytFields.forEach { field ->
+                        FilterChip(
+                            selected = selectedAytField == field,
+                            onClick = { selectedAytField = field; selectedSubject = null },
+                            label = { Text(field.label) }
+                        )
+                    }
+                }
+            }
 
             if (report.examCount == 0 || filtered.isEmpty()) {
                 Text("Bu kategoride henüz deneme kaydı yok.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
