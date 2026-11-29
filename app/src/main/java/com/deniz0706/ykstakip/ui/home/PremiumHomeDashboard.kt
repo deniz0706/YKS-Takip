@@ -1,9 +1,6 @@
 package com.deniz0706.ykstakip.ui.home
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,12 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -521,102 +513,6 @@ private fun ClayNetCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = c.onSurfaceVariant
             )
-        }
-    }
-}
-
-@Composable
-private fun ClaySparkline(values: List<Float>, reveal: Float, color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        if (values.size < 2) return@Canvas
-        val low = values.minOrNull() ?: 0f
-        val high = values.maxOrNull() ?: 1f
-        val spread = (high - low).coerceAtLeast(1f)
-        val inset = 6.dp.toPx()
-        val chartWidth = (size.width - inset * 2).coerceAtLeast(1f)
-        val chartHeight = (size.height - inset * 2).coerceAtLeast(1f)
-        val points = values.mapIndexed { index, value ->
-            Offset(
-                x = inset + chartWidth * index / values.lastIndex.toFloat(),
-                y = inset + chartHeight * (1f - (value - low) / spread)
-            )
-        }
-        val curve = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            for (index in 0 until points.lastIndex) {
-                val current = points[index]
-                val next = points[index + 1]
-                val controlX = (current.x + next.x) / 2f
-                cubicTo(controlX, current.y, controlX, next.y, next.x, next.y)
-            }
-        }
-        val area = Path().apply {
-            addPath(curve)
-            lineTo(points.last().x, size.height)
-            lineTo(points.first().x, size.height)
-            close()
-        }
-        clipRect(right = inset + chartWidth * reveal) {
-            drawPath(
-                path = area,
-                brush = Brush.verticalGradient(
-                    colors = listOf(color.copy(alpha = 0.24f), color.copy(alpha = 0.09f), color.copy(alpha = 0.008f)),
-                    startY = 0f,
-                    endY = size.height
-                )
-            )
-            // Layered, rounded strokes create a soft raised silicone tube rather than a sharp line.
-            drawPath(
-                path = curve,
-                color = Color.Black.copy(alpha = 0.085f),
-                style = Stroke(width = 24.dp.toPx(), cap = StrokeCap.Round)
-            )
-            drawPath(
-                path = curve,
-                color = color.copy(alpha = 0.16f),
-                style = Stroke(width = 20.dp.toPx(), cap = StrokeCap.Round)
-            )
-            drawPath(
-                path = curve,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        androidx.compose.ui.graphics.lerp(color, Color.White, 0.10f),
-                        color,
-                        androidx.compose.ui.graphics.lerp(color, Color.Black, 0.09f)
-                    ),
-                    startY = 0f,
-                    endY = size.height
-                ),
-                style = Stroke(width = 16.dp.toPx(), cap = StrokeCap.Round)
-            )
-            drawPath(
-                path = curve,
-                color = Color.White.copy(alpha = 0.16f),
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-            )
-            // The glossy bead travels along the curve with the drawing front.
-            val progress = reveal.coerceIn(0f, 1f)
-            val scaled = progress * (points.lastIndex)
-            val segment = scaled.toInt().coerceIn(0, points.lastIndex - 1)
-            val t = (scaled - segment).coerceIn(0f, 1f)
-            val start = points[segment]
-            val end = points[segment + 1]
-            val controlX = (start.x + end.x) / 2f
-            val oneMinusT = 1f - t
-            val marker = Offset(
-                x = oneMinusT * oneMinusT * oneMinusT * start.x +
-                    3f * oneMinusT * oneMinusT * t * controlX +
-                    3f * oneMinusT * t * t * controlX + t * t * t * end.x,
-                y = oneMinusT * oneMinusT * oneMinusT * start.y +
-                    3f * oneMinusT * oneMinusT * t * start.y +
-                    3f * oneMinusT * t * t * end.y + t * t * t * end.y
-            )
-            drawCircle(color = color.copy(alpha = 0.12f), radius = 12.dp.toPx(), center = marker)
-            drawCircle(color = Color.Black.copy(alpha = 0.09f), radius = 8.dp.toPx(),
-                center = marker + Offset(0f, 2.dp.toPx()))
-            drawCircle(color = color, radius = 6.dp.toPx(), center = marker)
-            drawCircle(color = Color.White.copy(alpha = 0.32f), radius = 2.dp.toPx(),
-                center = marker + Offset(-1.8.dp.toPx(), -1.8.dp.toPx()))
         }
     }
 }
