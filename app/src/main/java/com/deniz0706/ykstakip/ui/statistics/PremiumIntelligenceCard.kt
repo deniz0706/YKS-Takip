@@ -26,10 +26,11 @@ import com.deniz0706.ykstakip.util.PerformanceIntelligence
 internal fun PremiumIntelligenceCard(
     exams: List<Exam>,
     type: ExamType,
-    aytField: AytField? = null
+    aytField: AytField? = null,
+    window: Int = 5
 ) {
     val report = remember(exams, type, aytField) {
-        PerformanceIntelligence.analyze(exams, type, aytField, window = 5)
+        PerformanceIntelligence.analyze(exams, type, aytField, window = window)
     }
     val c = MaterialTheme.colorScheme
 
@@ -48,8 +49,8 @@ internal fun PremiumIntelligenceCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = if (type == ExamType.TYT) "TYT performans zekâsı"
-                    else "AYT performans zekâsı · ${aytField?.name ?: "Tüm alanlar"}",
+                text = if (type == ExamType.TYT) "TYT branş istatistikleri"
+                    else "AYT branş istatistikleri · ${aytField?.name ?: "Tüm alanlar"}",
                 style = MaterialTheme.typography.titleMedium,
                 color = c.onSurface
             )
@@ -66,7 +67,7 @@ internal fun PremiumIntelligenceCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("Son 5 deneme ortalaması", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text(if (window == Int.MAX_VALUE) "Tüm denemelerin ortalaması" else "Son $window deneme ortalaması", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                         Text(
                             report.recentAverage?.let { String.format(java.util.Locale("tr", "TR"), "%.2f net", it) } ?: "—",
                             style = MaterialTheme.typography.titleLarge,
@@ -95,7 +96,7 @@ internal fun PremiumIntelligenceCard(
                     )
                 }
 
-                report.subjects.take(5).forEach { subject ->
+                report.subjects.forEach { subject ->
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -103,7 +104,14 @@ internal fun PremiumIntelligenceCard(
                         ) {
                             Text(subject.subject, style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
                             Text(
-                                String.format(java.util.Locale("tr", "TR"), "%.2f net · %d%% doğru", subject.recentAverage, (subject.averageAccuracy * 100).toInt()),
+                                String.format(
+                                    java.util.Locale("tr", "TR"),
+                                    "%.2f net · son %.2f · %d%% doğru%s",
+                                    subject.recentAverage,
+                                    subject.latestNet,
+                                    (subject.averageAccuracy * 100).toInt(),
+                                    subject.change?.let { " · ${if (it >= 0) "+" else ""}${String.format(java.util.Locale("tr", "TR"), "%.2f", it)}" } ?: ""
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = c.onSurfaceVariant
                             )
