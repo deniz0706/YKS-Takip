@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.data.PomodoroBreakRepository
@@ -32,6 +36,26 @@ fun PomodoroBreakCard(date: String, modifier: Modifier = Modifier) {
     val repository = remember(context) { PomodoroBreakRepository(context) }
     var state by remember(date) { mutableStateOf(repository.snapshot(date)) }
     var message by remember(date) { mutableStateOf<String?>(null) }
+    val owner = LocalLifecycleOwner.current
+
+    LaunchedEffect(date) {
+        if (repository.finishIfElapsed(date)) {
+            message = "Mola tamamlandı. Yeni odak turuna hazırsın."
+        }
+        state = repository.snapshot(date)
+    }
+    DisposableEffect(owner, date, repository) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (repository.finishIfElapsed(date)) {
+                    message = "Mola tamamlandı. Yeni odak turuna hazırsın."
+                }
+                state = repository.snapshot(date)
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(date, state.running) {
         while (state.running) {
