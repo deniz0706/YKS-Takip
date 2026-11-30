@@ -198,6 +198,9 @@ fun PremiumHomeDashboard(
                 ClayWeeklyStudyCard(days = studyDays, goalMinutes = dailyStudyGoalMinutes)
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
+                ClayProductivityCard()
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 ClayXpProgressCard(days = studyDays)
             }
             if (repeatedWeakTopics.isNotEmpty()) {
@@ -1181,6 +1184,43 @@ private fun ClayMonthlyStrengthCard(exams: List<Exam>) {
         Text("%${"%.1f".format(java.util.Locale("tr", "TR"), strongest.second * 100)} ortalama net verimi",
             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         Text("${monthly.size} deneme verisi kullanıldı. Dersler farklı soru sayılarında olduğu için net/soru oranı karşılaştırıldı.",
+            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ClayProductivityCard() {
+    val context = LocalContext.current
+    val summary = remember(context) {
+        val cutoff = java.time.LocalDate.now().minusDays(29)
+        val sessions = com.deniz0706.ykstakip.data.ProductivityLogRepository(context).recent()
+            .filter { entry ->
+                runCatching { !java.time.LocalDate.parse(entry.date).isBefore(cutoff) }.getOrDefault(false)
+            }
+        com.deniz0706.ykstakip.data.ProductivityAnalytics.summarize(sessions)
+    }
+    if (summary.sessionCount == 0) return
+    val c = MaterialTheme.colorScheme
+    DashboardPanel(modifier = Modifier.fillMaxWidth(), accent = false) {
+        Text("Verimlilik · son 30 gün", style = MaterialTheme.typography.titleMedium,
+            color = c.onSurface, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("En verimli gün", style = MaterialTheme.typography.labelSmall,
+                    color = c.onSurfaceVariant)
+                Text(summary.bestDayName ?: "—", style = MaterialTheme.typography.titleMedium,
+                    color = c.primary, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("En verimli saat aralığı", style = MaterialTheme.typography.labelSmall,
+                    color = c.onSurfaceVariant)
+                Text(summary.bestTimeRange ?: "—", style = MaterialTheme.typography.titleMedium,
+                    color = c.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text("${summary.sessionCount} zamanlı oturum · ${summary.totalMinutes / 60} sa ${summary.totalMinutes % 60} dk kayıt",
+            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        Text("Analiz, kronometre/odak oturumlarının gerçek başlangıç saatlerinden hesaplanır.",
             style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
     }
 }
