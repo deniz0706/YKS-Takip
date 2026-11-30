@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import com.deniz0706.ykstakip.data.LegacyDataMigrator
 import com.deniz0706.ykstakip.data.ThemeManager
+import com.deniz0706.ykstakip.data.StreakProtectionScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,6 +23,9 @@ class YksApp : Application() {
         } catch (error: Exception) {
             Log.e("YksApp", "Saved theme could not be applied; using system appearance.", error)
         }
+
+        // Keep the local streak-protection reminder scheduled across app restarts.
+        runCatching { StreakProtectionScheduler.scheduleNext(this) }
 
         // Migration is also non-critical for rendering the first screen. The
         // migration marker is committed only after every step succeeds, allowing
