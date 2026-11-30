@@ -505,6 +505,16 @@ private fun PremiumPlanSection(
         verticalArrangement = Arrangement.spacedBy(YksTokens.Space.md)
     ) {
         Text("Haftalık Plan", style = MaterialTheme.typography.titleMedium, color = c.onSurfaceVariant)
+        val calendarContext = androidx.compose.ui.platform.LocalContext.current
+        TextButton(
+            onClick = {
+                runCatching { com.deniz0706.ykstakip.data.StudyPlanCalendarExport.share(calendarContext, plan) }
+                    .onFailure {
+                        android.widget.Toast.makeText(calendarContext, "Takvim dosyası oluşturulamadı.", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+            },
+            enabled = plan.isNotEmpty()
+        ) { Text("Haftalık planı takvime aktar") }
         if (prioritySignals.isNotEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth().clayEnter()
