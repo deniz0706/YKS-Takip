@@ -62,7 +62,7 @@ fun ExamModeCard(
         mutableStateOf(selectedSubject?.let(studyLogs::targetMinutes))
     }
     var wrongIds by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
-        mutableStateOf(selectedSubject?.let(repository::wrongOutcomeIds).orEmpty())
+        mutableStateOf<Set<String>>(selectedSubject?.let(repository::wrongOutcomeIds).orEmpty())
     }
     LaunchedEffect(timerElapsedMs) {
         recentStudyLogs = studyLogs.recent()
