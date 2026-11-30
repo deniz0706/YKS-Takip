@@ -61,7 +61,7 @@ class YokAtlasRepository(context: Context) {
                 put("universiteId", JSONArray())
                 put("birimGrupId", JSONArray().put(groupId))
                 put("ilKodu", JSONArray())
-                put("birimTuruId", 46)
+                put("birimTuruId", if (normalizeScore(scoreType) == "TYT") 47 else 46)
                 put("universiteTuru", JSONObject.NULL)
                 put("bursOraniId", JSONObject.NULL)
                 put("ogrenimTuruId", JSONObject.NULL)
@@ -95,9 +95,17 @@ class YokAtlasRepository(context: Context) {
             val rank = current.optNullableInt("basariSirasi")
                 ?: current.optNullableInt("basari_sirasi")
                 ?: item.optNullableInt("basariSirasi")
+                ?: (1..3).firstNotNullOfOrNull { offset ->
+                    item.optNullableInt("basariSirasi$offset")
+                        ?: item.optNullableInt("basari_sirasi_$offset")
+                }
             val score = current.optNullableDouble("minPuan")
                 ?: current.optNullableDouble("min_puan")
                 ?: item.optNullableDouble("minPuan")
+                ?: (1..3).firstNotNullOfOrNull { offset ->
+                    item.optNullableDouble("minPuan$offset")
+                        ?: item.optNullableDouble("min_puan_$offset")
+                }
             val guideCode = item.optLong("kilavuzKodu", item.optLong("kilavuz_kodu"))
             YokAtlasProgramResult(
                 guideCode = guideCode,
