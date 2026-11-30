@@ -10,6 +10,7 @@ import java.util.Locale
 class FocusSessionRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
     private val studyRepository = StudyRepository(context.applicationContext)
+    private val productivityLogRepository = ProductivityLogRepository(context.applicationContext)
 
     data class Snapshot(
         val durationMinutes: Int,
@@ -74,6 +75,11 @@ class FocusSessionRepository(context: Context) {
 
     fun pause(): Snapshot {
         val state = snapshot()
+        val startedAt = startTime()
+        val now = System.currentTimeMillis()
+        if (startedAt > 0L && now > startedAt) {
+            productivityLogRepository.add(startedAt, now - startedAt)
+        }
         prefs.edit().putLong("accumulated", state.elapsedMs)
             .remove("started_at").apply()
         return snapshot()
