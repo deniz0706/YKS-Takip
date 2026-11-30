@@ -599,6 +599,73 @@ private data class RankingChartPoint(
 )
 
 /** Ranking estimate and interactive historical trend, driven by the calibrated ranking engine. */
+
+private fun simulateAdditionalCorrectAnswers(
+    targetRank: Int,
+    mode: String,
+    currentRank: Int,
+    latestTyt: Exam?,
+    latestAyt: Exam?,
+    obp: Double
+): Int? {
+    if (currentRank <= targetRank) return 0
+    var simulatedTyt = latestTyt
+    var simulatedAyt = latestAyt
+    if (mode == "TYT" && simulatedTyt == null) return null
+    if (mode == "SAY" && (simulatedTyt == null || simulatedAyt == null)) return null
+    var rank = currentRank
+    var added = 0
+    data class Candidate(val isTyt: Boolean, val subjectIndex: Int, val rankAfter: Int)
+    while (rank > targetRank && added < 80) {
+        val candidates = mutableListOf<Candidate>()
+        val candidateExams = buildList {
+            simulatedTyt?.let { add(true to it) }
+            if (mode == "SAY") simulatedAyt?.let { add(false to it) }
+        }
+        for ((isTyt, exam) in candidateExams) {
+            for ((index, subject) in exam.subjects.withIndex()) {
+                if (subject.correct + subject.wrong >= subject.questionCount) continue
+                val changed = exam.copy(subjects = exam.subjects.mapIndexed { subjectIndex, value ->
+                    if (subjectIndex == index) value.copy(correct = value.correct + 1) else value
+                })
+                val candidateRank = if (mode == "TYT") {
+                    YksRankingEstimator.estimateTyt(changed.toRankingEngineExam(), obp)?.center
+                } else if (isTyt) {
+                    val ayt = simulatedAyt ?: continue
+                    YksRankingEstimator.estimateAyt(
+                        changed.toRankingEngineExam(), ayt.toRankingEngineExam(), obp,
+                        com.deniz0706.ykstakip.domain.AytField.SAYISAL
+                    )?.center
+                } else {
+                    val tyt = simulatedTyt ?: continue
+                    YksRankingEstimator.estimateAyt(
+                        tyt.toRankingEngineExam(), changed.toRankingEngineExam(), obp,
+                        com.deniz0706.ykstakip.domain.AytField.SAYISAL
+                    )?.center
+                }
+                if (candidateRank != null && candidateRank < rank) {
+                    candidates.add(Candidate(isTyt, index, candidateRank))
+                }
+            }
+        }
+        val best = candidates.minByOrNull { it.rankAfter } ?: break
+        if (best.isTyt) {
+            val exam = simulatedTyt ?: break
+            simulatedTyt = exam.copy(subjects = exam.subjects.mapIndexed { index, subject ->
+                if (index == best.subjectIndex) subject.copy(correct = subject.correct + 1) else subject
+            })
+        } else {
+            val exam = simulatedAyt ?: break
+            simulatedAyt = exam.copy(subjects = exam.subjects.mapIndexed { index, subject ->
+                if (index == best.subjectIndex) subject.copy(correct = subject.correct + 1) else subject
+            })
+        }
+        rank = best.rankAfter
+        added++
+    }
+    return if (rank <= targetRank) added else null
+}
+
 @Composable
 fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     val backupContext = androidx.compose.ui.platform.LocalContext.current
