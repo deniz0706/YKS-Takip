@@ -786,24 +786,17 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             }.getOrNull()
         }
     val projectedRank = remember(history, configuredExamDate) {
-        val targetDate = configuredExamDate
-        val points = history.takeLast(5).mapNotNull { point ->
-            runCatching {
-                java.time.LocalDate.parse(point.date).toEpochDay().toDouble() to point.rank.toDouble()
-            }.getOrNull()
-        }
-        if (targetDate == null || points.size < 3 || points.map { it.first }.distinct().size < 2) null
-        else {
-            val meanX = points.map { it.first }.average()
-            val logRanks = points.map { kotlin.math.ln(it.second.coerceAtLeast(1.0)) }
-            val meanY = logRanks.average()
-            val denominator = points.sumOf { (x, _) -> (x - meanX) * (x - meanX) }
-            val slope = if (denominator <= 0.0) 0.0 else
-                points.indices.sumOf { index ->
-                    (points[index].first - meanX) * (logRanks[index] - meanY)
-                } / denominator
-            kotlin.math.exp(meanY + slope * (targetDate.toEpochDay().toDouble() - meanX))
-                .roundToInt().coerceIn(1, 2_300_000)
+        configuredExamDate?.let { targetDate ->
+            com.deniz0706.ykstakip.util.RankTrendProjector.project(
+                history.mapNotNull { point ->
+                    runCatching {
+                        com.deniz0706.ykstakip.util.RankTrendPoint(
+                            java.time.LocalDate.parse(point.date), point.rank
+                        )
+                    }.getOrNull()
+                },
+                targetDate
+            )
         }
     }
 
@@ -972,12 +965,15 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                         style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant
                     )
                     if (projectedRank != null) {
+                        val numberFormat = java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR"))
                         Text(
-                            "YKS günü sıralama projeksiyonu: ~%s · son 5 denemenin eğilimi".format(
-                                java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(projectedRank)
-                            ),
+                            "YKS günü sıra tahmini: ~${numberFormat.format(projectedRank.center)}",
                             style = MaterialTheme.typography.bodySmall, color = c.secondary,
                             fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Eğilim aralığı: ${numberFormat.format(projectedRank.lower)} – ${numberFormat.format(projectedRank.upper)} · son 5 deneme",
+                            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant
                         )
                     } else if (configuredExamDate != null) {
                         Text("Sıralama projeksiyonu için en az 3 tarihli deneme gerekli.",
