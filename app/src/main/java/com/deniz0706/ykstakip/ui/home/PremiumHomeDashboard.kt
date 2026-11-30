@@ -77,6 +77,7 @@ private val GainColor = Color(0xFF3DDC97)
 fun PremiumHomeDashboard(
     exams: List<Exam>,
     onOpenLearning: (String, String) -> Unit,
+    onOpenNewExam: () -> Unit = {},
     aiCoachAdvice: String = "",
     aiCoachDate: String = "",
     reviewAlertCount: Int = 0,
@@ -189,7 +190,8 @@ fun PremiumHomeDashboard(
                         daysLeft = countdown,
                         exams = exams,
                         reviewAlertCount = reviewAlertCount,
-                        onOpenLearning = onOpenLearning
+                        onOpenLearning = onOpenLearning,
+                        onOpenNewExam = onOpenNewExam
                     )
                 }
             }
@@ -201,14 +203,16 @@ fun PremiumHomeDashboard(
                     ClayExamStrategyCard(exam = latestExam)
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ClayHeroCard(
-                    todayQuestions = todayQuestions,
-                    dailyGoal = dailyGoal,
-                    todayMinutes = todayMinutes,
-                    dailyStudyGoalMinutes = dailyStudyGoalMinutes,
-                    modifier = Modifier.clayEnter(3)
-                )
+            if (countdown == null || countdown > 30L) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayHeroCard(
+                        todayQuestions = todayQuestions,
+                        dailyGoal = dailyGoal,
+                        todayMinutes = todayMinutes,
+                        dailyStudyGoalMinutes = dailyStudyGoalMinutes,
+                        modifier = Modifier.clayEnter(3)
+                    )
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 ClayDailyPlanCard(
@@ -224,8 +228,10 @@ fun PremiumHomeDashboard(
                     averageMinutesPerQuestion = averageMinutesPerQuestion
                 )
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ClayWeeklyStudyCard(days = studyDays, goalMinutes = dailyStudyGoalMinutes)
+            if (countdown == null || countdown > 30L) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayWeeklyStudyCard(days = studyDays, goalMinutes = dailyStudyGoalMinutes)
+                }
             }
             if (countdown == null || countdown > 30L) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -246,9 +252,10 @@ fun PremiumHomeDashboard(
                     )
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().clayEnter(3),
+            if (countdown == null || countdown > 30L) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clayEnter(3),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     DashboardMetric(
@@ -1353,7 +1360,8 @@ private fun ClayFinalMonthModeCard(
     daysLeft: Long,
     exams: List<Exam>,
     reviewAlertCount: Int,
-    onOpenLearning: (String, String) -> Unit
+    onOpenLearning: (String, String) -> Unit,
+    onOpenNewExam: () -> Unit
 ) {
     val c = MaterialTheme.colorScheme
     val today = java.time.LocalDate.now()
@@ -1368,7 +1376,7 @@ private fun ClayFinalMonthModeCard(
             color = c.primary, fontWeight = FontWeight.ExtraBold)
         Text("YKS'ye $daysLeft gün kaldı", style = MaterialTheme.typography.titleLarge,
             color = c.onSurface, fontWeight = FontWeight.Bold)
-        Text("Öncelik: süreli deneme → yanlış/boş analizi → hedefli tekrar. Yeni konu yükünü azalt, eksiklerini denemelerden seç.",
+        Text("Günlük akış: süreli deneme → yanlış/boş analizi → yalnızca çıkan eksiklere hedefli tekrar. Yeni konu yükünü azalt.",
             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Son 7 gün deneme: $recentExamCount", style = MaterialTheme.typography.labelMedium,
@@ -1376,8 +1384,19 @@ private fun ClayFinalMonthModeCard(
             Text("Bekleyen tekrar: $reviewAlertCount", style = MaterialTheme.typography.labelMedium,
                 color = c.secondary)
         }
-        TextButton(onClick = { onOpenLearning("TYT", "Genel tekrar") }) {
-            Text("Hata ve tekrar listesine git")
+        DashboardPanel(modifier = Modifier.fillMaxWidth(), accent = false) {
+            Text("Bugünün iki ana görevi", style = MaterialTheme.typography.labelLarge,
+                color = c.onSurface, fontWeight = FontWeight.Bold)
+            Text("1 · Süre tutarak tam deneme çöz ve sonucu kaydet",
+                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Text("2 · Yanlış/boşları sınıflandır, bekleyen tekrarları bitir",
+                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onOpenNewExam) { Text("Deneme ekle") }
+                TextButton(onClick = { onOpenLearning("TYT", "Genel tekrar") }) {
+                    Text("Yanlışları tekrar et")
+                }
+            }
         }
     }
 }

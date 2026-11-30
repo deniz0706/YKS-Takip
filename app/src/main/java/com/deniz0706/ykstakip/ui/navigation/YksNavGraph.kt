@@ -558,6 +558,7 @@ fun YksNavHost(
 
             PremiumHomeDashboard(
                 exams = homeUiState.exams,
+                onOpenNewExam = { navController.navigate("exams/new?type=TYT") },
                 onOpenLearning = { subject, topic ->
                     if (subject.isNotBlank() && topic.isNotBlank()) {
                         val matching = learningOutcomes.firstOrNull {
