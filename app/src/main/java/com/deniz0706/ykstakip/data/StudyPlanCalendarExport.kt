@@ -41,7 +41,7 @@ object StudyPlanCalendarExport {
         val directory = File(context.cacheDir, "study_calendar").apply { mkdirs() }
         val file = File(directory, "yks-takip-haftalik-plan.ics")
         file.writeText(buildIcs(items), Charsets.UTF_8)
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.reviewphotos", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/calendar"
             putExtra(Intent.EXTRA_STREAM, uri)
