@@ -168,6 +168,17 @@ fun PremiumHomeDashboard(
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
+                ClayDailyPlanCard(
+                    daysLeft = countdown,
+                    todayQuestions = todayQuestions,
+                    dailyGoal = dailyGoal,
+                    todayMinutes = todayMinutes,
+                    dailyStudyGoalMinutes = dailyStudyGoalMinutes,
+                    reviewAlertCount = reviewAlertCount,
+                    weakestTopic = repeatedWeakTopics.firstOrNull()?.second
+                )
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 ClayWeeklyStudyCard(days = studyDays, goalMinutes = dailyStudyGoalMinutes)
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -911,6 +922,67 @@ private fun ClayXpProgressCard(days: List<StudyDay>) {
             }
             Text("Son 30 gün: ${monthRecords.count { it.questionCount > 0 || it.studyMinutes > 0 }} çalışma günü · $monthQuestions soru · ${monthMinutes / 60}s ${monthMinutes % 60}dk",
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+    }
+}
+
+
+@Composable
+private fun ClayDailyPlanCard(
+    daysLeft: Long?,
+    todayQuestions: Int,
+    dailyGoal: Int?,
+    todayMinutes: Int,
+    dailyStudyGoalMinutes: Int,
+    reviewAlertCount: Int,
+    weakestTopic: String?
+) {
+    val c = MaterialTheme.colorScheme
+    val questionTarget = dailyGoal?.coerceAtLeast(0) ?: 0
+    val questionsRemaining = (questionTarget - todayQuestions).coerceAtLeast(0)
+    val minutesRemaining = (dailyStudyGoalMinutes - todayMinutes).coerceAtLeast(0)
+    DashboardPanel(modifier = Modifier.fillMaxWidth(), accent = true) {
+        Text("Bugünün çalışma planı", style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold, color = c.onSurface)
+        Text(
+            when {
+                daysLeft == null -> "Sınav tarihi ayarlandığında geri sayım ve tempo burada görünür."
+                daysLeft < 0 -> "Sınav tarihi geçti. Yeni hedef tarihini ayarlayabilirsin."
+                daysLeft == 0L -> "Sınav günü. Yeni konu yerine sakin tekrar ve hazırlık."
+                else -> "Sınava $daysLeft gün kaldı."
+            },
+            style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Kalan soru", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                Text(if (dailyGoal == null || dailyGoal <= 0) "Hedef yok" else "$questionsRemaining",
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = c.primary)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Kalan süre", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                Text("${minutesRemaining / 60}s ${minutesRemaining % 60}dk",
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = c.secondary)
+            }
+        }
+        if (reviewAlertCount > 0) {
+            Text("$reviewAlertCount tekrar kartı bekliyor.",
+                style = MaterialTheme.typography.bodyMedium, color = c.primary)
+        } else {
+            Text("Bugün bekleyen tekrar görünmüyor.",
+                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+        if (!weakestTopic.isNullOrBlank()) {
+            Text("Öncelikli zayıf konu: $weakestTopic",
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                color = c.onSurface)
+        }
+        if (dailyGoal != null && dailyGoal > 0) {
+            LinearProgressIndicator(
+                progress = { (todayQuestions.toFloat() / dailyGoal).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(6.dp),
+                color = c.primary, trackColor = c.surfaceVariant
+            )
         }
     }
 }
