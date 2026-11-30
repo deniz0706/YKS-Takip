@@ -19,6 +19,8 @@ import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
 import com.deniz0706.ykstakip.ui.components.DashboardPanel
 import com.deniz0706.ykstakip.ui.components.DashboardRing
+import com.deniz0706.ykstakip.ui.components.YksButton
+import com.deniz0706.ykstakip.ui.components.YksOutlineButton
 import kotlinx.coroutines.delay
 
 /**
@@ -162,47 +164,52 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
 
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                state = if (state.running) {
-                    if (showExamTimer) examStore.pause() else store.pause()
-                    store.snapshot()
-                } else {
-                    if (showExamTimer) examStore.start() else store.start()
-                    store.snapshot()
-                }
-                examState = examStore.snapshot()
-                message = null; savedSuccessfully = false
-            }, enabled = !state.completed && !state.limitReached,
-                shape = RoundedCornerShape(15.dp),
-                modifier = Modifier.weight(1f).height(49.dp)) {
-                Text(if (state.running) "Ⅱ Duraklat"
-                    else if (state.elapsedMs > 0L) " Devam et" else " Başlat", maxLines = 1)
-            }
-            OutlinedButton(onClick = {
-                val result = examStore.saveToToday()
-                examState = examStore.snapshot()
-                state = store.snapshot()
-                when (result) {
-                    is FocusSessionRepository.SaveResult.Saved -> {
-                        onSaved(); savedSuccessfully = true
-                        message = when {
-                            result.loggedMinutes > 0 && result.carriedSeconds > 0 ->
-                                "${result.loggedMinutes} dk günlüğe eklendi; ${result.carriedSeconds} sn sonraki seansa taşındı."
-                            result.loggedMinutes > 0 ->
-                                "${result.loggedMinutes} dk bugünkü çalışma günlüğüne eklendi."
-                            else -> "Kalan ${result.carriedSeconds} sn kaydedildi; sonraki seansa eklenecek."
+            YksButton(
+                text = if (state.running) "Ⅱ Duraklat"
+                    else if (state.elapsedMs > 0L) "Devam et" else "Başlat",
+                onClick = {
+                    state = if (state.running) {
+                        if (showExamTimer) examStore.pause() else store.pause()
+                        store.snapshot()
+                    } else {
+                        if (showExamTimer) examStore.start() else store.start()
+                        store.snapshot()
+                    }
+                    examState = examStore.snapshot()
+                    message = null; savedSuccessfully = false
+                },
+                enabled = !state.completed && !state.limitReached,
+                modifier = Modifier.weight(1f),
+                fullWidth = false
+            )
+            YksOutlineButton(
+                text = "✓ Kaydet",
+                onClick = {
+                    val result = examStore.saveToToday()
+                    examState = examStore.snapshot()
+                    state = store.snapshot()
+                    when (result) {
+                        is FocusSessionRepository.SaveResult.Saved -> {
+                            onSaved(); savedSuccessfully = true
+                            message = when {
+                                result.loggedMinutes > 0 && result.carriedSeconds > 0 ->
+                                    "${result.loggedMinutes} dk günlüğe eklendi; ${result.carriedSeconds} sn sonraki seansa taşındı."
+                                result.loggedMinutes > 0 ->
+                                    "${result.loggedMinutes} dk bugünkü çalışma günlüğüne eklendi."
+                                else -> "Kalan ${result.carriedSeconds} sn kaydedildi; sonraki seansa eklenecek."
+                            }
+                        }
+                        FocusSessionRepository.SaveResult.NoTime -> {
+                            savedSuccessfully = false; message = "Önce sayacı başlat."
+                        }
+                        FocusSessionRepository.SaveResult.DailyLimit -> {
+                            savedSuccessfully = false; message = "Günlük çalışma süresi 1440 dakikayı aşamaz."
                         }
                     }
-                    FocusSessionRepository.SaveResult.NoTime -> {
-                        savedSuccessfully = false; message = "Önce sayacı başlat."
-                    }
-                    FocusSessionRepository.SaveResult.DailyLimit -> {
-                        savedSuccessfully = false; message = "Günlük çalışma süresi 1440 dakikayı aşamaz."
-                    }
-                }
-            }, enabled = !state.running && state.elapsedMs > 0L,
-                shape = RoundedCornerShape(15.dp),
-                modifier = Modifier.weight(1f).height(49.dp)) { Text("✓ Kaydet", maxLines = 1) }
+                },
+                enabled = !state.running && state.elapsedMs > 0L,
+                modifier = Modifier.weight(1f)
+            )
         }
         if (state.elapsedMs > 0L) {
             TextButton(onClick = {
@@ -215,8 +222,11 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.labelMedium)
             }
         }
-        OutlinedButton(onClick = { manualTimeDialog = true },
-            modifier = Modifier.fillMaxWidth()) { Text("+ Bugüne elle çalışma süresi ekle") }
+        YksOutlineButton(
+            text = "+ Bugüne elle çalışma süresi ekle",
+            onClick = { manualTimeDialog = true },
+            modifier = Modifier.fillMaxWidth()
+        )
         if (message != null) Text(message.orEmpty(),
             color = if (savedSuccessfully) colors.primary else colors.error,
             style = MaterialTheme.typography.bodySmall)

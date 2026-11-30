@@ -52,6 +52,7 @@ import com.deniz0706.ykstakip.domain.model.SubjectResult
 import com.deniz0706.ykstakip.data.LearningRepository
 import com.deniz0706.ykstakip.domain.model.LearningOutcome
 import com.deniz0706.ykstakip.util.LearningFields
+import com.deniz0706.ykstakip.ui.components.YksButton
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksText
 import java.time.LocalDate
@@ -243,7 +244,8 @@ fun ExamEntryScreen(
             }
         }
 
-        Button(
+        YksButton(
+            text = if (initialExam == null) "Denemeyi Kaydet" else "Değişiklikleri Kaydet",
             onClick = {
                 if (canSave) {
                     val previousWrongIds = initialExam?.subjects.orEmpty().flatMap { it.weakTopics }.toSet()
@@ -265,9 +267,7 @@ fun ExamEntryScreen(
             },
             enabled = canSave,
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(if (initialExam == null) "Denemeyi Kaydet" else "Değişiklikleri Kaydet")
-        }
+        )
         Spacer(Modifier.height(72.dp))
     }
 

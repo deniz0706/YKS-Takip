@@ -29,6 +29,7 @@ import com.deniz0706.ykstakip.data.LearningRepository
 import com.deniz0706.ykstakip.domain.model.AytField
 import com.deniz0706.ykstakip.domain.model.SubjectConfigs
 import com.deniz0706.ykstakip.ui.components.DashboardPanel
+import com.deniz0706.ykstakip.ui.components.YksOutlineButton
 import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
 import com.deniz0706.ykstakip.util.ExamSessionMath
 
@@ -180,7 +181,8 @@ fun ExamModeCard(
                     }
                 ) { Text("−5 dk") }
             }
-            OutlinedButton(
+            YksOutlineButton(
+                text = "Süre · ${state.durationMinutes} dakika  /  Değiştir",
                 onClick = {
                     hours = (state.durationMinutes / 60).toString()
                     minutes = (state.durationMinutes % 60).toString()
@@ -189,7 +191,18 @@ fun ExamModeCard(
                 },
                 enabled = !timerRunning && timerElapsedMs == 0L,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Süre · ${state.durationMinutes} dakika  /  Değiştir") }
+            )
+            YksOutlineButton(
+                text = "Hedef süreyi zamanlayıcıya uygula",
+                onClick = {
+                    val target = paceTarget ?: return@YksOutlineButton
+                    state = repository.configure("BRANŞ", target)
+                    selectedSubject?.let { state = repository.recordSplit(it) }
+                    onTimerChanged()
+                },
+                enabled = paceTarget != null && !timerRunning && timerElapsedMs == 0L,
+                modifier = Modifier.fillMaxWidth()
+            )
         } else {
             Text(
                 if (state.examType == "TYT") "TYT sınav süresi · 165 dakika"

@@ -47,6 +47,7 @@ internal fun WrongOutcomePicker(
             val matchesSubject = when (subject) {
                 "Fen Bilimleri" -> outcome.subject in setOf("Fizik", "Kimya", "Biyoloji")
                 "Sosyal Bilimler" -> outcome.subject in setOf("Tarih", "Coğrafya", "Felsefe", "Din Kültürü ve Ahlak Bilgisi")
+                "Matematik" -> outcome.subject in setOf("Matematik", "Geometri")
                 else -> outcome.subject == subject
             }
             outcome.examType == examType && matchesSubject &&
@@ -78,7 +79,7 @@ internal fun WrongOutcomePicker(
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     filtered.groupBy { it.subject to it.topic }.forEach { (group, rows) ->
-                        val heading = if (subject == "Fen Bilimleri" || subject == "Sosyal Bilimler")
+                        val heading = if (subject == "Fen Bilimleri" || subject == "Sosyal Bilimler" || (subject == "Matematik" && group.first == "Geometri"))
                             "${group.first} · ${group.second}" else group.second
                         Text(heading, style = MaterialTheme.typography.labelLarge, color = colors.primary)
                         rows.forEach { outcome ->
