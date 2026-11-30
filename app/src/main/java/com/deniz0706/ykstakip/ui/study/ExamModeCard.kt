@@ -52,8 +52,14 @@ fun ExamModeCard(
     var hours by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes / 60).toString()) }
     var minutes by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes % 60).toString()) }
     var durationError by remember { mutableStateOf<String?>(null) }
-    var aytField by remember { mutableStateOf(AytField.SAYISAL) }
-    var branchCurriculum by remember { mutableStateOf("TYT") }
+    val savedScope = remember(repository) { repository.wrongOutcomeScope() }
+    var aytField by remember(repository) {
+        mutableStateOf(runCatching { AytField.valueOf(savedScope.substringAfter("|", "SAYISAL")) }
+            .getOrDefault(AytField.SAYISAL))
+    }
+    var branchCurriculum by remember(repository) {
+        mutableStateOf(savedScope.substringBefore("|").takeIf { it == "AYT" } ?: "TYT")
+    }
     val curriculumType = when (state.examType) {
         "AYT" -> "AYT"
         "BRANŞ" -> branchCurriculum

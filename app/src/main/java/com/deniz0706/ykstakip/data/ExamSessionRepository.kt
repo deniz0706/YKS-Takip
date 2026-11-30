@@ -140,6 +140,9 @@ class ExamSessionRepository(context: Context) {
         return result
     }
 
+    fun wrongOutcomeScope(): String =
+        prefs.getString("wrong_outcome_scope", "TYT|SAYISAL") ?: "TYT|SAYISAL"
+
     fun setWrongOutcomeScope(scope: String) {
         prefs.edit().putString("wrong_outcome_scope", scope).apply()
     }
