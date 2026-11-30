@@ -798,6 +798,10 @@ fun YksNavHost(
                     learningRepository.reviewQuestion(id, solved)
                     refreshLearningData()
                 },
+                onQuestionQuizReview = { id, solved, intervalDays ->
+                    learningRepository.reviewQuestion(id, solved, intervalDays)
+                    refreshLearningData()
+                },
                 onQuestionUnsolved = { id ->
                     learningRepository.markQuestionUnsolved(id)
                     refreshLearningData()

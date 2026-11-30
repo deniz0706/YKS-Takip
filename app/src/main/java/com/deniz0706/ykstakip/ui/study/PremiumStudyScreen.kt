@@ -97,7 +97,10 @@ fun PremiumStudyScreen(
     onDeletePlan: (StudyPlanItem) -> Unit,
     initialSection: String = "today",
     onStudyRefresh: () -> Unit = {},
-    onImportErrorSuggestion: (ExamErrorNotebook.Suggestion) -> Unit = {}
+    onImportErrorSuggestion: (ExamErrorNotebook.Suggestion) -> Unit = {},
+    onQuestionQuizReview: (String, Boolean, Int) -> Unit = { id, solved, _ ->
+        onQuestionReview(id, solved)
+    }
 ) {
     val c = MaterialTheme.colorScheme
     val prioritySignals = remember(learningOutcomes, learningQuestions, exams) {
@@ -167,7 +170,8 @@ fun PremiumStudyScreen(
                 onMarkUnsolved = onQuestionUnsolved,
                 onCapture = onQuestionCapture,
                 onGallery = onQuestionGallery,
-                onRemovePhoto = onQuestionPhotoRemove
+                onRemovePhoto = onQuestionPhotoRemove,
+                onQuizReviewQuestion = onQuestionQuizReview
             )
         }
     } else {

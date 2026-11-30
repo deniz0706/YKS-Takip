@@ -346,14 +346,23 @@ class LearningRepository(context: Context) {
     fun updateQuestion(id: String, transform: (QuestionCard) -> QuestionCard) {
         saveQuestions(questions().map { if (it.id == id) transform(it) else it })
     }
-    fun reviewQuestion(id: String, solved: Boolean) {
+    fun reviewQuestion(id: String, solved: Boolean, intervalDays: Int? = null) {
+        require(intervalDays == null || intervalDays in 1..30) { "Tekrar aralığı 1-30 gün olmalı." }
         updateQuestion(id) {
             val newCount = it.reviewCount + 1
-            it.copy(status = if (solved) QuestionStatus.COZULDU else QuestionStatus.GERI_DON,
+            val nextDate = when {
+                !solved -> LocalDate.now().plusDays(1).toString()
+                intervalDays != null -> LocalDate.now().plusDays(intervalDays.toLong()).toString()
+                else -> ""
+            }
+            it.copy(
+                status = if (solved && intervalDays == null) QuestionStatus.COZULDU
+                    else QuestionStatus.GERI_DON,
                 reviewCount = newCount,
-                // An unsolved question should come back tomorrow, not slip
-                // farther into a spaced-repetition schedule.
-                dueDate = if (solved) "" else LocalDate.now().plusDays(1).toString())
+                // Quiz answers use a selectable spaced-repetition interval.
+                // Ordinary "solved" actions keep their original archive behavior.
+                dueDate = nextDate
+            )
         }
     }
     fun markQuestionUnsolved(id: String) {

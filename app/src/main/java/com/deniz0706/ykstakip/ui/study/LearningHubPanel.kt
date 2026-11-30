@@ -70,7 +70,10 @@ fun LearningHubPanel(
     onMarkUnsolved: (String) -> Unit,
     onCapture: (String) -> Unit,
     onGallery: (String) -> Unit,
-    onRemovePhoto: (String, String) -> Unit
+    onRemovePhoto: (String, String) -> Unit,
+    onQuizReviewQuestion: (String, Boolean, Int) -> Unit = { id, solved, _ ->
+        onReviewQuestion(id, solved)
+    }
 ) {
     val c = MaterialTheme.colorScheme
     var pane by remember(startingPane) { mutableStateOf(startingPane) }
@@ -90,6 +93,7 @@ fun LearningHubPanel(
     var questionStatus by remember { mutableStateOf("open") }
     var quizIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var quizIndex by remember { mutableIntStateOf(0) }
+    var quizIntervalDays by remember { mutableIntStateOf(3) }
     var reviewFilter by remember { mutableStateOf("all") }
 
     val scoped = remember(outcomes, examType, learningField) {
@@ -172,9 +176,11 @@ fun LearningHubPanel(
         }
     }
     val quizQuestions = remember(courseQuestions) {
-        courseQuestions.filter { it.status != QuestionStatus.COZULDU }
-            .sortedWith(compareBy<QuestionCard> { it.dueDate.isBlank() }
-                .thenBy { it.dueDate }.thenBy { it.createdAt })
+        val today = LocalDate.now().toString()
+        courseQuestions.filter {
+            it.status != QuestionStatus.COZULDU && it.dueDate.isNotBlank() &&
+                it.dueDate <= today
+        }.sortedWith(compareBy<QuestionCard> { it.dueDate }.thenBy { it.createdAt })
     }
     val currentQuizQuestion = quizIds.getOrNull(quizIndex)?.let { id ->
         questions.firstOrNull { it.id == id }
@@ -557,7 +563,7 @@ fun LearningHubPanel(
                                 quizIds = quizQuestions.map { it.id }
                                 quizIndex = 0
                             }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Yanlışları tekrar et · ${quizQuestions.size} soru")
+                                Text("Bugünkü tekrarları çöz · ${quizQuestions.size} soru")
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -626,23 +632,33 @@ fun LearningHubPanel(
                                         color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
                                 }
                                 Spacer(Modifier.height(12.dp))
-                                Text("Soruyu yeniden çöz. Sonra gerçekten hatırlayıp hatırlamadığını işaretle.",
+                                Text("Tekrar aralığı · Bildiğinde", color = c.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium)
+                                Row(Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(1, 3, 7, 14, 30).forEach { days ->
+                                        FilterChip(selected = quizIntervalDays == days,
+                                            onClick = { quizIntervalDays = days },
+                                            label = { Text("$days gün") })
+                                    }
+                                }
+                                Text("Bilemediğin sorular yarın yeniden karşısına çıkar.",
                                     color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                 Spacer(Modifier.height(8.dp))
                                 Button(onClick = {
-                                    onReviewQuestion(currentQuizQuestion.id, true)
+                                    onQuizReviewQuestion(currentQuizQuestion.id, true, quizIntervalDays)
                                     if (quizIndex + 1 >= quizIds.size) {
                                         quizIds = emptyList(); quizIndex = 0
-                                        actionFeedback = "Quiz tamamlandı. Bildiğin sorular çözüldü olarak işaretlendi."
+                                        actionFeedback = "Quiz tamamlandı. Bildiğin sorular ${quizIntervalDays} gün sonrasına planlandı."
                                     } else quizIndex++
-                                }, modifier = Modifier.fillMaxWidth()) { Text("✓ Bildim") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("✓ Bildim · ${quizIntervalDays} gün sonra tekrar") }
                                 OutlinedButton(onClick = {
-                                    onReviewQuestion(currentQuizQuestion.id, false)
+                                    onQuizReviewQuestion(currentQuizQuestion.id, false, 1)
                                     if (quizIndex + 1 >= quizIds.size) {
                                         quizIds = emptyList(); quizIndex = 0
-                                        actionFeedback = "Quiz tamamlandı. Zorlandığın sorular tekrar listesinde kaldı."
+                                        actionFeedback = "Quiz tamamlandı. Bilemediğin sorular yarına alındı."
                                     } else quizIndex++
-                                }, modifier = Modifier.fillMaxWidth()) { Text("↻ Bilemedim, tekrar et") }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("↻ Bilemedim · yarın tekrar") }
                             }
                         }
                     }
