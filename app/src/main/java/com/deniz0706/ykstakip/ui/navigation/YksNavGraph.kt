@@ -584,7 +584,10 @@ fun YksNavHost(
                 obp = AppSettings.getObp(appContext)?.toDouble(),
                 targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
-                daysLeftAyt = null
+                daysLeftAyt = null,
+                dailyTaggedErrorQuestDone = learningQuestions.any {
+                    it.errorReason.isNotBlank() && it.createdAt == java.time.LocalDate.now().toString()
+                }
             )
             onDestinationChange?.invoke(YksNavDestination.Home)
         }
