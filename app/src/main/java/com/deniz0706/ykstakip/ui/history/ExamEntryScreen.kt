@@ -109,7 +109,7 @@ fun ExamEntryScreen(
             wrong = wrong,
             blank = (config.questionCount - correct - wrong).coerceAtLeast(0),
             timeMinutes = time,
-            weakTopics = wrongSelections[config.name]?.toList().orEmpty()
+            weakTopics = if (wrong > 0) wrongSelections[config.name]?.toList().orEmpty() else emptyList()
         )
     }
     val validScores = configs.all { config ->

@@ -54,6 +54,11 @@ fun ExamModeCard(
     var durationError by remember { mutableStateOf<String?>(null) }
     var aytField by remember { mutableStateOf(AytField.SAYISAL) }
     var branchCurriculum by remember { mutableStateOf("TYT") }
+    val curriculumType = when (state.examType) {
+        "AYT" -> "AYT"
+        "BRANŞ" -> branchCurriculum
+        else -> "TYT"
+    }
     var selectedSubject by remember(state.examType, aytField, branchCurriculum) {
         mutableStateOf(state.splits.lastOrNull()?.label?.substringBefore(" · "))
     }
@@ -61,19 +66,15 @@ fun ExamModeCard(
     var paceTarget by remember(studyLogs, selectedSubject) {
         mutableStateOf(selectedSubject?.let(studyLogs::targetMinutes))
     }
+    val outcomeStorageKey = selectedSubject?.let { "${curriculumType}|${aytField.name}|$it" }
     var wrongIds by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
-        mutableStateOf<Set<String>>(selectedSubject?.let(repository::wrongOutcomeIds).orEmpty())
+        mutableStateOf<Set<String>>(outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty())
     }
     LaunchedEffect(timerElapsedMs) {
         recentStudyLogs = studyLogs.recent()
-        if (timerElapsedMs == 0L) wrongIds = selectedSubject?.let(repository::wrongOutcomeIds).orEmpty()
+        if (timerElapsedMs == 0L) wrongIds = outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty()
     }
     val colors = MaterialTheme.colorScheme
-    val curriculumType = when (state.examType) {
-        "AYT" -> "AYT"
-        "BRANŞ" -> branchCurriculum
-        else -> "TYT"
-    }
     val subjects = when (curriculumType) {
         "TYT" -> listOf("Türkçe", "Sosyal Bilimler", "Matematik", "Fen Bilimleri")
         else -> SubjectConfigs.subjectsFor(aytField).map { it.name }
@@ -113,7 +114,6 @@ fun ExamModeCard(
                     FilterChip(
                         selected = branchCurriculum == type,
                         onClick = {
-                            selectedSubject?.let { repository.setWrongOutcomeIds(it, emptySet()) }
                             branchCurriculum = type; selectedSubject = null; wrongIds = emptySet()
                         },
                         enabled = !timerRunning && timerElapsedMs == 0L,
@@ -134,7 +134,6 @@ fun ExamModeCard(
                     FilterChip(
                         selected = aytField == field,
                         onClick = {
-                            selectedSubject?.let { repository.setWrongOutcomeIds(it, emptySet()) }
                             aytField = field; selectedSubject = null; wrongIds = emptySet()
                         },
                         enabled = !timerRunning && timerElapsedMs == 0L,
@@ -156,7 +155,7 @@ fun ExamModeCard(
                     selected = selectedSubject == subject,
                     onClick = {
                         selectedSubject = subject
-                        wrongIds = repository.wrongOutcomeIds(subject)
+                        wrongIds = repository.wrongOutcomeIds("${curriculumType}|${aytField.name}|$subject")
                         state = repository.recordSplit(subject)
                         paceTarget = studyLogs.targetMinutes(subject)
                     },
@@ -223,7 +222,7 @@ fun ExamModeCard(
                 selectedIds = wrongIds,
                 onSelectionChanged = {
                     wrongIds = it
-                    selectedSubject?.let { subject -> repository.setWrongOutcomeIds(subject, it) }
+                    selectedSubject?.let { subject -> repository.setWrongOutcomeIds("${curriculumType}|${aytField.name}|$subject", it) }
                 }
             )
             Text("Oturumu kaydettiğinde seçtiklerin müfredattaki tekrar listene işlenir.",

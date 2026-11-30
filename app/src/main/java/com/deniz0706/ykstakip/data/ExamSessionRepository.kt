@@ -130,7 +130,7 @@ class ExamSessionRepository(context: Context) {
             })
             val activeSubjects = segments.filter { it.second > 0L }
                 .map { it.first.substringBefore(" · ").trim() }.toSet()
-            readWrongOutcomeIds().filterKeys { it in activeSubjects }
+            readWrongOutcomeIds().filterKeys { it.substringAfterLast("|") in activeSubjects }
                 .values.flatten().toSet().forEach(learning::markWrong)
             prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}").apply()
         }
