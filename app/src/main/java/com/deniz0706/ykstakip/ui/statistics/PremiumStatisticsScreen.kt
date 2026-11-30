@@ -1081,15 +1081,16 @@ private fun YokAtlasProgramPickerDialog(
     var programs by remember { mutableStateOf<List<YokAtlasProgramResult>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var reloadToken by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(scoreType) {
+    LaunchedEffect(scoreType, reloadToken) {
         loading = true
         error = null
         runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.searchProgramGroups(scoreType) } }
             .onSuccess { groups = it; loading = false }
             .onFailure { error = it.message ?: "YÖK Atlas verileri alınamadı."; loading = false }
     }
-    LaunchedEffect(selectedGroup) {
+    LaunchedEffect(selectedGroup, reloadToken) {
         val group = selectedGroup ?: return@LaunchedEffect
         loading = true
         error = null
@@ -1130,9 +1131,22 @@ private fun YokAtlasProgramPickerDialog(
                 )
                 when {
                     loading -> CircularProgressIndicator()
-                    error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
+                    error != null -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(error!!, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = {
+                            repository.clearCache()
+                            error = null
+                            reloadToken++
+                        }) { Text("Yeniden dene · güncel veriyi çek") }
+                    }
                     selectedGroup == null && visibleGroups.isEmpty() ->
-                        Text("Bu puan türünde bölüm bulunamadı.")
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Bu puan türünde bölüm bulunamadı.")
+                            TextButton(onClick = {
+                                repository.clearCache()
+                                reloadToken++
+                            }) { Text("Yeniden dene") }
+                        }
                     selectedGroup == null -> LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1145,7 +1159,16 @@ private fun YokAtlasProgramPickerDialog(
                         }
                     }
                     visiblePrograms.isEmpty() ->
-                        Text("Bu bölüm için eşleşen üniversite/program kaydı bulunamadı.")
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (query.isBlank()) "Bu bölüm için program kaydı bulunamadı."
+                                else "Aramana uygun program bulunamadı.")
+                            if (query.isBlank()) {
+                                TextButton(onClick = {
+                                    repository.clearCache()
+                                    reloadToken++
+                                }) { Text("Yeniden dene · güncel veriyi çek") }
+                            }
+                        }
                     else -> LazyColumn(
                         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
