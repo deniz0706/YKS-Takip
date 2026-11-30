@@ -30,6 +30,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -602,6 +603,8 @@ private data class RankingChartPoint(
 fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     val c = MaterialTheme.colorScheme
     var selectedMode by remember { mutableStateOf("SAY") }
+    var targetDepartment by remember { mutableStateOf("") }
+    var targetRankText by remember { mutableStateOf("") }
     val tytExams = remember(exams) { exams.filter { it.type == ExamType.TYT }.sortedBy { it.date } }
     val sayExams = remember(exams) {
         exams.filter { it.type == ExamType.AYT && it.aytField == AytField.SAYISAL }.sortedBy { it.date }
@@ -633,6 +636,31 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
         }
     }
     val currentEstimate = if (selectedMode == "TYT") tytEstimate else sayEstimate
+    val targetRank = targetRankText.filter(Char::isDigit).toIntOrNull()?.takeIf { it > 0 }
+    val oneNetImpacts = remember(latestTyt, latestSay, obp, selectedMode) {
+        val activeExam = if (selectedMode == "TYT") latestTyt else latestSay
+        if (activeExam == null || obp == null) emptyList() else activeExam.subjects.mapNotNull { subject ->
+            if (subject.correct + subject.wrong >= subject.questionCount) return@mapNotNull null
+            val changed = activeExam.copy(subjects = activeExam.subjects.map {
+                if (it.subject == subject.subject) it.copy(correct = it.correct + 1) else it
+            })
+            val after = if (selectedMode == "TYT") {
+                YksRankingEstimator.estimateTyt(changed.toRankingEngineExam(), obp)?.center
+            } else if (latestTyt != null) {
+                YksRankingEstimator.estimateAyt(
+                    latestTyt.toRankingEngineExam(), changed.toRankingEngineExam(), obp,
+                    com.deniz0706.ykstakip.domain.AytField.SAYISAL
+                )?.center
+            } else null
+            val before = currentEstimate?.center
+            if (after != null && before != null) subject.subject to (before - after).coerceAtLeast(0) else null
+        }.sortedByDescending { it.second }
+    }
+    val approximateExtraNets = remember(targetRank, currentEstimate, oneNetImpacts) {
+        val bestGain = oneNetImpacts.firstOrNull()?.second ?: 0
+        if (targetRank == null || currentEstimate == null || currentEstimate.center <= targetRank || bestGain <= 0) null
+        else kotlin.math.ceil((currentEstimate.center - targetRank).toDouble() / bestGain).toInt()
+    }
     val chartPoints = remember(history, currentEstimate, selectedMode, latestTyt, latestSay) {
         val currentDate = if (selectedMode == "TYT") latestTyt?.date else latestSay?.date
         if (currentEstimate != null && currentDate != null &&
@@ -662,6 +690,45 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant
             )
+            Text("Hedef bölüm simülasyonu", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            OutlinedTextField(
+                value = targetDepartment,
+                onValueChange = { targetDepartment = it.take(48) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Hedef bölüm / üniversite (isteğe bağlı)") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = targetRankText,
+                onValueChange = { targetRankText = it.filter(Char::isDigit).take(8) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Hedef sıralama") },
+                singleLine = true
+            )
+            if (targetRank != null && currentEstimate != null) {
+                Text(
+                    text = if (approximateExtraNets == null) {
+                        if (currentEstimate.center <= targetRank) "Hedef sıranın içindesin." else "Bu denemede ders bazlı net etkisi hesaplanamadı."
+                    } else "Bu hedefe yaklaşmak için yaklaşık $approximateExtraNets ek net gerekiyor. Bu, en verimli dersin +1 net etkisiyle yapılan yaklaşık hesaplamadır.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.primary
+                )
+            } else {
+                Text("Hedef sıranı gir; mevcut tahmininle aradaki farkı hesaplayalım.",
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            }
+            if (oneNetImpacts.isNotEmpty()) {
+                Text("Ders bazında +1 net önceliği", style = MaterialTheme.typography.labelLarge, color = c.onSurface)
+                oneNetImpacts.take(5).forEachIndexed { index, impact ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${index + 1}. ${impact.first}", style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
+                        Text(
+                            if (impact.second > 0) "≈ ${java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(impact.second)} sıra" else "ölçülemeyen etki",
+                            style = MaterialTheme.typography.labelMedium, color = c.primary
+                        )
+                    }
+                }
+            }
             Text(
                 obp?.let { "Hesaplamada kullanılan OBP: ${Fmt.net(it)}" } ?: "OBP girilmedi · sıralama tahmini kapalı",
                 style = MaterialTheme.typography.labelMedium,
