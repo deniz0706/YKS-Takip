@@ -19,7 +19,6 @@ import androidx.work.WorkerParameters
 import com.deniz0706.ykstakip.ui.MainActivity
 import java.time.Duration
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
@@ -76,7 +75,6 @@ class StreakProtectionWorker(
             StreakProtectionScheduler.scheduleNext(applicationContext)
             return Result.success()
         } catch (_: Exception) {
-            StreakProtectionScheduler.scheduleNext(applicationContext)
             return Result.retry()
         }
     }
