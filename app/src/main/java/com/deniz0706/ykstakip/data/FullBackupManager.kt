@@ -283,7 +283,6 @@ object FullBackupManager {
             "yks_exam_session_v1",
             "ai_coach_long_term_memory"
         ) + FeaturePrefsBackupManager.PREFERENCE_FILES
-        )
         val preferenceSnapshots = preferenceNames.associateWith { name ->
             PreferenceSnapshot.capture(app.getSharedPreferences(name, Context.MODE_PRIVATE))
         }
