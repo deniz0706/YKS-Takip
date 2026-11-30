@@ -10,6 +10,11 @@ import android.widget.RemoteViews
 import com.deniz0706.ykstakip.R
 import com.deniz0706.ykstakip.data.AppSettings
 import com.deniz0706.ykstakip.data.StudyRepository
+import com.deniz0706.ykstakip.data.repository.SqlExamRepository
+import com.deniz0706.ykstakip.domain.model.ExamType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.ui.MainActivity
 import java.text.SimpleDateFormat
@@ -73,6 +78,15 @@ class StudySummaryWidgetProvider : AppWidgetProvider() {
             val questions = day?.questionCount ?: 0
             val minutes = day?.studyMinutes ?: 0
             val goal = AppSettings.getDailyGoal(context)
+            val dailyMinutesGoal = AppSettings.getDailyStudyGoalHours(context) * 60
+            val targetNet = AppSettings.getTargetNet(context, ExamType.TYT)
+            val latestTytNet = runCatching {
+                runBlocking(Dispatchers.IO) {
+                    SqlExamRepository.getInstance(context).getAllExams().first()
+                        .filter { it.type == ExamType.TYT }
+                        .maxByOrNull { it.date }?.totalNet
+                }
+            }.getOrNull()
             val baseDateLabel = SimpleDateFormat("d MMMM", Locale("tr", "TR")).format(Date())
             val daysLeft = AppSettings.getExamDateMillis(context)?.let { millis ->
                 runCatching {
@@ -84,11 +98,20 @@ class StudySummaryWidgetProvider : AppWidgetProvider() {
             val timeLabel = if (minutes >= 60) {
                 "${minutes / 60} sa ${minutes % 60} dk çalışma"
             } else "$minutes dk çalışma"
+            val netPace = if (daysLeft != null && daysLeft > 0 && targetNet != null && latestTytNet != null) {
+                ((targetNet.toDouble() - latestTytNet).coerceAtLeast(0.0) / daysLeft.toDouble())
+            } else null
+            val paceLabel = buildList {
+                if (netPace != null) add("+${String.format(Locale("tr", "TR"), "%.2f", netPace)} net/gün")
+                if (goal != null && goal > 0) add("$goal soru/gün")
+                add("$dailyMinutesGoal dk çalışma hedefi")
+            }.joinToString(" · ")
 
             val views = RemoteViews(context.packageName, R.layout.widget_study_summary).apply {
                 setTextViewText(R.id.widget_date, "BUGÜN · $dateLabel")
                 setTextViewText(R.id.widget_questions, questions.toString())
                 setTextViewText(R.id.widget_minutes, timeLabel)
+                setTextViewText(R.id.widget_pace, paceLabel)
                 setTextViewText(
                     R.id.widget_goal,
                     if (goal != null && goal > 0) "Hedef: $questions / $goal soru"
