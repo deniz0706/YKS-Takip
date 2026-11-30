@@ -78,14 +78,9 @@ fun StudyResourceTrackerCard(modifier: Modifier = Modifier) {
                         progress = resource.progress,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Sayfa ilerlemesi %${(resource.pageProgress * 100).toInt()} · ${resource.completedPages}/${resource.totalPages}",
+                    Text("${resource.completedPages} / ${resource.totalPages} sayfa tamamlandı",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LinearProgressIndicator(
-                        progress = resource.pageProgress,
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.primary
-                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = {
                             editing = resource
