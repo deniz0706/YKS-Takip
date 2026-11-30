@@ -19,13 +19,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +64,9 @@ import com.deniz0706.ykstakip.util.YksRankingEstimator
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.util.Fmt
+import com.deniz0706.ykstakip.data.YokAtlasProgramGroup
+import com.deniz0706.ykstakip.data.YokAtlasProgramResult
+import com.deniz0706.ykstakip.data.YokAtlasRepository
 
 /** Premium statistics and analytics screen for YKS Takip 4.0. */
 @Composable
@@ -682,6 +689,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     var selectedMode by remember { mutableStateOf("SAY") }
     var targetDepartment by remember { mutableStateOf("") }
     var targetRankText by remember { mutableStateOf("") }
+    var showYokAtlasPicker by remember { mutableStateOf(false) }
     val tytExams = remember(exams) { exams.filter { it.type == ExamType.TYT }.sortedBy { it.date } }
     val sayExams = remember(exams) {
         exams.filter { it.type == ExamType.AYT && it.aytField == AytField.SAYISAL }.sortedBy { it.date }
@@ -788,13 +796,10 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 color = c.onSurfaceVariant
             )
             Text("Hedef bölüm simülasyonu", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
-            OutlinedTextField(
-                value = targetDepartment,
-                onValueChange = { targetDepartment = it.take(48) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Hedef bölüm / üniversite (isteğe bağlı)") },
-                singleLine = true
-            )
+            TextButton(
+                onClick = { showYokAtlasPicker = true },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (targetDepartment.isBlank()) "YÖK Atlas'tan bölüm / üniversite seç" else "Hedef: $targetDepartment · Değiştir") }
             OutlinedTextField(
                 value = targetRankText,
                 onValueChange = { targetRankText = it.filter(Char::isDigit).take(8) },
@@ -899,6 +904,17 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 style = MaterialTheme.typography.labelMedium,
                 color = if (obp == null) c.error else c.primary
             )
+            if (showYokAtlasPicker) {
+                YokAtlasProgramPickerDialog(
+                    scoreType = selectedMode,
+                    onDismiss = { showYokAtlasPicker = false },
+                    onSelected = { program ->
+                        targetDepartment = program.displayName
+                        targetRankText = program.baseRank?.toString().orEmpty()
+                        showYokAtlasPicker = false
+                    }
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = selectedMode == "TYT", onClick = { selectedMode = "TYT" }, label = { Text("TYT") })
                 FilterChip(selected = selectedMode == "SAY", onClick = { selectedMode = "SAY" }, label = { Text("Sayısal") })
@@ -1010,3 +1026,107 @@ private fun Exam.toRankingEngineExam(): com.deniz0706.ykstakip.domain.Exam =
         notes = notes,
         publisher = publisher
     )
+
+
+@Composable
+private fun YokAtlasProgramPickerDialog(
+    scoreType: String,
+    onDismiss: () -> Unit,
+    onSelected: (YokAtlasProgramResult) -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val repository = remember(context) { YokAtlasRepository(context) }
+    var query by remember { mutableStateOf("") }
+    var groups by remember(scoreType) { mutableStateOf<List<YokAtlasProgramGroup>>(emptyList()) }
+    var selectedGroup by remember { mutableStateOf<YokAtlasProgramGroup?>(null) }
+    var programs by remember { mutableStateOf<List<YokAtlasProgramResult>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(scoreType) {
+        loading = true
+        error = null
+        runCatching { repository.searchProgramGroups(scoreType) }
+            .onSuccess { groups = it; loading = false }
+            .onFailure { error = it.message ?: "YÖK Atlas verileri alınamadı."; loading = false }
+    }
+    LaunchedEffect(selectedGroup) {
+        val group = selectedGroup ?: return@LaunchedEffect
+        loading = true
+        error = null
+        runCatching { repository.searchPrograms(group.id, scoreType) }
+            .onSuccess { programs = it; loading = false }
+            .onFailure { error = it.message ?: "Programlar alınamadı."; loading = false }
+    }
+
+    val normalizedQuery = query.trim().lowercase(java.util.Locale("tr", "TR"))
+    val visibleGroups = groups.filter { normalizedQuery.isBlank() || it.name.lowercase(java.util.Locale("tr", "TR")).contains(normalizedQuery) }
+    val visiblePrograms = programs.filter {
+        normalizedQuery.isBlank() ||
+            it.university.lowercase(java.util.Locale("tr", "TR")).contains(normalizedQuery) ||
+            it.program.lowercase(java.util.Locale("tr", "TR")).contains(normalizedQuery) ||
+            it.city.lowercase(java.util.Locale("tr", "TR")).contains(normalizedQuery)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("YÖK Atlas · $scoreType")
+                if (selectedGroup != null) {
+                    TextButton(onClick = { selectedGroup = null; programs = emptyList(); query = "" }) {
+                        Text("← Bölüm listesine dön")
+                    }
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(if (selectedGroup == null) "Bölüm ara" else "Üniversite / şehir filtrele") }
+                )
+                when {
+                    loading -> CircularProgressIndicator()
+                    error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
+                    selectedGroup == null && visibleGroups.isEmpty() ->
+                        Text("Bu puan türünde bölüm bulunamadı.")
+                    selectedGroup == null -> LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        items(visibleGroups, key = { it.id }) { group ->
+                            TextButton(
+                                onClick = { selectedGroup = group; query = "" },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(group.name, modifier = Modifier.fillMaxWidth()) }
+                        }
+                    }
+                    visiblePrograms.isEmpty() ->
+                        Text("Bu bölüm için eşleşen üniversite/program kaydı bulunamadı.")
+                    else -> LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        items(visiblePrograms, key = { it.guideCode }) { program ->
+                            TextButton(
+                                onClick = { onSelected(program) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(program.displayName, fontWeight = FontWeight.SemiBold)
+                                    Text(program.detail, style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat") } }
+    )
+}
