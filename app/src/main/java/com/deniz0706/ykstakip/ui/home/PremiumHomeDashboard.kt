@@ -1241,10 +1241,14 @@ private fun ClayProductivityCard() {
                     color = c.primary, fontWeight = FontWeight.Bold)
             }
         }
-        Text("${summary.sessionCount} zamanlı oturum · ${summary.totalMinutes / 60} sa ${summary.totalMinutes % 60} dk kayıt",
+        Text("${summary.sessionCount} zamanlı oturum · ${summary.totalQuestions} soru · ${summary.totalMinutes / 60} sa ${summary.totalMinutes % 60} dk",
             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-        Text("Analiz, kronometre/odak oturumlarının gerçek başlangıç saatlerinden hesaplanır.",
-            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+        Text(
+            if (summary.totalQuestions > 0)
+                "Gün ve saat sıralaması, oturum sırasında eklenen soru sayısına göre hesaplanır."
+            else "Henüz oturumlara soru eklenmemiş; şimdilik çalışma süresi üzerinden sıralanıyor.",
+            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant
+        )
     }
 }
 
