@@ -74,7 +74,20 @@ class YokAtlasRepository(context: Context) {
             put("sortBy", "basariSirasi")
             put("direction", "ASC")
         }
-        val response = request("POST", "$BASE/api/tercih-kilavuz/search", body.toString())
+        val response = cachedJson("programs_${normalizeScore(scoreType)}_${groupId}") {
+            val collected = JSONArray()
+            var page = 0
+            var totalPages = 1
+            while (page < totalPages && page < 12) {
+                body.put("page", page)
+                val pageJson = JSONObject(request("POST", "$BASE/api/tercih-kilavuz/search", body.toString()))
+                val content = pageJson.optJSONArray("content") ?: JSONArray()
+                for (index in 0 until content.length()) collected.put(content.getJSONObject(index))
+                totalPages = pageJson.optInt("totalPages", page + 1).coerceAtLeast(page + 1)
+                page++
+            }
+            JSONObject().put("content", collected).toString()
+        }
         val rows = asArray(JSONObject(response).opt("content"))
         return (0 until rows.length()).mapNotNull { index ->
             val item = rows.optJSONObject(index) ?: return@mapNotNull null
@@ -89,7 +102,7 @@ class YokAtlasRepository(context: Context) {
                 year = item.optInt("yil"),
                 baseScore = score,
                 baseRank = rank
-            ).takeIf { it.university.isNotBlank() && it.program.isNotBlank() && it.baseRank != null }
+            ).takeIf { it.university.isNotBlank() && it.program.isNotBlank() && it.baseRank != null && it.baseRank > 0 }
         }.distinctBy { it.guideCode }.sortedBy { it.baseRank ?: Int.MAX_VALUE }
     }
 
@@ -98,7 +111,10 @@ class YokAtlasRepository(context: Context) {
         val savedAt = prefs.getLong("${key}_at", 0L)
         val saved = prefs.getString(key, null)
         if (!saved.isNullOrBlank() && now - savedAt < CACHE_TTL_MS) return saved
-        return fetch().also {
+        return runCatching { fetch() }.getOrElse { error ->
+            // Stale read-only Atlas data is preferable to an empty picker while offline.
+            if (!saved.isNullOrBlank()) saved else throw error
+        }.also {
             prefs.edit().putString(key, it).putLong("${key}_at", now).apply()
         }
     }
