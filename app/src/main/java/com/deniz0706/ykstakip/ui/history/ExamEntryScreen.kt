@@ -1,8 +1,6 @@
 package com.deniz0706.ykstakip.ui.history
 
 import com.deniz0706.ykstakip.ui.theme.clayCanvas
-import com.deniz0706.ykstakip.ui.theme.clayRaised
-import com.deniz0706.ykstakip.ui.theme.clayEnter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,14 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.domain.model.AytField
@@ -53,6 +48,7 @@ import com.deniz0706.ykstakip.data.LearningRepository
 import com.deniz0706.ykstakip.domain.model.LearningOutcome
 import com.deniz0706.ykstakip.util.LearningFields
 import com.deniz0706.ykstakip.ui.components.YksButton
+import com.deniz0706.ykstakip.ui.components.YksCard
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksText
 import java.time.LocalDate
@@ -66,6 +62,12 @@ fun ExamEntryScreen(
     initialType: ExamType = ExamType.TYT
 ) {
     val colors = MaterialTheme.colorScheme
+    val choiceColors = FilterChipDefaults.filterChipColors(
+        containerColor = colors.surfaceContainerHighest,
+        labelColor = colors.onSurface,
+        selectedContainerColor = colors.primaryContainer,
+        selectedLabelColor = colors.onPrimaryContainer
+    )
     val context = LocalContext.current
     val learningRepository = remember(context) { LearningRepository(context) }
     val learningOutcomes = remember(learningRepository) { learningRepository.outcomes() }
@@ -137,21 +139,16 @@ fun ExamEntryScreen(
             Text(if (initialExam == null) "Yeni Deneme" else "Denemeyi Düzenle", style = YksText.pageTitle, color = colors.onSurface)
         }
 
-        Card(
-        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
-            shape = RoundedCornerShape(YksTokens.Shape.panel),
-            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
-
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-        ) {
-            Column(Modifier.padding(YksTokens.Space.cardContent), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        YksCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Sınav bilgileri", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExamType.values().forEach { option ->
                         FilterChip(
                             selected = type == option,
                             onClick = { type = option },
-                            label = { Text(option.label) }
+                            label = { Text(option.label) },
+                            colors = choiceColors
                         )
                     }
                 }
@@ -162,7 +159,8 @@ fun ExamEntryScreen(
                             FilterChip(
                                 selected = aytField == field,
                                 onClick = { aytField = field },
-                                label = { Text(field.label) }
+                                label = { Text(field.label) },
+                                colors = choiceColors
                             )
                         }
                     }
@@ -229,14 +227,8 @@ fun ExamEntryScreen(
             }
         }
 
-        Card(
-        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
-            shape = RoundedCornerShape(YksTokens.Shape.panel),
-            elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
-
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-        ) {
-            Column(Modifier.padding(YksTokens.Space.cardContent)) {
+        YksCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
                 Text("Toplam net", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
                 Text(
                     text = String.format(java.util.Locale("tr", "TR"), "%.2f", results.sumOf { it.net }),
@@ -318,14 +310,8 @@ private fun SubjectEntryCard(
     val correctValue = correct.toIntOrNull() ?: 0
     val wrongValue = wrong.toIntOrNull() ?: 0
     val remaining = (config.questionCount - correctValue - wrongValue).coerceAtLeast(0)
-    Card(
-        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
-        shape = RoundedCornerShape(YksTokens.Shape.card),
-        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
-
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)
-    ) {
-        Column(Modifier.padding(YksTokens.Space.cardContent), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    YksCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(config.name, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
                 Text("${config.questionCount} soru", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
