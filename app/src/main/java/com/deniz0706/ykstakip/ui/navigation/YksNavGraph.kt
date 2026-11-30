@@ -69,6 +69,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.deniz0706.ykstakip.data.AppSettings
+import com.deniz0706.ykstakip.data.ReviewXpRepository
 import com.deniz0706.ykstakip.data.AiMemoryRepository
 import com.deniz0706.ykstakip.data.LegacyLearningRepositoryAdapter
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
@@ -306,6 +307,9 @@ fun YksNavHost(
     var lastStudyImportJson by remember { mutableStateOf<String?>(null) }
     var fullBackupBusy by remember { mutableStateOf(false) }
     var learningZipBusy by remember { mutableStateOf(false) }
+    var reviewXpRevision by remember { mutableStateOf(0) }
+    val reviewXpRepository = remember(appContext) { ReviewXpRepository(appContext) }
+    val reviewXpByDate = remember(reviewXpRevision) { reviewXpRepository.getAll() }
 
     // Activity Result launchers for file operations
     val exportFullLauncher = rememberLauncherForActivityResult(
@@ -585,6 +589,7 @@ fun YksNavHost(
                 targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
                 daysLeftAyt = null,
+                reviewXpByDate = reviewXpByDate,
                 dailyTaggedErrorQuestDone = learningQuestions.any {
                     it.errorReason.isNotBlank() && it.createdAt == java.time.LocalDate.now().toString()
                 }
@@ -803,6 +808,10 @@ fun YksNavHost(
                 },
                 onQuestionQuizReview = { id, solved, intervalDays ->
                     learningRepository.reviewQuestion(id, solved, intervalDays)
+                    if (solved) {
+                        reviewXpRepository.awardSuccessfulReview()
+                        reviewXpRevision++
+                    }
                     refreshLearningData()
                 },
                 onQuestionUnsolved = { id ->

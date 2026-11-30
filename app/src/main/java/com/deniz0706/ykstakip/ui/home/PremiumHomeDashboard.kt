@@ -91,7 +91,8 @@ fun PremiumHomeDashboard(
     targetTyt: Float? = null,
     targetAyt: Float? = null,
     daysLeftAyt: Long? = null,
-    dailyTaggedErrorQuestDone: Boolean = false
+    dailyTaggedErrorQuestDone: Boolean = false,
+    reviewXpByDate: Map<String, Int> = emptyMap()
 ) {
     var type by remember { mutableStateOf(ExamType.TYT) }
     val todayDate = remember { java.time.LocalDate.now().toString() }
@@ -995,7 +996,8 @@ private fun ClayXpProgressCard(
         val questionQuestBonus = if ((day?.questionCount ?: 0) >= 40) 20 else 0
         val focusQuestBonus = if ((day?.studyMinutes ?: 0) >= 30) 20 else 0
         val taggedQuestBonus = if (date == today && dailyTaggedErrorQuestDone) 20 else 0
-        base + questionQuestBonus + focusQuestBonus + taggedQuestBonus
+        val reviewXp = reviewXpByDate[date.toString()]?.coerceAtLeast(0) ?: 0
+        base + questionQuestBonus + focusQuestBonus + taggedQuestBonus + reviewXp
     }
     val currentWeek = (0L..6L).map { today.minusDays(it) }.reversed()
     val previousWeek = (7L..13L).map { today.minusDays(it) }
@@ -1061,7 +1063,7 @@ private fun ClayXpProgressCard(
                 Column {
                     Text("Çalışma XP'si", style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold, color = c.onSurface)
-                    Text("1 dakika = 1 XP · 1 soru = 1 XP",
+                    Text("1 dakika = 1 XP · 1 soru = 1 XP · başarılı tekrar = 5 XP",
                         style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                 }
                 Column(horizontalAlignment = Alignment.End) {
