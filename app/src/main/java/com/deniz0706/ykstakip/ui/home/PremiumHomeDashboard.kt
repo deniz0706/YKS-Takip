@@ -97,6 +97,19 @@ fun PremiumHomeDashboard(
     var type by remember { mutableStateOf(ExamType.TYT) }
     val todayDate = remember { java.time.LocalDate.now().toString() }
     val todayMinutes = studyDays.firstOrNull { it.date == todayDate }?.studyMinutes ?: 0
+    val recentStudyDays = remember(studyDays) {
+        val from = java.time.LocalDate.now().minusDays(13)
+        studyDays.filter { day ->
+            runCatching {
+                val date = java.time.LocalDate.parse(day.date)
+                !date.isBefore(from) && !date.isAfter(java.time.LocalDate.now())
+            }.getOrDefault(false)
+        }
+    }
+    val recentQuestionCount = recentStudyDays.sumOf { it.questionCount.coerceAtLeast(0) }
+    val recentStudyMinutes = recentStudyDays.sumOf { it.studyMinutes.coerceAtLeast(0) }
+    val averageMinutesPerQuestion = if (recentQuestionCount > 0)
+        recentStudyMinutes.toDouble() / recentQuestionCount else null
 
     val all = remember(exams, type) { exams.filter { it.type == type }.sortedBy { it.date } }
     val latestExam = all.lastOrNull()
@@ -162,8 +175,10 @@ fun PremiumHomeDashboard(
                     ClayNetProjectionCard(exams = all, daysLeft = countdown)
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ClayMonthlyStrengthCard(exams = exams)
+            if (countdown == null || countdown > 30L) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayMonthlyStrengthCard(exams = exams)
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 PremiumRankingCard(exams = exams, obp = obp)
@@ -205,17 +220,22 @@ fun PremiumHomeDashboard(
                     reviewAlertCount = reviewAlertCount,
                     weakestTopic = repeatedWeakTopics.firstOrNull()?.second,
                     currentNet = latest,
-                    targetNet = goal
+                    targetNet = goal,
+                    averageMinutesPerQuestion = averageMinutesPerQuestion
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 ClayWeeklyStudyCard(days = studyDays, goalMinutes = dailyStudyGoalMinutes)
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ClayProductivityCard()
+            if (countdown == null || countdown > 30L) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayProductivityCard()
+                }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ClayXpProgressCard(days = studyDays, dailyQuestionGoal = dailyGoal, dailyStudyGoalMinutes = dailyStudyGoalMinutes, dailyTaggedErrorQuestDone = dailyTaggedErrorQuestDone, reviewXpByDate = reviewXpByDate)
+            if (countdown == null || countdown > 30L) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayXpProgressCard(days = studyDays, dailyQuestionGoal = dailyGoal, dailyStudyGoalMinutes = dailyStudyGoalMinutes, dailyTaggedErrorQuestDone = dailyTaggedErrorQuestDone, reviewXpByDate = reviewXpByDate)
+                }
             }
             if (repeatedWeakTopics.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -1177,7 +1197,8 @@ private fun ClayDailyPlanCard(
     reviewAlertCount: Int,
     weakestTopic: String?,
     currentNet: Double?,
-    targetNet: Float?
+    targetNet: Float?,
+    averageMinutesPerQuestion: Double?
 ) {
     val c = MaterialTheme.colorScheme
     val questionTarget = dailyGoal?.coerceAtLeast(0) ?: 0
@@ -1216,8 +1237,15 @@ private fun ClayDailyPlanCard(
                 Text("+${Fmt.net(dailyNetPace)} net/gün",
                     style = MaterialTheme.typography.titleLarge, color = c.primary,
                     fontWeight = FontWeight.ExtraBold)
-                Text("${Fmt.net(netGap)} net fark · $daysLeft gün. Günlük soru ve çalışma süresi hedeflerini yukarıdaki ayarlarından takip et.",
+                val extraCorrectPerDay = netGap / daysLeft.toDouble()
+                val extraMinutesPerDay = averageMinutesPerQuestion?.times(extraCorrectPerDay)
+                Text("${Fmt.net(netGap)} net fark · $daysLeft gün.",
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                Text(
+                    "Son 14 günlük çalışma hızına göre günde yaklaşık ${Fmt.net(extraCorrectPerDay)} ek doğru soru" +
+                        (extraMinutesPerDay?.let { " · ${it.toInt().coerceAtLeast(1)} dk ek süre" } ?: " · süre tahmini için soru ve çalışma kaydı gerekli"),
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant
+                )
             }
         }
         if (reviewAlertCount > 0) {
