@@ -64,6 +64,7 @@ import com.deniz0706.ykstakip.util.YksRankingEstimator
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.util.Fmt
+import kotlin.math.roundToInt
 import com.deniz0706.ykstakip.data.YokAtlasProgramGroup
 import com.deniz0706.ykstakip.data.YokAtlasProgramResult
 import com.deniz0706.ykstakip.data.YokAtlasRepository
