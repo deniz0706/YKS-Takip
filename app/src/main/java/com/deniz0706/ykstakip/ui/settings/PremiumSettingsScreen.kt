@@ -45,6 +45,7 @@ import com.deniz0706.ykstakip.ui.theme.YksText
 @Composable
 fun PremiumSettingsScreen(
     selectedTheme: String,
+    themeXp: Int = 0,
     onThemeChange: (String) -> Unit,
     tyt: String,
     ayt: String,
@@ -95,7 +96,7 @@ fun PremiumSettingsScreen(
         item {
             PremiumSettingsCard(
                 title = "Görünüm",
-                subtitle = "Uygulama renk temasını seçin.",
+                subtitle = "Çalışma XP’si biriktirerek yeni renk temaları aç.",
                 colorScheme = c
             ) {
                 Text(
@@ -106,6 +107,7 @@ fun PremiumSettingsScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 ThemePreviewSelector(
                     selected = selectedTheme,
+                    totalXp = themeXp,
                     onSelect = onThemeChange,
                     modifier = Modifier.fillMaxWidth()
                 )

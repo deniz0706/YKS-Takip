@@ -917,6 +917,7 @@ fun YksNavHost(
         ) { backStackEntry ->
             PremiumSettingsScreen(
                 selectedTheme = theme,
+                themeXp = studyDays.sumOf { it.studyMinutes.coerceAtLeast(0) + it.questionCount.coerceAtLeast(0) },
                 onThemeChange = { mode ->
                     settingsViewModel.setTheme(mode)
                 },
