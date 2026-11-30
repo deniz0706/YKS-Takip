@@ -81,14 +81,22 @@ class YokAtlasRepository(context: Context) {
             while (page < totalPages && page < 12) {
                 body.put("page", page)
                 val pageJson = JSONObject(request("POST", "$BASE/api/tercih-kilavuz/search", body.toString()))
-                val content = pageJson.optJSONArray("content") ?: JSONArray()
+                val content = pageJson.optJSONArray("content")
+                    ?: pageJson.optJSONArray("data")
+                    ?: pageJson.optJSONArray("items")
+                    ?: JSONArray()
                 for (index in 0 until content.length()) collected.put(content.getJSONObject(index))
-                totalPages = pageJson.optInt("totalPages", page + 1).coerceAtLeast(page + 1)
+                totalPages = pageJson.optInt("totalPages", pageJson.optInt("total_pages", page + 1))
+                    .coerceAtLeast(page + 1)
                 page++
             }
             JSONObject().put("content", collected).toString()
         }
-        val rows = asArray(JSONObject(response).opt("content"))
+        val responseObject = JSONObject(response)
+        val rows = asArray(responseObject)
+        if (rows.length() == 0 && responseObject.optInt("totalElements", responseObject.optInt("total_elements", 0)) > 0) {
+            throw IllegalStateException("YÖK Atlas kayıt döndürdü ancak program listesi okunamadı.")
+        }
         return (0 until rows.length()).mapNotNull { index ->
             val item = rows.optJSONObject(index) ?: return@mapNotNull null
             val current = item.optJSONObject("current") ?: item
@@ -106,12 +114,19 @@ class YokAtlasRepository(context: Context) {
                     item.optNullableDouble("minPuan$offset")
                         ?: item.optNullableDouble("min_puan_$offset")
                 }
+            val university = item.optString("universiteAdi", item.optString("universite_adi")).trim()
+            val program = item.optString("birimAdi", item.optString("birim_adi")).trim()
             val guideCode = item.optLong("kilavuzKodu", item.optLong("kilavuz_kodu"))
+                .takeIf { it > 0L }
+                ?: ((university + "|" + program).hashCode().toLong() and 0x7fffffffL) + 9_000_000_000L
             YokAtlasProgramResult(
                 guideCode = guideCode,
-                university = item.optString("universiteAdi", item.optString("universite_adi")).trim(),
-                program = item.optString("birimAdi", item.optString("birim_adi")).trim(),
-                city = item.optString("ilAdi", item.optString("il_adi", item.optString("fymkIlAdi"))).trim(),
+                university = university,
+                program = program,
+                city = item.optString(
+                    "ilAdi",
+                    item.optString("il_adi", item.optString("uniIlAdi", item.optString("uni_il_adi", item.optString("fymkIlAdi"))))
+                ).trim(),
                 scoreType = normalizeScore(item.optString("puanTuru", item.optString("puan_turu", scoreType))),
                 year = current.optInt("year", current.optInt("yil", item.optInt("yil"))),
                 baseScore = score,
@@ -160,7 +175,10 @@ class YokAtlasRepository(context: Context) {
 
     private fun asArray(value: Any?): JSONArray = when (value) {
         is JSONArray -> value
-        is JSONObject -> value.optJSONArray("content") ?: value.optJSONArray("data") ?: JSONArray()
+        is JSONObject -> value.optJSONArray("content")
+            ?: value.optJSONArray("data")
+            ?: value.optJSONArray("items")
+            ?: JSONArray()
         else -> JSONArray()
     }
 
