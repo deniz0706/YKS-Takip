@@ -777,6 +777,34 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     var selectedIndex by remember(chartPoints, selectedMode) {
         mutableIntStateOf((chartPoints.lastIndex).coerceAtLeast(0))
     }
+    val configuredExamDate = com.deniz0706.ykstakip.data.AppSettings.getExamDateMillis(backupContext)
+        ?.let { millis ->
+            runCatching {
+                java.time.Instant.ofEpochMilli(millis)
+                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            }.getOrNull()
+        }
+    val projectedRank = remember(history, configuredExamDate) {
+        val targetDate = configuredExamDate
+        val points = history.takeLast(5).mapNotNull { point ->
+            runCatching {
+                java.time.LocalDate.parse(point.date).toEpochDay().toDouble() to point.rank.toDouble()
+            }.getOrNull()
+        }
+        if (targetDate == null || points.size < 3 || points.map { it.first }.distinct().size < 2) null
+        else {
+            val meanX = points.map { it.first }.average()
+            val logRanks = points.map { kotlin.math.ln(it.second.coerceAtLeast(1.0)) }
+            val meanY = logRanks.average()
+            val denominator = points.sumOf { (x, _) -> (x - meanX) * (x - meanX) }
+            val slope = if (denominator <= 0.0) 0.0 else
+                points.indices.sumOf { index ->
+                    (points[index].first - meanX) * (logRanks[index] - meanY)
+                } / denominator
+            kotlin.math.exp(meanY + slope * (targetDate.toEpochDay().toDouble() - meanX))
+                .roundToInt().coerceIn(1, 2_300_000)
+        }
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth().clayEnter()
@@ -942,6 +970,18 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                         ),
                         style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant
                     )
+                    if (projectedRank != null) {
+                        Text(
+                            "YKS günü sıralama projeksiyonu: ~%s · son 5 denemenin eğilimi".format(
+                                java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(projectedRank)
+                            ),
+                            style = MaterialTheme.typography.bodySmall, color = c.secondary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    } else if (configuredExamDate != null) {
+                        Text("Sıralama projeksiyonu için en az 3 tarihli deneme gerekli.",
+                            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    }
                 }
                 if (chartPoints.isNotEmpty()) {
                     Text("Sıralama gelişimi · dokunarak denemeyi seç",
