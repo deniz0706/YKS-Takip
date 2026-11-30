@@ -64,7 +64,7 @@ fun LearningHubPanel(
     onPostponeReview: (String) -> Unit,
     onCreateOutcome: (String, String, String, String) -> Unit,
     onDeleteOutcome: (String) -> Unit,
-    onCreateQuestion: (String, String, String, QuestionStatus) -> String,
+    onCreateQuestion: (String, String, String, QuestionStatus, String) -> String,
     onDeleteQuestion: (String) -> Unit,
     onReviewQuestion: (String, Boolean) -> Unit,
     onMarkUnsolved: (String) -> Unit,
@@ -555,6 +555,20 @@ fun LearningHubPanel(
                         }
                         Text("${visibleQuestions.size} soru bulundu",
                             color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        val reasonStats = courseQuestions.filter { it.errorReason.isNotBlank() }
+                            .groupingBy { it.errorReason }.eachCount()
+                        if (reasonStats.isNotEmpty()) {
+                            Text("Yanlış nedeni dağılımı", color = c.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium)
+                            Row(Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Bilgi eksiği", "Dikkat", "Süre", "İşlem hatası").forEach { reason ->
+                                    val count = reasonStats[reason] ?: 0
+                                    if (count > 0) AssistChip(onClick = { questionSearch = reason },
+                                        label = { Text("$reason · $count") })
+                                }
+                            }
+                        }
                     }
                 }
                 if (visibleQuestions.isEmpty()) {
@@ -716,6 +730,7 @@ fun LearningHubPanel(
         var title by remember { mutableStateOf("") }
         var notes by remember { mutableStateOf("") }
         var status by remember { mutableStateOf(QuestionStatus.COZULEMEDI) }
+        var errorReason by remember { mutableStateOf("Bilgi eksiği") }
         val options = courseOutcomes
         // Never silently attach a question to the first outcome in a subject.
         val selectedOutcome = options.find { it.id == selection }
@@ -769,8 +784,20 @@ fun LearningHubPanel(
                     }
                     OutlinedTextField(title, { title = it }, label = { Text("Soru adı / kaynak (isteğe bağlı)") },
                         singleLine = true)
+                    Text("Yanlış nedeni", style = MaterialTheme.typography.labelMedium,
+                        color = c.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Bilgi eksiği", "Dikkat", "Süre", "İşlem hatası").chunked(2).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { reason ->
+                                    FilterChip(selected = errorReason == reason,
+                                        onClick = { errorReason = reason }, label = { Text(reason) })
+                                }
+                            }
+                        }
+                    }
                     OutlinedTextField(notes, { notes = it },
-                        label = { Text("Neden çözemedim? / not") }, minLines = 2)
+                        label = { Text("Ek not (isteğe bağlı)") }, minLines = 2)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(QuestionStatus.COZULEMEDI to "Çözemediğim",
                             QuestionStatus.GERI_DON to "Geri dön").forEach { (value,label) ->
@@ -785,7 +812,7 @@ fun LearningHubPanel(
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         OutlinedButton(enabled = selectedOutcome != null, onClick = {
                             selectedOutcome?.let {
-                                val id = onCreateQuestion(it.id, title, notes, status)
+                                val id = onCreateQuestion(it.id, title, notes, status, errorReason)
                                 createQuestion = false
                                 pane = "questions"
                                 actionFeedback = "Soru oluşturuldu. Fotoğraf çekimini iptal etsen de soru defterinde kalacak."

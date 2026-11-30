@@ -779,14 +779,14 @@ fun YksNavHost(
                         refreshLearningData()
                     }
                 },
-                onQuestionCreate = { title, notes, photos, status ->
+                onQuestionCreate = { title, notes, photos, status, errorReason ->
                     // Use an existing outcome or create a default one for standalone questions
                     val outcomeId = learningOutcomes.firstOrNull()?.id
                         ?: run {
                             val defaultId = "genel-sorular"
                             learningRepository.addOutcome("TYT", "Genel", "Sorular", "Genel Sorular").id
                         }
-                    val card = learningRepository.addQuestion(outcomeId, title, notes, status)
+                    val card = learningRepository.addQuestion(outcomeId, title, notes, status, errorReason)
                     refreshLearningData()
                     card.id
                 },

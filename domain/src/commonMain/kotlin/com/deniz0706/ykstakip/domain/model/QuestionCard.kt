@@ -13,7 +13,8 @@ data class QuestionCard(
     val createdAt: String,
     val dueDate: String,
     val reviewCount: Int = 0,
-    val photos: List<String> = emptyList()
+    val photos: List<String> = emptyList(),
+    val errorReason: String = ""
 )
 
 enum class QuestionStatus { COZULEMEDI, GERI_DON, COZULDU }

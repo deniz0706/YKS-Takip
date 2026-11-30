@@ -334,11 +334,12 @@ class LearningRepository(context: Context) {
     }
 
     fun addQuestion(outcomeId: String, title: String, notes: String,
-                    status: QuestionStatus): QuestionCard {
+                    status: QuestionStatus, errorReason: String = ""): QuestionCard {
         require(outcomes().any { it.id == outcomeId }) { "Konu bulunamadı" }
         val today = LocalDate.now().toString()
         val card = QuestionCard(UUID.randomUUID().toString(), outcomeId, title.trim(),
-            notes.trim(), status, today, LocalDate.now().plusDays(1).toString())
+            notes.trim(), status, today, LocalDate.now().plusDays(1).toString(),
+            errorReason = errorReason.trim())
         saveQuestions(questions() + card)
         return card
     }
