@@ -205,7 +205,13 @@ fun PremiumStudyScreen(
             item { Spacer(modifier = Modifier.height(YksTokens.Space.md)) }
             item {
                 if (section == "today") {
-                    PremiumTodaySection(
+                    Column(verticalArrangement = Arrangement.spacedBy(YksTokens.Space.md)) {
+                        DailyQuestCard(
+                            day = days.firstOrNull { it.date == java.time.LocalDate.now().toString() },
+                            taggedErrorCount = learningQuestions.count { !it.errorReason.isNullOrBlank() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        PremiumTodaySection(
                         days = days,
                         goal = goal,
                         date = selectedDate,
@@ -215,7 +221,8 @@ fun PremiumStudyScreen(
                         onTogglePlan = onTogglePlan,
                         onShowPlan = { section = "plan" },
                         onSaved = onStudyRefresh
-                    )
+                        )
+                    }
                 } else if (section == "plan") {
                     PremiumPlanSection(
                         plan = plan,
