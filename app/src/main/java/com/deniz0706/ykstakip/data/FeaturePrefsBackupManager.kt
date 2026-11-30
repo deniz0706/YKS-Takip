@@ -27,11 +27,11 @@ internal object FeaturePrefsBackupManager {
         PREFERENCE_FILES.forEach { name ->
             val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
             val values = JSONObject()
-            preferences.all.forEach { (key, value) ->
+            preferences.all.forEach valueLoop@{ (key, value) ->
                 if (key.contains("secret", true) || key.contains("token", true) ||
                     key.contains("password", true) || key.contains("api_key", true)
-                ) return@forEach
-                val encoded = encode(value) ?: return@forEach
+                ) return@valueLoop
+                val encoded = encode(value) ?: return@valueLoop
                 values.put(key, encoded)
             }
             root.put(name, values)
@@ -44,8 +44,8 @@ internal object FeaturePrefsBackupManager {
         PREFERENCE_FILES.forEach { name ->
             val values = root.optJSONObject(name) ?: return@forEach
             val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
-            values.keys().forEach { key ->
-                val encoded = values.optJSONObject(key) ?: return@forEach
+            values.keys().forEach keyLoop@{ key ->
+                val encoded = values.optJSONObject(key) ?: return@keyLoop
                 when (encoded.optString("type")) {
                     "string" -> editor.putString(key, encoded.optString("value"))
                     "boolean" -> editor.putBoolean(key, encoded.optBoolean("value"))

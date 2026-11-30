@@ -345,6 +345,8 @@ fun YksNavHost(
                     studyViewModel.refresh()
                     refreshLearningData()
                     refreshStudyPlan()
+                    studyGoal = AppSettings.getDailyGoal(appContext)
+                    studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     android.widget.Toast.makeText(
                         appContext,
                         "Yedek içe aktarıldı: +${imported.examsAdded} deneme, +${imported.studyDaysAdded} çalışma günü, +${imported.learning.questionsAdded} soru.",
