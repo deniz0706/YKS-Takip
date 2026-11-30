@@ -160,6 +160,9 @@ fun PremiumHomeDashboard(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     ClayLastExamCard(exam = latestExam, modifier = Modifier.clayEnter(2))
                 }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayExamStrategyCard(exam = latestExam)
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 ClayHeroCard(
@@ -317,6 +320,48 @@ private fun ClayTypeToggle(type: ExamType, onTypeChange: (ExamType) -> Unit) {
                     style = MaterialTheme.typography.labelLarge
                 )
             }
+        }
+    }
+}
+
+
+@Composable
+private fun ClayExamStrategyCard(exam: Exam) {
+    val c = MaterialTheme.colorScheme
+    val timed = remember(exam) {
+        exam.subjects.mapNotNull { subject ->
+            val attempted = subject.correct + subject.wrong
+            if (subject.timeMinutes <= 0 || attempted <= 0) null
+            else subject to (subject.net / subject.timeMinutes.toDouble())
+        }
+    }
+    if (timed.size < 2) return
+    val recommended = timed.sortedByDescending { it.second }
+    val slowest = timed.maxByOrNull { it.first.timeMinutes.toDouble() / (it.first.correct + it.first.wrong).coerceAtLeast(1) }
+    DashboardPanel(modifier = Modifier.fillMaxWidth(), accent = true) {
+        Text("Deneme çözüm stratejisi", style = MaterialTheme.typography.titleMedium,
+            color = c.onSurface, fontWeight = FontWeight.Bold)
+        Text("Son denemende ölçtüğün süre ve net verisine göre verim sırası",
+            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        recommended.forEachIndexed { index, pair ->
+            val subject = pair.first
+            val attempted = (subject.correct + subject.wrong).coerceAtLeast(1)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("${index + 1}. ${subject.subject}", style = MaterialTheme.typography.bodyMedium,
+                        color = c.onSurface, fontWeight = FontWeight.SemiBold)
+                    Text("${subject.timeMinutes} dk · ${"%.1f".format(java.util.Locale("tr", "TR"), subject.timeMinutes.toDouble() / attempted)} dk/soru",
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                }
+                Text("${"%.2f".format(java.util.Locale("tr", "TR"), pair.second)} net/dk",
+                    style = MaterialTheme.typography.labelMedium, color = c.primary)
+            }
+        }
+        slowest?.let { (subject, _) ->
+            Text("En çok süre/soru: ${subject.subject}. Denemede bu dersin süresini kontrol et; tek deneme kesin karar değildir.",
+                modifier = Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
+                color = c.secondary)
         }
     }
 }
