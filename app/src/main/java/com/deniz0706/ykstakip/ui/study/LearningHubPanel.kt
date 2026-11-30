@@ -106,6 +106,21 @@ fun LearningHubPanel(
             available[card.outcomeId]?.let { it.examType == examType && (subject == "Tümü" || it.subject == subject) } == true
         }
     }
+    val syllabusFinishEstimate = remember(scoped) {
+        val cutoff = LocalDate.now().minusDays(30)
+        val recentlyCompleted = scoped.count { outcome ->
+            outcome.completedDate.isNotBlank() &&
+                runCatching { LocalDate.parse(outcome.completedDate).isAfter(cutoff) }.getOrDefault(false)
+        }
+        val remaining = (scoped.size - scoped.count { it.completed }).coerceAtLeast(0)
+        val perDay = recentlyCompleted / 30.0
+        if (remaining == 0) "Müfredat tamamlandı"
+        else if (perDay <= 0.0) "Bitiş tahmini için son 30 günde tamamlanan konu verisi gerekiyor"
+        else {
+            val days = kotlin.math.ceil(remaining / perDay).toLong()
+            "Bu tempoyla tahmini bitiş: ${LocalDate.now().plusDays(days)}"
+        }
+    }
     val topicStats = remember(courseOutcomes) {
         courseOutcomes.groupBy { it.topic }.mapValues { (_, items) ->
             items.count { it.completed } to items.size
@@ -199,6 +214,8 @@ fun LearningHubPanel(
                             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text("$activeCount açık soru · $urgentCount öncelikli · $dueCount günü gelmiş",
                             color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(syllabusFinishEstimate,
+                            color = c.secondary, style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(7.dp))
                         DashboardProgress(
                             if (scoped.isEmpty()) 0f else completed.toFloat() / scoped.size,
