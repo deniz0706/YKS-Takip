@@ -735,55 +735,14 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     }
     val simulatedExtraNets = remember(targetRank, currentEstimate, latestTyt, latestSay, obp, selectedMode) {
         if (targetRank == null || currentEstimate == null || obp == null) null
-        else if (currentEstimate.center <= targetRank) 0
-        else {
-            var simulatedTyt = latestTyt
-            var simulatedAyt = latestSay
-            var rank = currentEstimate.center
-            var added = 0
-            // Re-evaluate the calibrated ranking engine after every hypothetical correct answer.
-            // For SAY, both TYT and AYT subjects are candidates because both affect placement rank.
-            while (rank > targetRank && added < 80) {
-                data class Candidate(val tyt: Boolean, val index: Int, val rankAfter: Int)
-                val candidates = buildList {
-                    listOfNotNull(simulatedTyt?.let { true to it }, if (selectedMode == "SAY") simulatedAyt?.let { false to it } else null)
-                        .forEach { (isTyt, exam) ->
-                            exam.subjects.forEachIndexed { index, subject ->
-                                if (subject.correct + subject.wrong < subject.questionCount) {
-                                    val changed = exam.copy(subjects = exam.subjects.mapIndexed { subjectIndex, value ->
-                                        if (subjectIndex == index) value.copy(correct = value.correct + 1) else value
-                                    })
-                                    val candidateRank = if (isTyt) {
-                                        YksRankingEstimator.estimateTyt(changed.toRankingEngineExam(), obp)?.center
-                                    } else {
-                                        val tyt = simulatedTyt ?: return@forEach
-                                        YksRankingEstimator.estimateAyt(
-                                            tyt.toRankingEngineExam(), changed.toRankingEngineExam(), obp,
-                                            com.deniz0706.ykstakip.domain.AytField.SAYISAL
-                                        )?.center
-                                    }
-                                    if (candidateRank != null && candidateRank < rank) add(Candidate(isTyt, index, candidateRank))
-                                }
-                            }
-                        }
-                }
-                val best = candidates.minByOrNull { it.rankAfter } ?: break
-                if (best.tyt) {
-                    val exam = simulatedTyt ?: break
-                    simulatedTyt = exam.copy(subjects = exam.subjects.mapIndexed { index, subject ->
-                        if (index == best.index) subject.copy(correct = subject.correct + 1) else subject
-                    })
-                } else {
-                    val exam = simulatedAyt ?: break
-                    simulatedAyt = exam.copy(subjects = exam.subjects.mapIndexed { index, subject ->
-                        if (index == best.index) subject.copy(correct = subject.correct + 1) else subject
-                    })
-                }
-                rank = best.rankAfter
-                added++
-            }
-            if (rank <= targetRank) added else null
-        }
+        else simulateAdditionalCorrectAnswers(
+            targetRank = targetRank,
+            mode = selectedMode,
+            currentRank = currentEstimate.center,
+            latestTyt = latestTyt,
+            latestAyt = latestSay,
+            obp = obp
+        )
     }
     val backupGaps = remember(backupTargets, tytEstimate, sayEstimate, latestTyt, latestSay, obp) {
         backupTargets.associate { target ->
