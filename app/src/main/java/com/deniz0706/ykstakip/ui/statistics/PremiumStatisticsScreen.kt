@@ -1087,7 +1087,7 @@ private fun YokAtlasProgramPickerDialog(
     LaunchedEffect(scoreType) {
         loading = true
         error = null
-        runCatching { repository.searchProgramGroups(scoreType) }
+        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.searchProgramGroups(scoreType) } }
             .onSuccess { groups = it; loading = false }
             .onFailure { error = it.message ?: "YÖK Atlas verileri alınamadı."; loading = false }
     }
@@ -1095,7 +1095,7 @@ private fun YokAtlasProgramPickerDialog(
         val group = selectedGroup ?: return@LaunchedEffect
         loading = true
         error = null
-        runCatching { repository.searchPrograms(group.id, scoreType) }
+        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.searchPrograms(group.id, scoreType) } }
             .onSuccess { programs = it; loading = false }
             .onFailure { error = it.message ?: "Programlar alınamadı."; loading = false }
     }
