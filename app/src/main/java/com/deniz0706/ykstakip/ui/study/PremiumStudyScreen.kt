@@ -467,6 +467,9 @@ private fun PremiumTodaySection(
             date = date,
             modifier = Modifier.fillMaxWidth()
         )
+        StudyResourceTrackerCard(
+            modifier = Modifier.fillMaxWidth()
+        )
         val todayCalendarDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
         TodayAgendaPanel(
             items = plan.filter { it.dayOfWeek == todayCalendarDay }.sortedBy { it.startTime },
