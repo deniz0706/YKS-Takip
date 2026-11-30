@@ -821,7 +821,7 @@ fun LearningHubPanel(
                         }) { Text(" Çekerek ekle", style = MaterialTheme.typography.labelSmall) }
                         OutlinedButton(enabled = selectedOutcome != null, onClick = {
                             selectedOutcome?.let {
-                                val id = onCreateQuestion(it.id, title, notes, status)
+                                val id = onCreateQuestion(it.id, title, notes, status, errorReason)
                                 createQuestion = false
                                 pane = "questions"
                                 actionFeedback = "Soru oluşturuldu. Galeriden fotoğraf seçmezsen daha sonra ekleyebilirsin."
