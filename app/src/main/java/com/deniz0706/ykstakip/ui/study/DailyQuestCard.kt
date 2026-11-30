@@ -43,7 +43,7 @@ fun DailyQuestCard(
                         color = colors.onSurface, style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold)
                 }
-                Text("+30 XP", color = colors.primary,
+                Text("BUGÜN", color = colors.primary,
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
             quests.forEach { quest ->
