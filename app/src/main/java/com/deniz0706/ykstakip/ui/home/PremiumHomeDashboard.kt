@@ -1002,7 +1002,7 @@ private fun ClayXpProgressCard(
     val weekXp = currentWeek.map { xpFor(it) }
     val currentTotal = weekXp.sum()
     val previousTotal = previousWeek.sumOf { xpFor(it) }
-    val lifetimeXp = normalized.keys.sumOf { xpFor(it) }
+    val lifetimeXp = (normalized.keys + today).sumOf { xpFor(it) }
     val level = lifetimeXp / 1000 + 1
     val nextLevelProgress = (lifetimeXp % 1000) / 1000f
     val monthDays = (0L..29L).map { today.minusDays(it) }
