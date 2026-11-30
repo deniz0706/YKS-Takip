@@ -452,6 +452,10 @@ private fun PremiumTodaySection(
             onSaved = onSaved,
             modifier = Modifier.fillMaxWidth()
         )
+        PomodoroBreakCard(
+            date = java.time.LocalDate.now().toString(),
+            modifier = Modifier.fillMaxWidth()
+        )
         DailyCheckInCard(
             date = date,
             modifier = Modifier.fillMaxWidth()
