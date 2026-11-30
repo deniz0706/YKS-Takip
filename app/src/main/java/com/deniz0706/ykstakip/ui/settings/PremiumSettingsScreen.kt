@@ -199,11 +199,6 @@ fun PremiumSettingsScreen(
                     color = c.onSurfaceVariant
                 )
                 Text(
-                    text = "seni çok seviyorum elif",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.onSurfaceVariant
-                )
-                Text(
                     text = "<3",
                     style = MaterialTheme.typography.titleMedium,
                     color = c.primary,
