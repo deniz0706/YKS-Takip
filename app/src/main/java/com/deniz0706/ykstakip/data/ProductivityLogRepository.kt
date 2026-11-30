@@ -13,7 +13,8 @@ class ProductivityLogRepository(context: Context) {
         val date: String,
         val dayOfWeek: Int,
         val startHour: Int,
-        val durationMinutes: Int
+        val durationMinutes: Int,
+        val questionCount: Int = 0
     )
 
     fun recent(): List<Session> = runCatching {
@@ -24,12 +25,13 @@ class ProductivityLogRepository(context: Context) {
                 date = item.optString("date"),
                 dayOfWeek = item.optInt("dayOfWeek"),
                 startHour = item.optInt("startHour").coerceIn(0, 23),
-                durationMinutes = item.optInt("durationMinutes").coerceAtLeast(0)
+                durationMinutes = item.optInt("durationMinutes").coerceAtLeast(0),
+                questionCount = item.optInt("questionCount").coerceAtLeast(0)
             )
         }
     }.getOrDefault(emptyList())
 
-    fun add(startedAtMillis: Long, durationMillis: Long) {
+    fun add(startedAtMillis: Long, durationMillis: Long, questionCount: Int = 0) {
         val minutes = (durationMillis / 60_000L).toInt()
         if (minutes <= 0) return
         val calendar = Calendar.getInstance().apply { timeInMillis = startedAtMillis }
@@ -38,7 +40,8 @@ class ProductivityLogRepository(context: Context) {
             date = date,
             dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK),
             startHour = calendar.get(Calendar.HOUR_OF_DAY),
-            durationMinutes = minutes
+            durationMinutes = minutes,
+            questionCount = questionCount.coerceAtLeast(0)
         )
         val merged = (recent() + entry).takeLast(MAX_SESSIONS)
         val array = JSONArray()
@@ -48,6 +51,7 @@ class ProductivityLogRepository(context: Context) {
                 put("dayOfWeek", session.dayOfWeek)
                 put("startHour", session.startHour)
                 put("durationMinutes", session.durationMinutes)
+                put("questionCount", session.questionCount)
             })
         }
         prefs.edit().putString(KEY_SESSIONS, array.toString()).apply()
@@ -65,25 +69,31 @@ object ProductivityAnalytics {
         val bestDayName: String?,
         val bestTimeRange: String?,
         val totalMinutes: Int,
-        val sessionCount: Int
+        val sessionCount: Int,
+        val totalQuestions: Int
     )
 
     fun summarize(sessions: List<ProductivityLogRepository.Session>): Summary {
         val recent = sessions.takeLast(1000)
-        if (recent.isEmpty()) return Summary(null, null, 0, 0)
+        if (recent.isEmpty()) return Summary(null, null, 0, 0, 0)
         val days = listOf("Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi")
+        val hasQuestionData = recent.any { it.questionCount > 0 }
+        val score: (ProductivityLogRepository.Session) -> Int = {
+            if (hasQuestionData) it.questionCount else it.durationMinutes
+        }
         val bestDay = recent.groupBy { it.dayOfWeek }
-            .mapValues { (_, values) -> values.sumOf { it.durationMinutes } }
+            .mapValues { (_, values) -> values.sumOf(score) }
             .maxByOrNull { it.value }?.key?.takeIf { it in 1..7 }?.let { days[it - 1] }
         val bestBlock = recent.groupBy { it.startHour / 6 }
-            .mapValues { (_, values) -> values.sumOf { it.durationMinutes } }
+            .mapValues { (_, values) -> values.sumOf(score) }
             .maxByOrNull { it.value }?.key
         val ranges = listOf("00.00–05.59", "06.00–11.59", "12.00–17.59", "18.00–23.59")
         return Summary(
             bestDayName = bestDay,
             bestTimeRange = bestBlock?.let { ranges.getOrNull(it) },
             totalMinutes = recent.sumOf { it.durationMinutes },
-            sessionCount = recent.size
+            sessionCount = recent.size,
+            totalQuestions = recent.sumOf { it.questionCount }
         )
     }
 }
