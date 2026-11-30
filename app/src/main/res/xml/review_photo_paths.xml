@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <files-path name="review_photos" path="review_photos/" />
     <cache-path name="weekly_summaries" path="weekly_summaries/" />
+    <cache-path name="study_calendar" path="study_calendar/" />
 </paths>
