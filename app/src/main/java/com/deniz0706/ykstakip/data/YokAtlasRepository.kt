@@ -100,20 +100,30 @@ class YokAtlasRepository(context: Context) {
         return (0 until rows.length()).mapNotNull { index ->
             val item = rows.optJSONObject(index) ?: return@mapNotNull null
             val current = item.optJSONObject("current") ?: item
-            val rank = current.optNullableInt("basariSirasi")
-                ?: current.optNullableInt("basari_sirasi")
-                ?: item.optNullableInt("basariSirasi")
-                ?: (1..3).firstNotNullOfOrNull { offset ->
-                    item.optNullableInt("basariSirasi$offset")
-                        ?: item.optNullableInt("basari_sirasi_$offset")
-                }
-            val score = current.optNullableDouble("minPuan")
-                ?: current.optNullableDouble("min_puan")
-                ?: item.optNullableDouble("minPuan")
-                ?: (1..3).firstNotNullOfOrNull { offset ->
-                    item.optNullableDouble("minPuan$offset")
-                        ?: item.optNullableDouble("min_puan_$offset")
-                }
+            // Prefer the latest year's values, but fall back to the newest available
+            // historical value when the current-year placement is null or zero.
+            val rank = sequenceOf(
+                current.optNullableInt("basariSirasi"),
+                current.optNullableInt("basari_sirasi"),
+                item.optNullableInt("basariSirasi"),
+                item.optNullableInt("basari_sirasi")
+            ).plus((1..3).asSequence().flatMap { offset ->
+                sequenceOf(
+                    item.optNullableInt("basariSirasi$offset"),
+                    item.optNullableInt("basari_sirasi_$offset")
+                )
+            }).firstNotNullOfOrNull { it?.takeIf { value -> value > 0 } }
+            val score = sequenceOf(
+                current.optNullableDouble("minPuan"),
+                current.optNullableDouble("min_puan"),
+                item.optNullableDouble("minPuan"),
+                item.optNullableDouble("min_puan")
+            ).plus((1..3).asSequence().flatMap { offset ->
+                sequenceOf(
+                    item.optNullableDouble("minPuan$offset"),
+                    item.optNullableDouble("min_puan_$offset")
+                )
+            }).firstNotNullOfOrNull { it?.takeIf { value -> value > 0.0 } }
             val university = item.optString("universiteAdi", item.optString("universite_adi")).trim()
             val program = item.optString("birimAdi", item.optString("birim_adi")).trim()
             val guideCode = item.optLong("kilavuzKodu", item.optLong("kilavuz_kodu"))
