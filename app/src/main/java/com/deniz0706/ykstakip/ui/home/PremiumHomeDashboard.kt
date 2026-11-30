@@ -1,6 +1,7 @@
 package com.deniz0706.ykstakip.ui.home
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -492,9 +493,33 @@ private fun ClayHeroCard(
     modifier: Modifier = Modifier
 ) {
     val c = MaterialTheme.colorScheme
+    val goalReached = dailyGoal != null && dailyGoal > 0 && todayQuestions >= dailyGoal
+    var celebrationVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(goalReached) {
+        if (goalReached) {
+            celebrationVisible = true
+            kotlinx.coroutines.delay(2200)
+            celebrationVisible = false
+        } else celebrationVisible = false
+    }
     val questionLabel = if (dailyGoal != null && dailyGoal > 0) "$todayQuestions/$dailyGoal" else "$todayQuestions"
     val timeLabel = ClayHomeMath.formatStudyTime(todayMinutes)
     DashboardPanel(modifier = modifier.fillMaxWidth(), accent = false) {
+        AnimatedVisibility(visible = celebrationVisible) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(30.dp)) {
+                    val colors = listOf(c.primary, c.secondary, c.tertiary, c.error)
+                    repeat(22) { index ->
+                        val x = size.width * ((index * 37 % 100) / 100f)
+                        val y = (index * 19 % 27).dp.toPx()
+                        drawCircle(colors[index % colors.size], radius = 3.dp.toPx(),
+                            center = Offset(x, y))
+                    }
+                }
+                Text("🎉 Günlük hedef tamamlandı!", style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold, color = c.primary)
+            }
+        }
         Text("Bugün", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
