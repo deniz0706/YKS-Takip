@@ -33,6 +33,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val store = remember(context) { FocusSessionRepository(context) }
     val examStore = remember(context) { ExamSessionRepository(context) }
+    val breakStore = remember(context) { com.deniz0706.ykstakip.data.PomodoroBreakRepository(context) }
     var examState by remember(examStore) { mutableStateOf(examStore.snapshot()) }
     var state by remember(store) { mutableStateOf(store.snapshot()) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -40,6 +41,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var customDurationDialog by remember { mutableStateOf(false) }
     var manualTimeDialog by remember { mutableStateOf(false) }
     var showExamTimer by remember { mutableStateOf(false) }
+    var autoBreakArmed by remember { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, store) {
         val observer = LifecycleEventObserver { _, event ->
@@ -53,6 +55,22 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         while (state.running) {
             delay(1000L)
             state = store.snapshot()
+        }
+    }
+
+    LaunchedEffect(state.completed, autoBreakArmed, showExamTimer) {
+        if (state.completed && autoBreakArmed && !showExamTimer && !state.stopwatch) {
+            val date = java.time.LocalDate.now().toString()
+            val breakMinutes = if (state.durationMinutes == 50) 10 else 5
+            val currentBreak = breakStore.snapshot(date)
+            if (!currentBreak.running) {
+                if (currentBreak.durationMinutes != breakMinutes) {
+                    breakStore.chooseDuration(date, breakMinutes)
+                }
+                breakStore.start(date)
+                message = "Odak turu tamamlandı. $breakMinutes dakikalık mola otomatik başladı."
+            }
+            autoBreakArmed = false
         }
     }
 
@@ -77,6 +95,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             FilterChip(selected = !showExamTimer, onClick = {
                 state = store.snapshot()
                 showExamTimer = false
+                autoBreakArmed = state.elapsedMs > 0L && !state.completed && !state.stopwatch
             }, label = { Text("Odak") }, colors = choiceColors, modifier = Modifier.weight(1f))
             FilterChip(selected = showExamTimer, onClick = {
                 examState = examStore.snapshot()
@@ -86,6 +105,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     examState = examStore.configure(examState.examType)
                     state = store.snapshot()
                 }
+                autoBreakArmed = false
                 showExamTimer = true
             }, label = { Text("Sınav / Branş") }, colors = choiceColors, modifier = Modifier.weight(1f))
         }
@@ -169,13 +189,13 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 text = if (state.running) "Ⅱ Duraklat"
                     else if (state.elapsedMs > 0L) "Devam et" else "Başlat",
                 onClick = {
-                    state = if (state.running) {
+                    if (state.running) {
                         if (showExamTimer) examStore.pause() else store.pause()
-                        store.snapshot()
                     } else {
+                        autoBreakArmed = !showExamTimer && !state.stopwatch
                         if (showExamTimer) examStore.start() else store.start()
-                        store.snapshot()
                     }
+                    state = store.snapshot()
                     examState = examStore.snapshot()
                     message = null; savedSuccessfully = false
                 },
