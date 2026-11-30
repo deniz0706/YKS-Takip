@@ -201,7 +201,7 @@ fun PremiumHomeDashboard(
                 ClayProductivityCard()
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                ClayXpProgressCard(days = studyDays)
+                ClayXpProgressCard(days = studyDays, dailyQuestionGoal = dailyGoal, dailyStudyGoalMinutes = dailyStudyGoalMinutes)
             }
             if (repeatedWeakTopics.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -975,7 +975,7 @@ private fun ClayRepeatedErrorCard(
 
 /** Offline motivation layer derived from existing StudyDay records. */
 @Composable
-private fun ClayXpProgressCard(days: List<StudyDay>) {
+private fun ClayXpProgressCard(days: List<StudyDay>, dailyQuestionGoal: Int?, dailyStudyGoalMinutes: Int) {
     val shareContext = LocalContext.current
     val today = java.time.LocalDate.now()
     val normalized = remember(days) {
@@ -1050,6 +1050,29 @@ private fun ClayXpProgressCard(days: List<StudyDay>) {
             }
             Text("Haftalık XP · $league Lig", style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold, color = c.onSurface)
+            Text("Haftalık hedef halkaları", style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold, color = c.onSurface)
+            val weekQuestions = currentWeek.sumOf { normalized[it]?.questionCount?.coerceAtLeast(0) ?: 0 }
+            val weekMinutes = currentWeek.sumOf { normalized[it]?.studyMinutes?.coerceAtLeast(0) ?: 0 }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically) {
+                if (dailyQuestionGoal != null && dailyQuestionGoal > 0) {
+                    DashboardRing(
+                        fraction = (weekQuestions.toFloat() / (dailyQuestionGoal * 7f)).coerceIn(0f, 1f),
+                        center = "${(weekQuestions * 100 / (dailyQuestionGoal * 7)).coerceAtMost(999)}%",
+                        caption = "soru",
+                        diameter = 104.dp
+                    )
+                }
+                DashboardRing(
+                    fraction = if (dailyStudyGoalMinutes > 0)
+                        (weekMinutes.toFloat() / (dailyStudyGoalMinutes * 7f)).coerceIn(0f, 1f) else 0f,
+                    center = if (dailyStudyGoalMinutes > 0)
+                        "${(weekMinutes * 100 / (dailyStudyGoalMinutes * 7)).coerceAtMost(999)}%" else "—",
+                    caption = "süre",
+                    diameter = 104.dp
+                )
+            }
             Row(modifier = Modifier.fillMaxWidth().height(76.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Bottom) {
                 weekXp.forEachIndexed { index, value ->
