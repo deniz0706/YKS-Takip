@@ -860,8 +860,14 @@ private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f).clayInset(RoundedCornerShape(14.dp)).padding(10.dp)) {
                 Text("Mevcut seri", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                Text("$currentStreak gün", style = MaterialTheme.typography.titleLarge,
-                    color = c.primary, fontWeight = FontWeight.Bold)
+                AnimatedContent(
+                    targetState = currentStreak,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
+                    label = "streak-increase"
+                ) { streakValue ->
+                    Text("$streakValue gün", style = MaterialTheme.typography.titleLarge,
+                        color = c.primary, fontWeight = FontWeight.Bold)
+                }
             }
             Column(Modifier.weight(1f).clayInset(RoundedCornerShape(14.dp)).padding(10.dp)) {
                 Text("En uzun seri", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
