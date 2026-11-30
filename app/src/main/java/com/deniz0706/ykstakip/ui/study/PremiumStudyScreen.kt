@@ -208,7 +208,10 @@ fun PremiumStudyScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(YksTokens.Space.md)) {
                         DailyQuestCard(
                             day = days.firstOrNull { it.date == java.time.LocalDate.now().toString() },
-                            taggedErrorCount = learningQuestions.count { !it.errorReason.isNullOrBlank() },
+                            taggedErrorCount = learningQuestions.count {
+                                !it.errorReason.isNullOrBlank() &&
+                                    it.createdAt == java.time.LocalDate.now().toString()
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                         PremiumTodaySection(
