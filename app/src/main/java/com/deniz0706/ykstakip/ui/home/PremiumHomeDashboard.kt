@@ -160,6 +160,9 @@ fun PremiumHomeDashboard(
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
+                ClayMonthlyStrengthCard(exams = exams)
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 PremiumRankingCard(exams = exams, obp = obp)
             }
             if (latestExam != null) {
@@ -1115,3 +1118,39 @@ private fun ClayDailyPlanCard(
         }
     }
 }
+@Composable
+private fun ClayMonthlyStrengthCard(exams: List<Exam>) {
+    val c = MaterialTheme.colorScheme
+    val today = remember { java.time.LocalDate.now() }
+    val monthly = remember(exams, today) {
+        exams.filter { exam ->
+            runCatching {
+                val date = java.time.LocalDate.parse(exam.date)
+                !date.isBefore(today.minusDays(29)) && !date.isAfter(today)
+            }.getOrDefault(false)
+        }
+    }
+    val strongest = remember(monthly) {
+        monthly.flatMap { exam ->
+            exam.subjects.mapNotNull { subject ->
+                if (subject.questionCount <= 0) null
+                else subject.subject to (subject.net / subject.questionCount)
+            }
+        }.groupBy({ it.first }, { it.second })
+            .mapNotNull { (name, ratios) ->
+                ratios.takeIf { it.isNotEmpty() }?.let { name to it.average() }
+            }.maxByOrNull { it.second }
+    }
+    if (monthly.isEmpty() || strongest == null) return
+    DashboardPanel(modifier = Modifier.fillMaxWidth(), accent = true) {
+        Text("En güçlü ders · son 30 gün", style = MaterialTheme.typography.titleMedium,
+            color = c.onSurface, fontWeight = FontWeight.Bold)
+        Text(strongest.first, style = MaterialTheme.typography.headlineSmall,
+            color = c.primary, fontWeight = FontWeight.ExtraBold)
+        Text("%${"%.1f".format(java.util.Locale("tr", "TR"), strongest.second * 100)} ortalama net verimi",
+            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        Text("${monthly.size} deneme verisi kullanıldı. Dersler farklı soru sayılarında olduğu için net/soru oranı karşılaştırıldı.",
+            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+    }
+}
+
