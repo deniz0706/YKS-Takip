@@ -29,6 +29,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -816,6 +818,7 @@ private fun ClayRepeatedErrorCard(
 /** Offline motivation layer derived from existing StudyDay records. */
 @Composable
 private fun ClayXpProgressCard(days: List<StudyDay>) {
+    val shareContext = LocalContext.current
     val today = java.time.LocalDate.now()
     val normalized = remember(days) {
         days.mapNotNull { day ->
@@ -872,6 +875,9 @@ private fun ClayXpProgressCard(days: List<StudyDay>) {
                         fontWeight = FontWeight.ExtraBold, color = c.primary)
                     Text("Seviye $level", style = MaterialTheme.typography.labelMedium,
                         color = c.onSurfaceVariant)
+                    TextButton(onClick = {
+                        runCatching { com.deniz0706.ykstakip.data.WeeklySummaryShare.share(shareContext, days) }
+                    }) { Text("Haftalık özeti paylaş") }
                 }
             }
             LinearProgressIndicator(progress = { nextLevelProgress },
