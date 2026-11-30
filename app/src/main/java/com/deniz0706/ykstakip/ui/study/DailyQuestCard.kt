@@ -53,8 +53,11 @@ fun DailyQuestCard(
                         Text(if (done) "✓  ${quest.title}" else quest.title,
                             color = if (done) colors.primary else colors.onSurface,
                             style = MaterialTheme.typography.bodyMedium)
-                        Text("${quest.progress.coerceAtMost(quest.target)} / ${quest.target}",
-                            color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            "${quest.progress.coerceAtMost(quest.target)} / ${quest.target} · ${if (done) "+20 XP" else "20 XP"}",
+                            color = if (done) colors.primary else colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall
+                        )
                     }
                     LinearProgressIndicator(
                         progress = { (quest.progress.toFloat() / quest.target).coerceIn(0f, 1f) },
@@ -62,7 +65,7 @@ fun DailyQuestCard(
                     )
                 }
             }
-            Text("Görevler bugünkü çalışma günlüğünden ve etiketlenmiş hata defterinden hesaplanır.",
+            Text("Her tamamlanan görev +20 XP kazandırır. Görevler bugünkü günlük ve hata defteri verilerinden hesaplanır.",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
