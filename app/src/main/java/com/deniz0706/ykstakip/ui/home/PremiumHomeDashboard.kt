@@ -167,6 +167,9 @@ fun PremiumHomeDashboard(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 ClayWeeklyStudyCard(days = studyDays, goalMinutes = dailyStudyGoalMinutes)
             }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                ClayXpProgressCard(days = studyDays)
+            }
             if (repeatedWeakTopics.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     ClayRepeatedErrorCard(
@@ -793,3 +796,118 @@ private fun ClayRepeatedErrorCard(
     }
 }
 
+
+
+/** Offline motivation layer derived from existing StudyDay records. */
+@Composable
+private fun ClayXpProgressCard(days: List<StudyDay>) {
+    val today = java.time.LocalDate.now()
+    val normalized = remember(days) {
+        days.mapNotNull { day ->
+            runCatching { java.time.LocalDate.parse(day.date) to day }.getOrNull()
+        }.toMap()
+    }
+    val xpFor: (StudyDay?) -> Int = { day ->
+        day?.let { it.studyMinutes.coerceAtLeast(0) + it.questionCount.coerceAtLeast(0) } ?: 0
+    }
+    val currentWeek = (0L..6L).map { today.minusDays(it) }.reversed()
+    val previousWeek = (7L..13L).map { today.minusDays(it) }
+    val weekXp = currentWeek.map { xpFor(normalized[it]) }
+    val currentTotal = weekXp.sum()
+    val previousTotal = previousWeek.sumOf { xpFor(normalized[it]) }
+    val lifetimeXp = days.sumOf { xpFor(it) }
+    val level = lifetimeXp / 1000 + 1
+    val nextLevelProgress = (lifetimeXp % 1000) / 1000f
+    val monthDays = (0L..29L).map { today.minusDays(it) }
+    val monthRecords = monthDays.mapNotNull { normalized[it] }
+    val monthQuestions = monthRecords.sumOf { it.questionCount.coerceAtLeast(0) }
+    val monthMinutes = monthRecords.sumOf { it.studyMinutes.coerceAtLeast(0) }
+    val streak = run {
+        var count = 0
+        var cursor = today
+        while (normalized[cursor]?.let { it.questionCount > 0 || it.studyMinutes > 0 } == true) {
+            count++
+            cursor = cursor.minusDays(1)
+        }
+        count
+    }
+    val league = when {
+        currentTotal >= 2500 -> "Altın"
+        currentTotal >= 1000 -> "Gümüş"
+        else -> "Bronz"
+    }
+    val c = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = c.surface,
+        tonalElevation = 2.dp
+    ) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("Çalışma XP'si", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold, color = c.onSurface)
+                    Text("1 dakika = 1 XP · 1 soru = 1 XP",
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("$lifetimeXp XP", style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold, color = c.primary)
+                    Text("Seviye $level", style = MaterialTheme.typography.labelMedium,
+                        color = c.onSurfaceVariant)
+                }
+            }
+            LinearProgressIndicator(progress = { nextLevelProgress },
+                modifier = Modifier.fillMaxWidth().height(7.dp), color = c.primary,
+                trackColor = c.surfaceVariant)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Seviye ${level + 1}'e ilerleme", style = MaterialTheme.typography.labelSmall,
+                    color = c.onSurfaceVariant)
+                Text("${lifetimeXp % 1000}/1000 XP", style = MaterialTheme.typography.labelSmall,
+                    color = c.onSurfaceVariant)
+            }
+            Text("Haftalık XP · $league Lig", style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold, color = c.onSurface)
+            Row(modifier = Modifier.fillMaxWidth().height(76.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.Bottom) {
+                weekXp.forEachIndexed { index, value ->
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom) {
+                        Text(value.toString(), style = MaterialTheme.typography.labelSmall,
+                            color = c.onSurfaceVariant, maxLines = 1)
+                        Box(modifier = Modifier.fillMaxWidth()
+                            .height((8 + 48f * value / (weekXp.maxOrNull()?.coerceAtLeast(1) ?: 1)).dp)
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                            .background(if (index == 6) c.primary else c.primary.copy(alpha = 0.42f)))
+                        Text(listOf("P", "S", "Ç", "P", "C", "C", "P")[index],
+                            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    }
+                }
+            }
+            val difference = currentTotal - previousTotal
+            Text(if (difference >= 0) "Geçen haftanın hayaletini ${difference} XP geçtin."
+                else "Geçen haftanın hayaletine ${-difference} XP kaldı.",
+                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val badges = listOf(
+                    ("7 gün seri" to (streak >= 7)),
+                    ("1000 soru" to (days.sumOf { it.questionCount.coerceAtLeast(0) } >= 1000)),
+                    ("50 saat" to (days.sumOf { it.studyMinutes.coerceAtLeast(0) } >= 3000))
+                )
+                badges.forEach { (label, earned) ->
+                    Surface(shape = RoundedCornerShape(12.dp),
+                        color = if (earned) c.primaryContainer else c.surfaceVariant) {
+                        Text(if (earned) "★ $label" else "☆ $label",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (earned) c.onPrimaryContainer else c.onSurfaceVariant)
+                    }
+                }
+            }
+            Text("Son 30 gün: ${monthRecords.count { it.questionCount > 0 || it.studyMinutes > 0 }} çalışma günü · $monthQuestions soru · ${monthMinutes / 60}s ${monthMinutes % 60}dk",
+                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+    }
+}
