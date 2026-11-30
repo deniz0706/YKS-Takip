@@ -12,7 +12,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,7 +27,7 @@ import com.deniz0706.ykstakip.data.StudySessionLogRepository
 import com.deniz0706.ykstakip.data.LearningRepository
 import com.deniz0706.ykstakip.domain.model.AytField
 import com.deniz0706.ykstakip.domain.model.SubjectConfigs
-import com.deniz0706.ykstakip.ui.components.DashboardPanel
+import com.deniz0706.ykstakip.ui.components.YksCard
 import com.deniz0706.ykstakip.ui.components.YksOutlineButton
 import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
 import com.deniz0706.ykstakip.util.ExamSessionMath
@@ -183,12 +182,14 @@ fun ExamModeCard(
                     Text("İhtiyaca göre süreyi kademeli azalt.", style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant)
                 }
-                OutlinedButton(
+                YksOutlineButton(
+                    text = "−5 dk",
                     enabled = paceTarget != null && paceTarget!! > 1,
                     onClick = {
                         selectedSubject?.let { paceTarget = studyLogs.reduceTarget(it, 5) }
-                    }
-                ) { Text("−5 dk") }
+                    },
+                    modifier = Modifier.weight(0.38f)
+                )
             }
             YksOutlineButton(
                 text = "Süre · ${state.durationMinutes} dakika  /  Değiştir",
@@ -246,7 +247,7 @@ fun ExamModeCard(
     }
 
     if (embedded) Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-    else DashboardPanel(modifier, accent = true) { content() }
+    else YksCard(modifier = modifier, highlighted = true) { content() }
 
     if (showDurationDialog) {
         AlertDialog(

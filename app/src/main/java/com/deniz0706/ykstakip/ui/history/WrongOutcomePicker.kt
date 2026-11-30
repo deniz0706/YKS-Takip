@@ -13,7 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.deniz0706.ykstakip.ui.components.YksOutlineButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,10 +54,12 @@ internal fun WrongOutcomePicker(
                 LearningFields.includes(examType, outcome.subject, aytField)
         }.sortedWith(compareBy<LearningOutcome> { it.subject }.thenBy { it.topic }.thenBy { it.title })
     }
-    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-        Text(if (selectedIds.isEmpty()) "Yanlış kazanımları seç"
-            else "${selectedIds.size} yanlış kazanım seçildi · Düzenle")
-    }
+    YksOutlineButton(
+        text = if (selectedIds.isEmpty()) "Yanlış kazanımları seç"
+            else "${selectedIds.size} yanlış kazanım seçildi · Düzenle",
+        onClick = { expanded = true },
+        modifier = Modifier.fillMaxWidth()
+    )
     if (!expanded) return
     val filtered = available.filter {
         search.isBlank() || it.topic.contains(search, true) || it.title.contains(search, true)

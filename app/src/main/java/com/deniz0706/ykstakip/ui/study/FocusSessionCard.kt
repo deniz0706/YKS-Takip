@@ -17,7 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
-import com.deniz0706.ykstakip.ui.components.DashboardPanel
+import com.deniz0706.ykstakip.ui.components.YksCard
 import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.ui.components.YksButton
 import com.deniz0706.ykstakip.ui.components.YksOutlineButton
@@ -72,7 +72,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         else state.elapsedMs.toFloat() / state.totalMs.coerceAtLeast(1L)
     val canChangeDuration = state.elapsedMs == 0L && !state.running
 
-    DashboardPanel(modifier, accent = true) {
+    YksCard(modifier = modifier, highlighted = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !showExamTimer, onClick = {
                 state = store.snapshot()
@@ -151,10 +151,12 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                             label = { Text("$duration dk") }, colors = choiceColors, modifier = Modifier.weight(1f))
                     }
                 }
-                OutlinedButton(onClick = { customDurationDialog = true },
-                    enabled = canChangeDuration, modifier = Modifier.fillMaxWidth()) {
-                    Text("Özel geri sayım süresi · ${state.durationMinutes} dk")
-                }
+                YksOutlineButton(
+                    text = "Özel geri sayım süresi · ${state.durationMinutes} dk",
+                    onClick = { customDurationDialog = true },
+                    enabled = canChangeDuration,
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else {
                 Text("Hedef süre yok. Kronometre 60 veya 120 dakikada durmaz; " +
                     "yalnızca 24 saatlik günlük güvenlik sınırı vardır.",
