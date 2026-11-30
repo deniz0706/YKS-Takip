@@ -168,10 +168,11 @@ fun NetTrendChart(
                         close()
                     }
                     val fill = Brush.verticalGradient(
-                        listOf(line.copy(alpha = .27f), line.copy(alpha = .015f)),
+                        listOf(line.copy(alpha = .42f), line.copy(alpha = .045f)),
                         startY = top, endY = bottom
                     )
-                    val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+                    val stroke = Stroke(7.dp.toPx(), cap = StrokeCap.Round)
+                    val clayUnderStroke = Stroke(14.dp.toPx(), cap = StrokeCap.Round)
                     val dash = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 6.dp.toPx()))
                     val axisPaint = android.graphics.Paint(
                         android.graphics.Paint.ANTI_ALIAS_FLAG
@@ -201,7 +202,12 @@ fun NetTrendChart(
                         val revealX = left + (right - left) * progress.value
                         clipRect(left = left, top = top, right = revealX, bottom = bottom) {
                             drawPath(area, fill)
+                            drawPath(curve, line.copy(alpha = .18f), style = clayUnderStroke)
                             drawPath(curve, line, style = stroke)
+                            points.forEach { point ->
+                                drawCircle(colors.surface.copy(alpha = .96f), radius = 6.8.dp.toPx(), center = point)
+                                drawCircle(line, radius = 4.5.dp.toPx(), center = point)
+                            }
                         }
                         val first = animatedSelection.toInt().coerceIn(0, points.lastIndex)
                         val next = (first + 1).coerceAtMost(points.lastIndex)
@@ -214,8 +220,9 @@ fun NetTrendChart(
                             drawLine(line.copy(alpha = .42f),
                                 Offset(cursor.x, top), Offset(cursor.x, bottom),
                                 strokeWidth = 1.dp.toPx())
-                            drawCircle(colors.surface, radius = 7.dp.toPx(), center = cursor)
-                            drawCircle(line, radius = 4.7.dp.toPx(), center = cursor)
+                            drawCircle(colors.surface, radius = 10.dp.toPx(), center = cursor)
+                            drawCircle(line.copy(alpha = .22f), radius = 7.5.dp.toPx(), center = cursor)
+                            drawCircle(line, radius = 5.dp.toPx(), center = cursor)
                         }
                     }
                 }

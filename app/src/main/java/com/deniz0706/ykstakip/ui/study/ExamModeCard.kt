@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,6 +52,8 @@ fun ExamModeCard(
     var minutes by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes % 60).toString()) }
     var durationError by remember { mutableStateOf<String?>(null) }
     var aytField by remember { mutableStateOf(AytField.SAYISAL) }
+    var selectedSubject by remember(state.examType, aytField) { mutableStateOf<String?>(null) }
+    var selectedTopic by remember { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
 
     val subjects = when (state.examType) {
@@ -113,8 +116,19 @@ fun ExamModeCard(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Branş süresini ayarla · ${state.durationMinutes} dk") }
         }
-        Text("Ders geçişi işaretle", color = colors.onSurface,
+        Text("Çalışılan branş", color = colors.onSurface,
             style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(selectedSubject?.let { "Aktif branş: $it" } ?: "Önce çalışacağın branşı seç.",
+            color = colors.secondary, style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = selectedTopic,
+            onValueChange = { selectedTopic = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Konu / kazanım (isteğe bağlı)") },
+            placeholder = { Text("Örn. Problemler · Yaş") }
+        )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -122,9 +136,14 @@ fun ExamModeCard(
         ) {
             subjects.forEach { subject ->
                 FilterChip(
-                    selected = false,
-                    enabled = timerElapsedMs > 0L,
-                    onClick = { state = repository.recordSplit(subject) },
+                    selected = selectedSubject == subject,
+                    enabled = timerElapsedMs == 0L || timerRunning,
+                    onClick = {
+                        selectedSubject = subject
+                        state = repository.recordSplit(
+                            if (selectedTopic.isBlank()) subject else "$subject · ${selectedTopic.trim()}"
+                        )
+                    },
                     label = { Text(subject, maxLines = 1) }
                 )
             }

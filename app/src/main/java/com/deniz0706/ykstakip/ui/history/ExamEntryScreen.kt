@@ -76,7 +76,7 @@ fun ExamEntryScreen(
     val times = remember(initialExam) {
         mutableStateMapOf<String, String>().apply {
             initialExam?.subjects?.forEach { subject ->
-                put(subject.subject, subject.timeMinutes.coerceIn(0, 99).toString())
+                put(subject.subject, subject.timeMinutes.coerceIn(0, 600).toString())
             }
         }
     }
@@ -193,7 +193,7 @@ fun ExamEntryScreen(
                 onCorrectChange = { answers["${config.name}:correct"] = it },
                 onWrongChange = { answers["${config.name}:wrong"] = it },
                 onTimeChange = { times[config.name] = it },
-                maxTime = 99
+                maxTime = 600
             )
         }
 
@@ -311,13 +311,13 @@ private fun SubjectEntryCard(
             OutlinedTextField(
                 value = time,
                 onValueChange = { raw ->
-                    val parsed = raw.filter(Char::isDigit).take(2).toIntOrNull()
+                    val parsed = raw.filter(Char::isDigit).take(3).toIntOrNull()
                     onTimeChange(parsed?.coerceAtMost(maxTime)?.takeIf { it > 0 }?.toString().orEmpty())
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                label = { Text("Süre (dakika, isteğe bağlı)") }
+                label = { Text("Süre (dakika, en fazla 600)") }
             )
             if (correctValue + wrongValue > config.questionCount) {
                 Text("Doğru + yanlış ${config.questionCount} soruyu aşamaz.", color = colors.error, style = MaterialTheme.typography.labelSmall)
