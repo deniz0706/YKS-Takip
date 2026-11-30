@@ -60,7 +60,7 @@ fun StudyResourceTrackerCard(modifier: Modifier = Modifier) {
             }
             if (resources.isEmpty()) {
                 Text(
-                    "Kitaplarını ekle; sayfa ve test ilerlemeni burada takip et.",
+                    "Kitaplarını ekle; tamamladığın sayfaları burada takip et.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -78,28 +78,13 @@ fun StudyResourceTrackerCard(modifier: Modifier = Modifier) {
                         progress = resource.progress,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Sayfa %${(resource.pageProgress * 100).toInt()}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Test %${(resource.testProgress * 100).toInt()}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Text("Sayfa ilerlemesi %${(resource.pageProgress * 100).toInt()} · ${resource.completedPages}/${resource.totalPages}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LinearProgressIndicator(
                         progress = resource.pageProgress,
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.primary
-                    )
-                    LinearProgressIndicator(
-                        progress = resource.testProgress,
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Text(
-                        "Sayfa: ${resource.completedPages}/${resource.totalPages} · Test: ${resource.completedTests}/${resource.totalTests}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = {
@@ -121,15 +106,10 @@ fun StudyResourceTrackerCard(modifier: Modifier = Modifier) {
         var title by remember(initial) { mutableStateOf(initial?.title.orEmpty()) }
         var totalPages by remember(initial) { mutableStateOf(initial?.totalPages?.toString() ?: "0") }
         var completedPages by remember(initial) { mutableStateOf(initial?.completedPages?.toString() ?: "0") }
-        var totalTests by remember(initial) { mutableStateOf(initial?.totalTests?.toString() ?: "0") }
-        var completedTests by remember(initial) { mutableStateOf(initial?.completedTests?.toString() ?: "0") }
         val valid = title.isNotBlank() &&
             (totalPages.toIntOrNull() ?: -1) >= 0 &&
             (completedPages.toIntOrNull() ?: -1) >= 0 &&
-            (totalTests.toIntOrNull() ?: -1) >= 0 &&
-            (completedTests.toIntOrNull() ?: -1) >= 0 &&
-            (completedPages.toIntOrNull() ?: Int.MAX_VALUE) <= (totalPages.toIntOrNull() ?: -1) &&
-            (completedTests.toIntOrNull() ?: Int.MAX_VALUE) <= (totalTests.toIntOrNull() ?: -1)
+            (completedPages.toIntOrNull() ?: Int.MAX_VALUE) <= (totalPages.toIntOrNull() ?: -1)
         AlertDialog(
             onDismissRequest = { showEditor = false },
             title = { Text(if (initial == null) "Kaynak ekle" else "Kaynağı düzenle") },
@@ -144,10 +124,6 @@ fun StudyResourceTrackerCard(modifier: Modifier = Modifier) {
                         label = { Text("Toplam sayfa") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(completedPages, { completedPages = it.filter(Char::isDigit) },
                         label = { Text("Tamamlanan sayfa") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(totalTests, { totalTests = it.filter(Char::isDigit) },
-                        label = { Text("Toplam test") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(completedTests, { completedTests = it.filter(Char::isDigit) },
-                        label = { Text("Tamamlanan test") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -158,8 +134,8 @@ fun StudyResourceTrackerCard(modifier: Modifier = Modifier) {
                             title = title.trim(),
                             totalPages = totalPages.toInt(),
                             completedPages = completedPages.toInt(),
-                            totalTests = totalTests.toInt(),
-                            completedTests = completedTests.toInt()
+                            totalTests = initial?.totalTests ?: 0,
+                            completedTests = initial?.completedTests ?: 0
                         )
                     )
                     resources = repository.getAll()

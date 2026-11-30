@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Offline book/source progress. Each resource tracks page and test completion independently. */
+/** Offline book/source progress. User-facing progress is based on completed pages. */
 data class StudyResource(
     val id: Long,
     val title: String,
@@ -21,15 +21,9 @@ data class StudyResource(
         get() = if (totalTests <= 0) 0f
             else (completedTests.coerceIn(0, totalTests).toFloat() / totalTests).coerceIn(0f, 1f)
 
-    /** Each tracked dimension has equal weight; pages no longer drown out test completion. */
+    /** Test counters remain readable for old backup compatibility, but do not affect progress. */
     val progress: Float
-        get() {
-            val dimensions = buildList {
-                if (totalPages > 0) add(pageProgress)
-                if (totalTests > 0) add(testProgress)
-            }
-            return dimensions.takeIf { it.isNotEmpty() }?.average()?.toFloat()?.coerceIn(0f, 1f) ?: 0f
-        }
+        get() = pageProgress
 }
 
 class StudyResourceRepository(context: Context) {
