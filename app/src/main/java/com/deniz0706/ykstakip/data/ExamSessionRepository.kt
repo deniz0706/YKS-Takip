@@ -78,7 +78,7 @@ class ExamSessionRepository(context: Context) {
         require(!current.running && current.elapsedMs == 0L) { "Önce açık oturumu sıfırla." }
         timer.chooseDuration(minutes)
         prefs.edit().putString("exam_type", type).putInt("duration", minutes)
-            .putString("splits", "[]").putString("wrong_outcomes", "{}").apply()
+            .putString("splits", "[]").apply()
         return snapshot()
     }
 
