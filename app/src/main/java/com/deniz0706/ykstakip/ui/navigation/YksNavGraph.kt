@@ -543,7 +543,26 @@ fun YksNavHost(
 
             PremiumHomeDashboard(
                 exams = homeUiState.exams,
-                onOpenLearning = { _, _ -> navController.navigate("study?section=learning") },
+                onOpenLearning = { subject, topic ->
+                    if (subject.isNotBlank() && topic.isNotBlank()) {
+                        val matching = learningOutcomes.firstOrNull {
+                            it.subject.equals(subject, ignoreCase = true) &&
+                                it.topic.equals(topic, ignoreCase = true)
+                        }
+                        val examType = homeUiState.exams.lastOrNull { exam ->
+                            exam.subjects.any { result ->
+                                result.subject.equals(subject, ignoreCase = true) &&
+                                    result.weakTopics.any { it.equals(topic, ignoreCase = true) }
+                            }
+                        }?.type?.name ?: "TYT"
+                        val outcome = matching ?: learningRepository.addOutcome(
+                            examType, subject, topic, topic
+                        )
+                        learningRepository.requestReview(outcome.id)
+                        refreshLearningData()
+                    }
+                    navController.navigate("study?section=learning")
+                },
                 aiCoachAdvice = aiCoachAdvice,
                 aiCoachDate = aiCoachDate,
                 reviewAlertCount = remember(learningOutcomes, learningQuestions, homeUiState.exams) {
