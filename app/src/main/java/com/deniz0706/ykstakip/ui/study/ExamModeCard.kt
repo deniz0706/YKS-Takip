@@ -53,9 +53,11 @@ fun ExamModeCard(
     var durationError by remember { mutableStateOf<String?>(null) }
     val studyLogs = remember(context) { StudySessionLogRepository(context) }
     var recentStudyLogs by remember(studyLogs) { mutableStateOf(studyLogs.recent()) }
+    var paceTarget by remember(studyLogs) { mutableStateOf<Int?>(null) }
     LaunchedEffect(timerElapsedMs, state.splits) { recentStudyLogs = studyLogs.recent() }
+    LaunchedEffect(selectedSubject, recentStudyLogs) { paceTarget = selectedSubject?.let(studyLogs::targetMinutes) }
     var aytField by remember { mutableStateOf(AytField.SAYISAL) }
-    var selectedSubject by remember(state.examType, aytField) { mutableStateOf<String?>(null) }
+    var selectedSubject by remember(state.examType, aytField) { mutableStateOf(state.splits.lastOrNull()?.label?.substringBefore(" · ")) }
     var selectedTopic by remember { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
 
@@ -126,7 +128,12 @@ fun ExamModeCard(
             fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
             value = selectedTopic,
-            onValueChange = { selectedTopic = it },
+            onValueChange = { value ->
+                selectedTopic = value
+                selectedSubject?.let { subject ->
+                    state = repository.recordSplit(if (value.isBlank()) subject else "$subject · ${value.trim()}")
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text("Konu / kazanım (isteğe bağlı)") },
@@ -155,6 +162,30 @@ fun ExamModeCard(
             Text("${split.label} · ${ExamSessionMath.formatClock(split.elapsedMs / 1000L)}",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
+        if (selectedSubject != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        paceTarget?.let { "Kademeli süre hedefi · $it dk" }
+                            ?: "İlk kayıtla branş hedefi oluşturulacak",
+                        color = colors.secondary, style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text("Her aşamada 5 dakika azaltılır; alt sınır 1 dakika.",
+                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                }
+                OutlinedButton(
+                    enabled = paceTarget != null && paceTarget!! > 1,
+                    onClick = {
+                        selectedSubject?.let { subject ->
+                            paceTarget = studyLogs.reduceTarget(subject, 5)
+                        }
+                    }
+                ) { Text("−5 dk") }
+            }
+        }
+
         if (recentStudyLogs.isNotEmpty()) {
             Text("ÇALIŞMA GEÇMİŞİ · BRANŞ / KONU",
                 color = colors.secondary, style = MaterialTheme.typography.labelSmall,
