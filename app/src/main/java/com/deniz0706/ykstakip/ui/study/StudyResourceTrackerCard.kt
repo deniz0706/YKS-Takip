@@ -4,7 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
@@ -101,7 +104,10 @@ fun StudyResourceTrackerCard(modifier: Modifier = Modifier) {
             onDismissRequest = { showEditor = false },
             title = { Text(if (initial == null) "Kaynak ekle" else "Kaynağı düzenle") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     OutlinedTextField(title, { title = it }, label = { Text("Kitap / kaynak adı") },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(totalPages, { totalPages = it.filter(Char::isDigit) },

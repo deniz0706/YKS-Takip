@@ -337,7 +337,7 @@ fun YksNavHost(
             coroutineScope.launch {
                 fullBackupBusy = true
                 try {
-                    withContext(Dispatchers.IO) {
+                    val imported = withContext(Dispatchers.IO) {
                         val prepared = com.deniz0706.ykstakip.data.FullBackupManager.prepareImport(appContext, source)
                         com.deniz0706.ykstakip.data.FullBackupManager.merge(appContext, prepared)
                     }
@@ -345,8 +345,17 @@ fun YksNavHost(
                     studyViewModel.refresh()
                     refreshLearningData()
                     refreshStudyPlan()
-                } catch (_: Exception) {
-                    // The screen presents a non-destructive error state.
+                    android.widget.Toast.makeText(
+                        appContext,
+                        "Yedek içe aktarıldı: +${imported.examsAdded} deneme, +${imported.studyDaysAdded} çalışma günü, +${imported.learning.questionsAdded} soru.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(
+                        appContext,
+                        "Yedek içe aktarılamadı: ${e.message ?: "Bilinmeyen hata"}",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
                 } finally {
                     fullBackupBusy = false
                 }

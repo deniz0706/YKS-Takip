@@ -203,7 +203,7 @@ fun PremiumHomeDashboard(
                 ClayProductivityCard()
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                ClayXpProgressCard(days = studyDays, dailyQuestionGoal = dailyGoal, dailyStudyGoalMinutes = dailyStudyGoalMinutes, dailyTaggedErrorQuestDone = dailyTaggedErrorQuestDone)
+                ClayXpProgressCard(days = studyDays, dailyQuestionGoal = dailyGoal, dailyStudyGoalMinutes = dailyStudyGoalMinutes, dailyTaggedErrorQuestDone = dailyTaggedErrorQuestDone, reviewXpByDate = reviewXpByDate)
             }
             if (repeatedWeakTopics.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -981,7 +981,8 @@ private fun ClayXpProgressCard(
     days: List<StudyDay>,
     dailyQuestionGoal: Int?,
     dailyStudyGoalMinutes: Int,
-    dailyTaggedErrorQuestDone: Boolean
+    dailyTaggedErrorQuestDone: Boolean,
+    reviewXpByDate: Map<String, Int>
 ) {
     val shareContext = LocalContext.current
     val today = java.time.LocalDate.now()
