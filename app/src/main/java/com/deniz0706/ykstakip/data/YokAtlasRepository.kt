@@ -37,6 +37,11 @@ data class YokAtlasProgramResult(
 class YokAtlasRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("yks_yokatlas_cache", Context.MODE_PRIVATE)
 
+    /** Drops stale lookup/program responses so the picker can force a fresh server read. */
+    fun clearCache() {
+        prefs.edit().clear().apply()
+    }
+
     fun searchProgramGroups(scoreType: String): List<YokAtlasProgramGroup> {
         val raw = cachedJson("program_groups") {
             request("GET", "$BASE/api/tercih-kilavuz/universite-programlar")
@@ -161,8 +166,8 @@ class YokAtlasRepository(context: Context) {
     private fun request(method: String, endpoint: String, body: String? = null): String {
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            connectTimeout = 12_000
-            readTimeout = 18_000
+            connectTimeout = 20_000
+            readTimeout = 30_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "YKS-Takip-Android")
             if (body != null) {
@@ -175,7 +180,13 @@ class YokAtlasRepository(context: Context) {
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val payload = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) throw IllegalStateException("YÖK Atlas yanıtı: HTTP $status")
+            if (status !in 200..299) {
+                val detail = payload.replace(Regex("\\s+"), " ").take(240)
+                throw IllegalStateException(
+                    if (detail.isBlank()) "YÖK Atlas yanıtı: HTTP $status"
+                    else "YÖK Atlas yanıtı: HTTP $status · $detail"
+                )
+            }
             if (payload.isBlank()) throw IllegalStateException("YÖK Atlas boş yanıt döndürdü.")
             return payload
         } finally {
