@@ -99,6 +99,22 @@ fun PremiumHomeDashboard(
     val average = remember(all) { all.map { it.totalNet }.takeIf { it.isNotEmpty() }?.average() }
     val best = remember(all) { all.maxOfOrNull { it.totalNet } }
 
+    val repeatedWeakTopics = remember(all) {
+        val recent = all.takeLast(3)
+        if (recent.size < 3) emptyList() else {
+            recent.flatMapIndexed { index, exam ->
+                exam.subjects.flatMap { subject ->
+                    subject.weakTopics.map { topic ->
+                        (subject.subject to topic.trim()) to index
+                    }
+                }
+            }.groupBy { it.first }.mapNotNull { (key, occurrences) ->
+                if (occurrences.map { it.second }.distinct().size >= 3 && key.second.isNotBlank())
+                    key else null
+            }.distinct().take(4)
+        }
+    }
+
     BoxWithConstraints(modifier = Modifier.clayCanvas()) {
         val tabletLayout = maxWidth >= 840.dp
         LazyVerticalGrid(
@@ -150,6 +166,15 @@ fun PremiumHomeDashboard(
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 ClayWeeklyStudyCard(days = studyDays, goalMinutes = dailyStudyGoalMinutes)
+            }
+            if (repeatedWeakTopics.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayRepeatedErrorCard(
+                        topics = repeatedWeakTopics,
+                        onOpen = onOpenLearning,
+                        modifier = Modifier.clayEnter(3)
+                    )
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(
@@ -736,3 +761,35 @@ private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
         }
     }
 }
+
+@Composable
+private fun ClayRepeatedErrorCard(
+    topics: List<Pair<String, String>>,
+    onOpen: (String, String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = MaterialTheme.colorScheme
+    DashboardPanel(modifier = modifier.fillMaxWidth(), accent = true) {
+        Text("Tekrar eden hatalar", style = MaterialTheme.typography.titleMedium,
+            color = c.onSurface, fontWeight = FontWeight.Bold)
+        Text("Son 3 denemede aynı kazanımda tekrar yanlış yaptın.",
+            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        topics.forEach { (subject, topic) ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(subject, style = MaterialTheme.typography.labelMedium,
+                        color = c.primary, fontWeight = FontWeight.SemiBold)
+                    Text(topic, style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
+                }
+                androidx.compose.material3.TextButton(onClick = { onOpen(subject, topic) }) {
+                    Text("Tekrara al")
+                }
+            }
+        }
+    }
+}
+
