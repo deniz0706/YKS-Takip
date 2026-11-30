@@ -70,7 +70,7 @@ class YokAtlasRepository(context: Context) {
                 put("maxBasariSirasi", JSONObject.NULL)
             })
             put("page", 0)
-            put("size", 100)
+            put("size", 50)
             put("sortBy", "basariSirasi")
             put("direction", "ASC")
         }
@@ -91,15 +91,21 @@ class YokAtlasRepository(context: Context) {
         val rows = asArray(JSONObject(response).opt("content"))
         return (0 until rows.length()).mapNotNull { index ->
             val item = rows.optJSONObject(index) ?: return@mapNotNull null
-            val rank = item.optNullableInt("basariSirasi")
-            val score = item.optNullableDouble("minPuan")
+            val current = item.optJSONObject("current") ?: item
+            val rank = current.optNullableInt("basariSirasi")
+                ?: current.optNullableInt("basari_sirasi")
+                ?: item.optNullableInt("basariSirasi")
+            val score = current.optNullableDouble("minPuan")
+                ?: current.optNullableDouble("min_puan")
+                ?: item.optNullableDouble("minPuan")
+            val guideCode = item.optLong("kilavuzKodu", item.optLong("kilavuz_kodu"))
             YokAtlasProgramResult(
-                guideCode = item.optLong("kilavuzKodu"),
-                university = item.optString("universiteAdi").trim(),
-                program = item.optString("birimAdi").trim(),
-                city = item.optString("ilAdi", item.optString("fymkIlAdi")).trim(),
-                scoreType = normalizeScore(item.optString("puanTuru", scoreType)),
-                year = item.optInt("yil"),
+                guideCode = guideCode,
+                university = item.optString("universiteAdi", item.optString("universite_adi")).trim(),
+                program = item.optString("birimAdi", item.optString("birim_adi")).trim(),
+                city = item.optString("ilAdi", item.optString("il_adi", item.optString("fymkIlAdi"))).trim(),
+                scoreType = normalizeScore(item.optString("puanTuru", item.optString("puan_turu", scoreType))),
+                year = current.optInt("year", current.optInt("yil", item.optInt("yil"))),
                 baseScore = score,
                 baseRank = rank
             ).takeIf { it.university.isNotBlank() && it.program.isNotBlank() && it.baseRank != null && it.baseRank > 0 }

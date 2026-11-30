@@ -656,7 +656,7 @@ private fun PremiumDataRow(
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "Denemeler, çalışma geçmişi, kazanımlar ve soru fotoğrafları tek dosyada.",
+            text = "Tüm verileri tek ZIP dosyasından geri yükle. Aşağıdaki içe aktarma düğmesi cihazındaki .zip dosyasını seçer.",
             style = MaterialTheme.typography.bodySmall,
             color = c.onSurfaceVariant
         )
@@ -670,7 +670,7 @@ private fun PremiumDataRow(
         )
         Spacer(modifier = Modifier.height(8.dp))
         PremiumOutlinedActionButton(
-            label = "Tam yedeği birleştir",
+            label = "ZIP yedeğini içe aktar",
             onClick = onImportFullBackup,
             enabled = !fullBackupBusy,
             accent = c.primary,

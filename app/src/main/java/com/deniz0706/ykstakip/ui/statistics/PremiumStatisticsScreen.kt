@@ -822,12 +822,14 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 onClick = { showYokAtlasPicker = true },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (targetDepartment.isBlank()) "YÖK Atlas'tan bölüm / üniversite seç" else "Hedef: $targetDepartment · Değiştir") }
-            OutlinedTextField(
-                value = targetRankText,
-                onValueChange = { targetRankText = it.filter(Char::isDigit).take(8) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Hedef sıralama") },
-                singleLine = true
+            Text(
+                text = if (targetDepartment.isBlank()) {
+                    "Simülasyon için önce YÖK Atlas'tan üniversite ve bölüm seç."
+                } else {
+                    "YÖK Atlas taban başarı sırası: ${targetRank?.let { java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(it) } ?: "bulunamadı"}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (targetDepartment.isBlank() || targetRank == null) c.onSurfaceVariant else c.primary
             )
             if (targetRank != null && currentEstimate != null) {
                 if (targetDepartment.isNotBlank()) {
@@ -841,7 +843,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     color = c.primary
                 )
             } else {
-                Text("Hedef sıranı gir; mevcut tahmininle aradaki farkı hesaplayalım.",
+                Text("YÖK Atlas'tan bir program seçtiğinde hedef sırası otomatik gelir; mevcut tahmininle farkı hesaplarız.",
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
             Text("Yedek hedef listesi · en fazla 3", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
@@ -938,8 +940,8 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = selectedMode == "TYT", onClick = { selectedMode = "TYT" }, label = { Text("TYT") })
-                FilterChip(selected = selectedMode == "SAY", onClick = { selectedMode = "SAY" }, label = { Text("Sayısal") })
+                FilterChip(selected = selectedMode == "TYT", onClick = { selectedMode = "TYT"; targetDepartment = ""; targetRankText = "" }, label = { Text("TYT") })
+                FilterChip(selected = selectedMode == "SAY", onClick = { selectedMode = "SAY"; targetDepartment = ""; targetRankText = "" }, label = { Text("Sayısal") })
             }
             if (obp == null || obp !in 0.0..100.0) {
                 Text("Sıralama tahmini için Ayarlar bölümüne geçip OBP değerini gir.", color = c.error,
