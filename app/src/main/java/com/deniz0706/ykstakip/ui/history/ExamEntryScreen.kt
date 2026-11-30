@@ -71,7 +71,10 @@ fun ExamEntryScreen(
     val learningOutcomes = remember(learningRepository) { learningRepository.outcomes() }
     val wrongSelections = remember(initialExam) {
         mutableStateMapOf<String, Set<String>>().apply {
-            initialExam?.subjects?.forEach { put(it.subject, it.weakTopics.toSet()) }
+            initialExam?.subjects?.forEach {
+                val fieldKey = initialExam.aytField?.name ?: AytField.SAYISAL.name
+                put("${initialExam.type.name}|${fieldKey}|${it.subject}", it.weakTopics.toSet())
+            }
         }
     }
     var type by remember(initialExam, initialType) { mutableStateOf(initialExam?.type ?: initialType) }
@@ -103,13 +106,14 @@ fun ExamEntryScreen(
         val correct = answers["${config.name}:correct"]?.toIntOrNull() ?: 0
         val wrong = answers["${config.name}:wrong"]?.toIntOrNull() ?: 0
         val time = times[config.name]?.toIntOrNull() ?: 0
+        val selectionKey = "${type.name}|${aytField.name}|${config.name}"
         SubjectResult(
             subject = config.name,
             correct = correct,
             wrong = wrong,
             blank = (config.questionCount - correct - wrong).coerceAtLeast(0),
             timeMinutes = time,
-            weakTopics = if (wrong > 0) wrongSelections[config.name]?.toList().orEmpty() else emptyList()
+            weakTopics = if (wrong > 0) wrongSelections[selectionKey]?.toList().orEmpty() else emptyList()
         )
     }
     val validScores = configs.all { config ->
@@ -213,11 +217,12 @@ fun ExamEntryScreen(
                 maxTime = 600
             )
             if ((answers["${config.name}:wrong"]?.toIntOrNull() ?: 0) > 0) {
+                val selectionKey = "${type.name}|${aytField.name}|${config.name}"
                 WrongOutcomePicker(
                     subject = config.name, examType = type.name, aytField = aytField,
                     outcomes = learningOutcomes,
-                    selectedIds = wrongSelections[config.name].orEmpty(),
-                    onSelectionChanged = { wrongSelections[config.name] = it }
+                    selectedIds = wrongSelections[selectionKey].orEmpty(),
+                    onSelectionChanged = { wrongSelections[selectionKey] = it }
                 )
             }
         }
