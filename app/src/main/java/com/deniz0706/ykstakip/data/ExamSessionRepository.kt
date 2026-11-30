@@ -77,7 +77,7 @@ class ExamSessionRepository(context: Context) {
         require(!current.running && current.elapsedMs == 0L) { "Önce açık oturumu sıfırla." }
         timer.chooseDuration(minutes)
         prefs.edit().putString("exam_type", type).putInt("duration", minutes)
-            .putString("splits", "[]").apply()
+            .putString("splits", "[]").putString("wrong_outcomes", "{}").apply()
         return snapshot()
     }
 
@@ -89,7 +89,7 @@ class ExamSessionRepository(context: Context) {
     fun pause(): State { timer.pause(); return snapshot() }
     fun reset(): State {
         timer.discard()
-        prefs.edit().putString("splits", "[]").apply()
+        prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}").apply()
         return snapshot()
     }
 
@@ -127,7 +127,11 @@ class ExamSessionRepository(context: Context) {
                     )
                 }
             })
-            prefs.edit().putString("splits", "[]").apply()
+            val activeSubjects = segments.filter { it.second > 0L }
+                .map { it.first.substringBefore(" · ").trim() }.toSet()
+            readWrongOutcomeIds().filterKeys { it in activeSubjects }
+                .values.flatten().toSet().forEach(learning::markWrong)
+            prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}").apply()
         }
         return result
     }

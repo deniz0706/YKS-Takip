@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -22,19 +23,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.deniz0706.ykstakip.data.ExamSessionRepository
 import com.deniz0706.ykstakip.data.StudySessionLogRepository
+import com.deniz0706.ykstakip.data.LearningRepository
 import com.deniz0706.ykstakip.domain.model.AytField
-import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.SubjectConfigs
 import com.deniz0706.ykstakip.ui.components.DashboardPanel
+import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
 import com.deniz0706.ykstakip.util.ExamSessionMath
 
-/**
- * Exam metadata only. The timer display, start/pause, save and reset controls
- * live exclusively in FocusSessionCard and use the shared FocusSessionRepository.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExamModeCard(
@@ -46,55 +43,85 @@ fun ExamModeCard(
 ) {
     val context = LocalContext.current
     val repository = remember(context) { ExamSessionRepository(context) }
+    val learning = remember(context) { LearningRepository(context) }
+    val outcomes = remember(learning) { learning.outcomes() }
+    val studyLogs = remember(context) { StudySessionLogRepository(context) }
     var state by remember(repository) { mutableStateOf(repository.snapshot()) }
     var showDurationDialog by remember { mutableStateOf(false) }
     var hours by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes / 60).toString()) }
     var minutes by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes % 60).toString()) }
     var durationError by remember { mutableStateOf<String?>(null) }
-    val studyLogs = remember(context) { StudySessionLogRepository(context) }
-    var recentStudyLogs by remember(studyLogs) { mutableStateOf(studyLogs.recent()) }
-    var paceTarget by remember(studyLogs) { mutableStateOf<Int?>(null) }
     var aytField by remember { mutableStateOf(AytField.SAYISAL) }
-    var selectedSubject by remember(state.examType, aytField) { mutableStateOf(state.splits.lastOrNull()?.label?.substringBefore(" · ")) }
-    var selectedTopic by remember(state.examType, aytField) { mutableStateOf(state.splits.lastOrNull()?.label?.substringAfter(" · ", "" ).orEmpty()) }
-    LaunchedEffect(timerElapsedMs, state.splits) { recentStudyLogs = studyLogs.recent() }
-    LaunchedEffect(selectedSubject, recentStudyLogs) { paceTarget = selectedSubject?.let(studyLogs::targetMinutes) }
-    val colors = MaterialTheme.colorScheme
-
-    val subjects = when (state.examType) {
-        "TYT" -> listOf("Türkçe", "Sosyal Bilimler", "Matematik", "Fen Bilimleri")
-        "AYT" -> SubjectConfigs.subjectsFor(aytField).map { it.name }
-        else -> listOf("Türkçe", "Sosyal Bilimler", "Matematik", "Fen Bilimleri",
-            "Edebiyat", "Tarih-1", "Coğrafya-1", "Tarih-2", "Coğrafya-2",
-            "Felsefe Grubu", "Din Kültürü / Ek Felsefe")
+    var branchCurriculum by remember { mutableStateOf("TYT") }
+    var selectedSubject by remember(state.examType, aytField, branchCurriculum) {
+        mutableStateOf(state.splits.lastOrNull()?.label?.substringBefore(" · "))
     }
+    var recentStudyLogs by remember(studyLogs) { mutableStateOf(studyLogs.recent()) }
+    var paceTarget by remember(studyLogs, selectedSubject) {
+        mutableStateOf(selectedSubject?.let(studyLogs::targetMinutes))
+    }
+    var wrongIds by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
+        mutableStateOf(selectedSubject?.let(repository::wrongOutcomeIds).orEmpty())
+    }
+    LaunchedEffect(timerElapsedMs) {
+        recentStudyLogs = studyLogs.recent()
+        if (timerElapsedMs == 0L) wrongIds = selectedSubject?.let(repository::wrongOutcomeIds).orEmpty()
+    }
+    val colors = MaterialTheme.colorScheme
+    val curriculumType = when (state.examType) {
+        "AYT" -> "AYT"
+        "BRANŞ" -> branchCurriculum
+        else -> "TYT"
+    }
+    val subjects = when (curriculumType) {
+        "TYT" -> listOf("Türkçe", "Sosyal Bilimler", "Matematik", "Fen Bilimleri")
+        else -> SubjectConfigs.subjectsFor(aytField).map { it.name }
+    }
+    val chipColors = FilterChipDefaults.filterChipColors(
+        containerColor = colors.surfaceContainerHighest,
+        labelColor = colors.onSurface,
+        selectedContainerColor = colors.primaryContainer,
+        selectedLabelColor = colors.onPrimaryContainer
+    )
 
     val content: @Composable () -> Unit = {
-        Text("SINAV TÜRÜ", color = colors.secondary,
-            style = MaterialTheme.typography.labelSmall, letterSpacing = 1.1.sp)
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("ÇALIŞMA MODU", color = colors.secondary,
+            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf("TYT", "AYT", "BRANŞ").forEach { type ->
                 FilterChip(
                     selected = state.examType == type,
-                    enabled = !timerRunning && timerElapsedMs == 0L,
                     onClick = {
                         state = repository.configure(type)
+                        selectedSubject = null
+                        wrongIds = emptySet()
                         onTimerChanged()
-                        if (type == "BRANŞ") showDurationDialog = true
                     },
-                    label = { Text(type) },
+                    enabled = !timerRunning && timerElapsedMs == 0L,
+                    label = { Text(type) }, colors = chipColors,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
-        if (state.examType == "AYT") {
-            Text("AYT ALANI", color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+
+        if (state.examType == "BRANŞ") {
+            Text("BRANŞIN MÜFREDATI", color = colors.secondary,
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("TYT", "AYT").forEach { type ->
+                    FilterChip(
+                        selected = branchCurriculum == type,
+                        onClick = { branchCurriculum = type; selectedSubject = null; wrongIds = emptySet() },
+                        enabled = !timerRunning && timerElapsedMs == 0L,
+                        label = { Text(type) }, colors = chipColors,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+        if (curriculumType == "AYT") {
+            Text("AYT ALANI", color = colors.secondary, style = MaterialTheme.typography.labelSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     AytField.SAYISAL to "Sayısal",
                     AytField.ESIT_AGIRLIK to "Eşit Ağırlık",
@@ -102,14 +129,51 @@ fun ExamModeCard(
                 ).forEach { (field, label) ->
                     FilterChip(
                         selected = aytField == field,
-                        onClick = { aytField = field },
+                        onClick = { aytField = field; selectedSubject = null; wrongIds = emptySet() },
                         enabled = !timerRunning && timerElapsedMs == 0L,
-                        label = { Text(label) }
+                        label = { Text(label) }, colors = chipColors
                     )
                 }
             }
         }
+
+        Text("BRANŞ SEÇ", color = colors.secondary,
+            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            subjects.forEach { subject ->
+                FilterChip(
+                    selected = selectedSubject == subject,
+                    onClick = {
+                        selectedSubject = subject
+                        wrongIds = repository.wrongOutcomeIds(subject)
+                        state = repository.recordSplit(subject)
+                        paceTarget = studyLogs.targetMinutes(subject)
+                    },
+                    enabled = timerElapsedMs == 0L || timerRunning,
+                    label = { Text(subject) }, colors = chipColors
+                )
+            }
+        }
+
         if (state.examType == "BRANŞ") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Branş hedefi · ${paceTarget?.let { "$it dk" } ?: "henüz yok"}",
+                        style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
+                    Text("İhtiyaca göre süreyi kademeli azalt.", style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant)
+                }
+                OutlinedButton(
+                    enabled = paceTarget != null && paceTarget!! > 1,
+                    onClick = {
+                        selectedSubject?.let { paceTarget = studyLogs.reduceTarget(it, 5) }
+                    }
+                ) { Text("−5 dk") }
+            }
             OutlinedButton(
                 onClick = {
                     hours = (state.durationMinutes / 60).toString()
@@ -119,111 +183,42 @@ fun ExamModeCard(
                 },
                 enabled = !timerRunning && timerElapsedMs == 0L,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("Branş süresini ayarla · ${state.durationMinutes} dk") }
+            ) { Text("Süre · ${state.durationMinutes} dakika  /  Değiştir") }
+        } else {
+            Text(
+                if (state.examType == "TYT") "TYT sınav süresi · 165 dakika"
+                else "AYT sınav süresi · 180 dakika",
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium
+            )
         }
-        Text("Çalışılan branş", color = colors.onSurface,
-            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        Text(selectedSubject?.let { "Aktif branş: $it" } ?: "Önce çalışacağın branşı seç.",
-            color = colors.secondary, style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(
-            value = selectedTopic,
-            onValueChange = { value ->
-                selectedTopic = value
-                selectedSubject?.let { subject ->
-                    state = repository.recordSplit(if (value.isBlank()) subject else "$subject · ${value.trim()}")
+
+        if (selectedSubject != null) {
+            Spacer(Modifier.height(3.dp))
+            Text("YANLIŞ YAPTIĞIN KAZANIMLAR", color = colors.secondary,
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            WrongOutcomePicker(
+                subject = selectedSubject!!,
+                examType = curriculumType,
+                aytField = aytField,
+                outcomes = outcomes,
+                selectedIds = wrongIds,
+                onSelectionChanged = {
+                    wrongIds = it
+                    selectedSubject?.let { subject -> repository.setWrongOutcomeIds(subject, it) }
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Konu / kazanım (isteğe bağlı)") },
-            placeholder = { Text("Örn. Problemler · Yaş") }
-        )
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            subjects.forEach { subject ->
-                FilterChip(
-                    selected = selectedSubject == subject,
-                    enabled = timerElapsedMs == 0L || timerRunning,
-                    onClick = {
-                        selectedSubject = subject
-                        state = repository.recordSplit(
-                            if (selectedTopic.isBlank()) subject else "$subject · ${selectedTopic.trim()}"
-                        )
-                    },
-                    label = { Text(subject, maxLines = 1) }
-                )
-            }
-        }
-        state.splits.takeLast(6).forEach { split ->
-            Text("${split.label} · ${ExamSessionMath.formatClock(split.elapsedMs / 1000L)}",
+            )
+            Text("Oturumu kaydettiğinde seçtiklerin müfredattaki tekrar listene işlenir.",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
-        if (selectedSubject != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        paceTarget?.let { "Kademeli süre hedefi · $it dk" }
-                            ?: "İlk kayıtla branş hedefi oluşturulacak",
-                        color = colors.secondary, style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text("Her aşamada 5 dakika azaltılır; alt sınır 1 dakika.",
-                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-                }
-                OutlinedButton(
-                    enabled = paceTarget != null && paceTarget!! > 1,
-                    onClick = {
-                        selectedSubject?.let { subject ->
-                            paceTarget = studyLogs.reduceTarget(subject, 5)
-                        }
-                    }
-                ) { Text("−5 dk") }
-            }
-            if (state.examType == "BRANŞ") {
-                OutlinedButton(
-                    enabled = paceTarget != null && !timerRunning && timerElapsedMs == 0L,
-                    onClick = {
-                        val subject = selectedSubject ?: return@OutlinedButton
-                        val target = paceTarget ?: return@OutlinedButton
-                        state = repository.configure("BRANŞ", target)
-                        state = repository.recordSplit(
-                            if (selectedTopic.isBlank()) subject else "$subject · ${selectedTopic.trim()}"
-                        )
-                        onTimerChanged()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Hedef süreyi zamanlayıcıya uygula") }
-            }
-        }
 
-        if (recentStudyLogs.isNotEmpty()) {
-            Text("ÇALIŞMA GEÇMİŞİ · BRANŞ / KONU",
-                color = colors.secondary, style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold)
-            recentStudyLogs.take(5).forEach { log ->
-                Text(
-                    buildString {
-                        append(log.subject)
-                        if (log.topic.isNotBlank()) append(" · ").append(log.topic)
-                        append(" — ").append(ExamSessionMath.formatClock(log.durationMs / 1000L))
-                        append(" · ").append(log.date)
-                    },
-                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall
-                )
-            }
+        if (state.splits.isNotEmpty()) {
+            Text("SON BRANŞ: ${state.splits.last().label} · ${ExamSessionMath.formatClock(state.splits.last().elapsedMs / 1000L)}",
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
     }
 
-    if (embedded) {
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
-    } else {
-        DashboardPanel(modifier, accent = true) { content() }
-    }
+    if (embedded) Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    else DashboardPanel(modifier, accent = true) { content() }
 
     if (showDurationDialog) {
         AlertDialog(
@@ -231,7 +226,7 @@ fun ExamModeCard(
             title = { Text("Branş süresi") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("1 dakika ile 10 saat arasında istediğin süreyi belirle.")
+                    Text("1 dakika ile 10 saat arasında hedef belirle.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(hours, { hours = it.filter(Char::isDigit).take(2); durationError = null },
                             label = { Text("Saat") }, singleLine = true,
@@ -255,14 +250,13 @@ fun ExamModeCard(
                         durationError = "1–600 dakika arasında geçerli bir süre gir."
                     } else {
                         state = repository.configure("BRANŞ", total)
+                        selectedSubject?.let { state = repository.recordSplit(it) }
                         onTimerChanged()
                         showDurationDialog = false
                     }
-                }) { Text("Süreyi uygula") }
+                }) { Text("Uygula") }
             },
-            dismissButton = {
-                TextButton(onClick = { showDurationDialog = false }) { Text("Vazgeç") }
-            }
+            dismissButton = { TextButton(onClick = { showDurationDialog = false }) { Text("Vazgeç") } }
         )
     }
 }

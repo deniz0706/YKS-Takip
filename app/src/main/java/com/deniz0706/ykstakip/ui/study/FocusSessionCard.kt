@@ -55,6 +55,12 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     }
 
     val colors = MaterialTheme.colorScheme
+    val choiceColors = FilterChipDefaults.filterChipColors(
+        containerColor = colors.surfaceContainerHighest,
+        labelColor = colors.onSurface,
+        selectedContainerColor = colors.primaryContainer,
+        selectedLabelColor = colors.onPrimaryContainer
+    )
     val seconds = if (state.stopwatch) state.elapsedMs / 1000L
         else (state.remainingMs + 999L) / 1000L
     val timeText = if (state.stopwatch || seconds >= 3600L) {
@@ -69,7 +75,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             FilterChip(selected = !showExamTimer, onClick = {
                 state = store.snapshot()
                 showExamTimer = false
-            }, label = { Text("Odak") }, modifier = Modifier.weight(1f))
+            }, label = { Text("Odak") }, colors = choiceColors, modifier = Modifier.weight(1f))
             FilterChip(selected = showExamTimer, onClick = {
                 examState = examStore.snapshot()
                 state = store.snapshot()
@@ -79,7 +85,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     state = store.snapshot()
                 }
                 showExamTimer = true
-            }, label = { Text("Sınav / Branş") }, modifier = Modifier.weight(1f))
+            }, label = { Text("Sınav / Branş") }, colors = choiceColors, modifier = Modifier.weight(1f))
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -127,11 +133,11 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !state.stopwatch, onClick = {
                     state = store.chooseDuration(state.durationMinutes); message = null
-                }, enabled = canChangeDuration, label = { Text("Geri sayım") },
+                }, enabled = canChangeDuration, label = { Text("Geri sayım") }, colors = choiceColors,
                     modifier = Modifier.weight(1f))
                 FilterChip(selected = state.stopwatch, onClick = {
                     state = store.chooseStopwatch(); message = null
-                }, enabled = canChangeDuration, label = { Text("Kronometre") },
+                }, enabled = canChangeDuration, label = { Text("Kronometre") }, colors = choiceColors,
                     modifier = Modifier.weight(1f))
             }
             if (!state.stopwatch) {
@@ -140,7 +146,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         FilterChip(selected = duration == state.durationMinutes,
                             enabled = canChangeDuration,
                             onClick = { state = store.chooseDuration(duration); message = null },
-                            label = { Text("$duration") }, modifier = Modifier.weight(1f))
+                            label = { Text("$duration dk") }, colors = choiceColors, modifier = Modifier.weight(1f))
                     }
                 }
                 OutlinedButton(onClick = { customDurationDialog = true },

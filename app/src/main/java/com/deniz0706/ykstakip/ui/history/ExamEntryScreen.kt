@@ -16,6 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -38,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.domain.model.AytField
 import com.deniz0706.ykstakip.domain.model.Exam
@@ -45,6 +49,9 @@ import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.SubjectConfig
 import com.deniz0706.ykstakip.domain.model.SubjectConfigs
 import com.deniz0706.ykstakip.domain.model.SubjectResult
+import com.deniz0706.ykstakip.data.LearningRepository
+import com.deniz0706.ykstakip.domain.model.LearningOutcome
+import com.deniz0706.ykstakip.util.LearningFields
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksText
 import java.time.LocalDate
@@ -58,6 +65,14 @@ fun ExamEntryScreen(
     initialType: ExamType = ExamType.TYT
 ) {
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val learningRepository = remember(context) { LearningRepository(context) }
+    val learningOutcomes = remember(learningRepository) { learningRepository.outcomes() }
+    val wrongSelections = remember(initialExam) {
+        mutableStateMapOf<String, Set<String>>().apply {
+            initialExam?.subjects?.forEach { put(it.subject, it.weakTopics.toSet()) }
+        }
+    }
     var type by remember(initialExam, initialType) { mutableStateOf(initialExam?.type ?: initialType) }
     var aytField by remember(initialExam) { mutableStateOf(initialExam?.aytField ?: AytField.SAYISAL) }
     var title by remember(initialExam) { mutableStateOf(initialExam?.title.orEmpty()) }
@@ -92,7 +107,8 @@ fun ExamEntryScreen(
             correct = correct,
             wrong = wrong,
             blank = (config.questionCount - correct - wrong).coerceAtLeast(0),
-            timeMinutes = time
+            timeMinutes = time,
+            weakTopics = wrongSelections[config.name]?.toList().orEmpty()
         )
     }
     val validScores = configs.all { config ->
@@ -195,6 +211,14 @@ fun ExamEntryScreen(
                 onTimeChange = { times[config.name] = it },
                 maxTime = 600
             )
+            if ((answers["${config.name}:wrong"]?.toIntOrNull() ?: 0) > 0) {
+                WrongOutcomePicker(
+                    subject = config.name, examType = type.name, aytField = aytField,
+                    outcomes = learningOutcomes,
+                    selectedIds = wrongSelections[config.name].orEmpty(),
+                    onSelectionChanged = { wrongSelections[config.name] = it }
+                )
+            }
         }
 
         Card(
@@ -222,6 +246,9 @@ fun ExamEntryScreen(
         Button(
             onClick = {
                 if (canSave) {
+                    val previousWrongIds = initialExam?.subjects.orEmpty().flatMap { it.weakTopics }.toSet()
+                    val newlyWrongIds = results.flatMap { it.weakTopics }.toSet() - previousWrongIds
+                    newlyWrongIds.forEach(learningRepository::markWrong)
                     onSave(
                         Exam(
                             id = initialExam?.id ?: System.currentTimeMillis(),
