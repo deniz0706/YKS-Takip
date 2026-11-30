@@ -592,14 +592,46 @@ private fun ClayActionRow(glyph: String, title: String, subtitle: String, accent
 private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
     val c = MaterialTheme.colorScheme
     val today = remember { java.time.LocalDate.now() }
+    val byDate = remember(days) { days.associateBy { it.date } }
     val entries = remember(days, today) {
         (6 downTo 0).map { offset ->
             val date = today.minusDays(offset.toLong())
-            date to (days.firstOrNull { it.date == date.toString() }?.studyMinutes ?: 0)
+            date to (byDate[date.toString()]?.studyMinutes ?: 0)
         }
     }
     val totalMinutes = entries.sumOf { it.second }
     val averageMinutes = totalMinutes / 7
+    val activeDates = remember(days) {
+        days.filter { it.studyMinutes > 0 || it.questionCount > 0 }
+            .mapNotNull { runCatching { java.time.LocalDate.parse(it.date) }.getOrNull() }
+            .toSet()
+    }
+    val currentStreak = remember(activeDates, today) {
+        var cursor = if (today in activeDates) today else today.minusDays(1)
+        var count = 0
+        while (cursor in activeDates) {
+            count++
+            cursor = cursor.minusDays(1)
+        }
+        count
+    }
+    val longestStreak = remember(activeDates) {
+        var best = 0
+        var run = 0
+        var previous: java.time.LocalDate? = null
+        activeDates.sorted().forEach { date ->
+            run = if (previous?.plusDays(1) == date) run + 1 else 1
+            best = maxOf(best, run)
+            previous = date
+        }
+        best
+    }
+    val heatmapStart = remember(today) {
+        today.with(java.time.DayOfWeek.MONDAY).minusWeeks(15)
+    }
+    val heatmapDates = remember(heatmapStart) {
+        (0 until 112).map { heatmapStart.plusDays(it.toLong()) }
+    }
     DashboardPanel(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -648,6 +680,54 @@ private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
                     color = if (date == today) c.primary else c.onSurfaceVariant
                 )
             }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f).clayInset(RoundedCornerShape(14.dp)).padding(10.dp)) {
+                Text("Mevcut seri", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                Text("$currentStreak gün", style = MaterialTheme.typography.titleLarge,
+                    color = c.primary, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.weight(1f).clayInset(RoundedCornerShape(14.dp)).padding(10.dp)) {
+                Text("En uzun seri", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                Text("$longestStreak gün", style = MaterialTheme.typography.titleLarge,
+                    color = c.onSurface, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("Son 16 hafta", style = MaterialTheme.typography.labelMedium,
+            color = c.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
+        Canvas(Modifier.fillMaxWidth().height(112.dp)) {
+            val gap = 3.dp.toPx()
+            val cell = minOf((size.width - gap * 6) / 7f, (size.height - gap * 15) / 16f)
+            val gridWidth = cell * 7 + gap * 6
+            val left = (size.width - gridWidth) / 2f
+            heatmapDates.forEachIndexed { index, date ->
+                val day = byDate[date.toString()]
+                val amount = (day?.studyMinutes ?: 0) + (day?.questionCount ?: 0) * 2
+                val intensity = when {
+                    amount <= 0 -> 0.10f
+                    amount < 40 -> 0.32f
+                    amount < 100 -> 0.58f
+                    else -> 0.92f
+                }
+                val column = index % 7
+                val row = index / 7
+                drawRoundRect(
+                    color = if (date.isAfter(today)) c.onSurface.copy(alpha = 0.035f)
+                    else c.primary.copy(alpha = intensity),
+                    topLeft = androidx.compose.ui.geometry.Offset(
+                        left + column * (cell + gap), row * (cell + gap)
+                    ),
+                    size = androidx.compose.ui.geometry.Size(cell, cell),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Daha az", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            Text("Daha çok çalışma", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
