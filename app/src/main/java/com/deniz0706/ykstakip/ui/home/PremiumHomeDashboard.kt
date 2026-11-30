@@ -636,6 +636,10 @@ private fun ClayActionRow(glyph: String, title: String, subtitle: String, accent
 @Composable
 private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
     val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val freezeRepository = remember(context) { com.deniz0706.ykstakip.data.StreakFreezeRepository(context) }
+    var frozenToday by remember { mutableStateOf(freezeRepository.isFrozen(java.time.LocalDate.now().toString())) }
+    val remainingFreezes = freezeRepository.remainingThisMonth()
     val today = remember { java.time.LocalDate.now() }
     val byDate = remember(days) { days.associateBy { it.date } }
     val entries = remember(days, today) {
@@ -646,10 +650,10 @@ private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
     }
     val totalMinutes = entries.sumOf { it.second }
     val averageMinutes = totalMinutes / 7
-    val activeDates = remember(days) {
+    val activeDates = remember(days, frozenToday) {
         days.filter { it.studyMinutes > 0 || it.questionCount > 0 }
             .mapNotNull { runCatching { java.time.LocalDate.parse(it.date) }.getOrNull() }
-            .toSet()
+            .toSet() + freezeRepository.frozenDates()
     }
     val currentStreak = remember(activeDates, today) {
         var cursor = if (today in activeDates) today else today.minusDays(1)
@@ -738,6 +742,22 @@ private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
                 Text("$longestStreak gün", style = MaterialTheme.typography.titleLarge,
                     color = c.onSurface, fontWeight = FontWeight.Bold)
             }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Seri dondurma · bu ay $remainingFreezes / 2 hak",
+                style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            androidx.compose.material3.TextButton(
+                enabled = !frozenToday && today !in activeDates &&
+                    today.minusDays(1) in activeDates && remainingFreezes > 0,
+                onClick = {
+                    frozenToday = freezeRepository.freezeTodayIfEligible(
+                        hasTodayActivity = today in activeDates,
+                        hasYesterdayActivity = today.minusDays(1) in activeDates
+                    )
+                }
+            ) { Text(if (frozenToday) "Bugün korundu" else "Seriyi dondur") }
         }
         Spacer(Modifier.height(14.dp))
         Text("Son 16 hafta", style = MaterialTheme.typography.labelMedium,
