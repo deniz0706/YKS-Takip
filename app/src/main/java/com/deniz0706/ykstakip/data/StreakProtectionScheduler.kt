@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 
 /** Daily offline reminder that only fires when yesterday had activity and today has none. */
 object StreakProtectionScheduler {
-    private const val WORK_NAME = "daily-streak-protection"
+    private const val WORK_PREFIX = "daily-streak-protection-"
 
     fun scheduleNext(context: Context) {
         val now = java.time.ZonedDateTime.now()
@@ -35,7 +35,7 @@ object StreakProtectionScheduler {
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .build()
         WorkManager.getInstance(context.applicationContext)
-            .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+            .enqueueUniqueWork(WORK_PREFIX + next.toLocalDate(), ExistingWorkPolicy.KEEP, request)
     }
 }
 
