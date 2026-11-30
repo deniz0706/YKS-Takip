@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -33,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.ui.theme.YksTokens
@@ -178,7 +181,37 @@ fun PremiumSettingsScreen(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(120.dp)) }
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = "developed by deniz",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "01110011 01100101 01101110 01101001 00100000 11000011 10100111 01101111 01101011 00100000 01110011 01100101 01110110 01101001 01111001 01101111 01110010 01110101 01101101 00100000 01100101 01101100 01101001 01100110",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.onSurfaceVariant
+                )
+                Text(
+                    text = "seni çok seviyorum elif",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.onSurfaceVariant
+                )
+                Text(
+                    text = "<3",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        item { Spacer(modifier = Modifier.height(72.dp)) }
     }
 }
 
@@ -428,7 +461,10 @@ private fun PremiumAiRow(
     var baseUrlValue by remember { mutableStateOf(aiBaseUrl) }
     var modelValue by remember { mutableStateOf(aiModel) }
     var keyValue by remember { mutableStateOf("") }
+    var showApiKey by remember { mutableStateOf(false) }
+    var showNvidiaGuide by remember { mutableStateOf(false) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
+    val uriHandler = LocalUriHandler.current
 
     Column(modifier = Modifier.padding(horizontal = 12.dp)) {
         Text(
@@ -444,9 +480,20 @@ private fun PremiumAiRow(
             label = { Text("API anahtarı") },
             placeholder = { Text(if (hasAiKey) "Değiştirmek için yeni anahtar girin" else "API anahtarınızı girin") },
             singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+            visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            trailingIcon = {
+                TextButton(onClick = { showApiKey = !showApiKey }) {
+                    Text(if (showApiKey) "Gizle" else "Göster")
+                }
+            }
         )
+        TextButton(
+            onClick = { showNvidiaGuide = true },
+            modifier = Modifier.align(Alignment.Start)
+        ) {
+            Text("NVIDIA API Key nasıl alınır?")
+        }
         Spacer(modifier = Modifier.height(12.dp))
         PremiumInputField(
             label = "Base URL",
@@ -488,6 +535,42 @@ private fun PremiumAiRow(
             Spacer(modifier = Modifier.height(8.dp))
             Text(message, style = MaterialTheme.typography.bodySmall, color = c.error)
         }
+    }
+
+    if (showNvidiaGuide) {
+        AlertDialog(
+            onDismissRequest = { showNvidiaGuide = false },
+            title = { Text("NVIDIA API Key kurulumu") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("1. NVIDIA hesabınla NVIDIA Developer sitesine giriş yap.")
+                    Text("2. API Catalog üzerinden kullanmak istediğin modeli aç.")
+                    Text("3. API Keys sayfasından yeni bir anahtar oluştur.")
+                    Text("4. Anahtarı oluşturulduğu anda kopyala ve bu ekrandaki API anahtarı alanına yapıştır.")
+                    Text("5. Base URL ve model bilgilerini seçtiğin NVIDIA modelinin API örneğindeki değerlerle eşleştir; ardından Kaydet ve Test et.")
+                    Text(
+                        "Güvenlik: API anahtarını kimseyle paylaşma. Uygulama anahtarı cihazında şifreli saklar; GitHub'a veya ekran görüntülerine koyma.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.onSurfaceVariant
+                    )
+                    TextButton(onClick = {
+                        uriHandler.openUri("https://build.nvidia.com/settings/api-keys")
+                    }) {
+                        Text("NVIDIA API Keys sayfasını aç ↗")
+                    }
+                    TextButton(onClick = {
+                        uriHandler.openUri("https://build.nvidia.com/")
+                    }) {
+                        Text("NVIDIA API Catalog'u aç ↗")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showNvidiaGuide = false }) {
+                    Text("Tamam")
+                }
+            }
+        )
     }
 }
 
