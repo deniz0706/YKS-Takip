@@ -272,6 +272,7 @@ fun PremiumHomeDashboard(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                }
             }
             if (reviewAlertCount > 0 || aiCoachAdvice.isNotBlank()) {
                 item {
