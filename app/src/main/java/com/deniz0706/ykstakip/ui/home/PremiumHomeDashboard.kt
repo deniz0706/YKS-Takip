@@ -168,6 +168,16 @@ fun PremiumHomeDashboard(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 PremiumRankingCard(exams = exams, obp = obp)
             }
+            if (countdown != null && countdown in 0L..30L) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayFinalMonthModeCard(
+                        daysLeft = countdown,
+                        exams = exams,
+                        reviewAlertCount = reviewAlertCount,
+                        onOpenLearning = onOpenLearning
+                    )
+                }
+            }
             if (latestExam != null) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     ClayLastExamCard(exam = latestExam, modifier = Modifier.clayEnter(2))
@@ -193,7 +203,9 @@ fun PremiumHomeDashboard(
                     todayMinutes = todayMinutes,
                     dailyStudyGoalMinutes = dailyStudyGoalMinutes,
                     reviewAlertCount = reviewAlertCount,
-                    weakestTopic = repeatedWeakTopics.firstOrNull()?.second
+                    weakestTopic = repeatedWeakTopics.firstOrNull()?.second,
+                    currentNet = latest,
+                    targetNet = goal
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -1163,7 +1175,9 @@ private fun ClayDailyPlanCard(
     todayMinutes: Int,
     dailyStudyGoalMinutes: Int,
     reviewAlertCount: Int,
-    weakestTopic: String?
+    weakestTopic: String?,
+    currentNet: Double?,
+    targetNet: Float?
 ) {
     val c = MaterialTheme.colorScheme
     val questionTarget = dailyGoal?.coerceAtLeast(0) ?: 0
@@ -1191,6 +1205,19 @@ private fun ClayDailyPlanCard(
                 Text("Kalan süre", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                 Text("${minutesRemaining / 60}s ${minutesRemaining % 60}dk",
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = c.secondary)
+            }
+        }
+        if (daysLeft != null && daysLeft > 0 && currentNet != null && targetNet != null && targetNet > currentNet) {
+            val netGap = targetNet.toDouble() - currentNet
+            val dailyNetPace = netGap / daysLeft.toDouble()
+            DashboardPanel(modifier = Modifier.fillMaxWidth(), accent = false) {
+                Text("Hedef net temposu", style = MaterialTheme.typography.labelLarge,
+                    color = c.onSurface, fontWeight = FontWeight.Bold)
+                Text("+${Fmt.net(dailyNetPace)} net/gün",
+                    style = MaterialTheme.typography.titleLarge, color = c.primary,
+                    fontWeight = FontWeight.ExtraBold)
+                Text("${Fmt.net(netGap)} net fark · $daysLeft gün. Günlük soru ve çalışma süresi hedeflerini yukarıdaki ayarlarından takip et.",
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
         }
         if (reviewAlertCount > 0) {
@@ -1291,3 +1318,38 @@ private fun ClayProductivityCard() {
     }
 }
 
+
+
+@Composable
+private fun ClayFinalMonthModeCard(
+    daysLeft: Long,
+    exams: List<Exam>,
+    reviewAlertCount: Int,
+    onOpenLearning: (String, String) -> Unit
+) {
+    val c = MaterialTheme.colorScheme
+    val today = java.time.LocalDate.now()
+    val recentExamCount = exams.count { exam ->
+        runCatching {
+            val date = java.time.LocalDate.parse(exam.date)
+            !date.isBefore(today.minusDays(6)) && !date.isAfter(today)
+        }.getOrDefault(false)
+    }
+    DashboardPanel(modifier = Modifier.fillMaxWidth(), accent = true) {
+        Text("SON 30 GÜN · SINAV MODU", style = MaterialTheme.typography.labelLarge,
+            color = c.primary, fontWeight = FontWeight.ExtraBold)
+        Text("YKS'ye $daysLeft gün kaldı", style = MaterialTheme.typography.titleLarge,
+            color = c.onSurface, fontWeight = FontWeight.Bold)
+        Text("Öncelik: süreli deneme → yanlış/boş analizi → hedefli tekrar. Yeni konu yükünü azalt, eksiklerini denemelerden seç.",
+            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Son 7 gün deneme: $recentExamCount", style = MaterialTheme.typography.labelMedium,
+                color = c.onSurface)
+            Text("Bekleyen tekrar: $reviewAlertCount", style = MaterialTheme.typography.labelMedium,
+                color = c.secondary)
+        }
+        TextButton(onClick = { onOpenLearning("TYT", "Genel tekrar") }) {
+            Text("Hata ve tekrar listesine git")
+        }
+    }
+}

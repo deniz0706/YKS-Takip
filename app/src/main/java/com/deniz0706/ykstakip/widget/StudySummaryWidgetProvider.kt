@@ -15,6 +15,9 @@ import com.deniz0706.ykstakip.ui.MainActivity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** Lightweight home-screen snapshot backed by the existing study repository. */
 class StudySummaryWidgetProvider : AppWidgetProvider() {
@@ -70,7 +73,14 @@ class StudySummaryWidgetProvider : AppWidgetProvider() {
             val questions = day?.questionCount ?: 0
             val minutes = day?.studyMinutes ?: 0
             val goal = AppSettings.getDailyGoal(context)
-            val dateLabel = SimpleDateFormat("d MMMM", Locale("tr", "TR")).format(Date())
+            val baseDateLabel = SimpleDateFormat("d MMMM", Locale("tr", "TR")).format(Date())
+            val daysLeft = AppSettings.getExamDateMillis(context)?.let { millis ->
+                runCatching {
+                    val examDate = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+                    ChronoUnit.DAYS.between(java.time.LocalDate.now(), examDate).coerceAtLeast(0)
+                }.getOrNull()
+            }
+            val dateLabel = if (daysLeft != null) "$baseDateLabel · YKS'ye $daysLeft gün" else baseDateLabel
             val timeLabel = if (minutes >= 60) {
                 "${minutes / 60} sa ${minutes % 60} dk çalışma"
             } else "$minutes dk çalışma"
