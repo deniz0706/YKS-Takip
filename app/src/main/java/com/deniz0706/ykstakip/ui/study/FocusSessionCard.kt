@@ -144,7 +144,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             }
             if (!state.stopwatch) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(25, 45, 60, 120).forEach { duration ->
+                    listOf(25, 50, 60, 120).forEach { duration ->
                         FilterChip(selected = duration == state.durationMinutes,
                             enabled = canChangeDuration,
                             onClick = { state = store.chooseDuration(duration); message = null },
