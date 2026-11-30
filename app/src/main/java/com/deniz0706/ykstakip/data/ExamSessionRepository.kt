@@ -130,11 +130,18 @@ class ExamSessionRepository(context: Context) {
             })
             val activeSubjects = segments.filter { it.second > 0L }
                 .map { it.first.substringBefore(" · ").trim() }.toSet()
-            readWrongOutcomeIds().filterKeys { it.substringAfterLast("|") in activeSubjects }
-                .values.flatten().toSet().forEach(learning::markWrong)
+            val activeScope = prefs.getString("wrong_outcome_scope", "").orEmpty()
+            val wrongIds = readWrongOutcomeIds().filter { (key, _) ->
+                key.startsWith("$activeScope|") && key.substringAfterLast("|") in activeSubjects
+            }.values.flatten().toSet()
+            wrongIds.forEach(learning::markWrong)
             prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}").apply()
         }
         return result
+    }
+
+    fun setWrongOutcomeScope(scope: String) {
+        prefs.edit().putString("wrong_outcome_scope", scope).apply()
     }
 
     fun wrongOutcomeIds(subject: String): Set<String> = readWrongOutcomeIds()[subject].orEmpty()

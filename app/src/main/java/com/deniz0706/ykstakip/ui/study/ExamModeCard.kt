@@ -67,6 +67,9 @@ fun ExamModeCard(
         mutableStateOf(selectedSubject?.let(studyLogs::targetMinutes))
     }
     val outcomeStorageKey = selectedSubject?.let { "${curriculumType}|${aytField.name}|$it" }
+    LaunchedEffect(curriculumType, aytField) {
+        repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
+    }
     var wrongIds by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
         mutableStateOf<Set<String>>(outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty())
     }
@@ -154,6 +157,7 @@ fun ExamModeCard(
                 FilterChip(
                     selected = selectedSubject == subject,
                     onClick = {
+                        repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
                         selectedSubject = subject
                         wrongIds = repository.wrongOutcomeIds("${curriculumType}|${aytField.name}|$subject")
                         state = repository.recordSplit(subject)
