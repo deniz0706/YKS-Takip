@@ -758,7 +758,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 }
                 Text(
                     text = if (simulatedExtraNets == null) {
-                        if (currentEstimate.center <= targetRank) "Hedef sıranın içindesin." else "Bu denemede ders bazlı net etkisi hesaplanamadı."
+                        if (currentEstimate.center <= targetRank) "Hedef sıranın içindesin." else "80 ek doğru cevaplık simülasyon sınırında hedefe ulaşılamadı."
                     } else "Bu hedefe ulaşmak için simülasyonda $simulatedExtraNets ek doğru cevap (+1 net) gerekiyor. Her adımda sıralama motoru yeniden çalıştırılır; mevcut deneme verileri değiştirilmez.",
                     style = MaterialTheme.typography.bodySmall,
                     color = c.primary

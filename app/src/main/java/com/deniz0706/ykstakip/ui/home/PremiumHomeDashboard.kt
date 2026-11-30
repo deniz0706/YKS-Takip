@@ -30,6 +30,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -152,6 +153,11 @@ fun PremiumHomeDashboard(
                     recentLabels = all.map { it.date },
                     modifier = Modifier.clayEnter(1)
                 )
+            }
+            if (countdown != null && countdown >= 0L) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ClayNetProjectionCard(exams = all, daysLeft = countdown)
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 PremiumRankingCard(exams = exams, obp = obp)
@@ -363,6 +369,52 @@ private fun ClayExamStrategyCard(exam: Exam) {
                 modifier = Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
                 color = c.secondary)
         }
+    }
+}
+
+
+@Composable
+private fun ClayNetProjectionCard(exams: List<Exam>, daysLeft: Long) {
+    val c = MaterialTheme.colorScheme
+    val projection = remember(exams, daysLeft) {
+        val points = exams.takeLast(5).mapNotNull { exam ->
+            runCatching { java.time.LocalDate.parse(exam.date).toEpochDay() to exam.totalNet }.getOrNull()
+        }
+        if (points.size < 3 || points.map { it.first }.distinct().size < 2) null
+        else {
+            val meanX = points.map { it.first.toDouble() }.average()
+            val meanY = points.map { it.second }.average()
+            val denominator = points.sumOf { (x, _) -> (x - meanX) * (x - meanX) }
+            val slope = if (denominator <= 0.0) 0.0 else
+                points.sumOf { (x, y) -> (x - meanX) * (y - meanY) } / denominator
+            val targetDay = java.time.LocalDate.now().plusDays(daysLeft).toEpochDay().toDouble()
+            val maxNet = exams.lastOrNull()?.totalQuestions?.toDouble() ?: 120.0
+            (meanY + slope * (targetDay - meanX)).coerceIn(0.0, maxNet)
+        }
+    }
+    if (projection == null) return
+    val current = exams.lastOrNull()?.totalNet ?: return
+    DashboardPanel(modifier = Modifier.fillMaxWidth(), accent = true) {
+        Text("YKS günü net projeksiyonu", style = MaterialTheme.typography.titleMedium,
+            color = c.onSurface, fontWeight = FontWeight.Bold)
+        Text("Son 5 denemenin tarihli doğrusal eğilimi · $daysLeft gün",
+            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom) {
+            Column {
+                Text(Fmt.net(projection), style = MaterialTheme.typography.headlineMedium,
+                    color = c.primary, fontWeight = FontWeight.ExtraBold)
+                Text("tahmini net", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            }
+            Text(
+                (if (projection >= current) "+" else "") + Fmt.net(projection - current) + " net",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (projection >= current) c.primary else c.error,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Text("Bu bir eğilim tahminidir; sınav sırası veya garanti sonuç değildir. En az 3 tarihli deneme gerekir.",
+            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
     }
 }
 
@@ -700,6 +752,7 @@ private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
             .mapNotNull { runCatching { java.time.LocalDate.parse(it.date) }.getOrNull() }
             .toSet() + freezeRepository.frozenDates()
     }
+    val frozenDateKeys = remember(frozenToday) { freezeRepository.frozenDates().map { it.toString() }.toSet() }
     val currentStreak = remember(activeDates, today) {
         var cursor = if (today in activeDates) today else today.minusDays(1)
         var count = 0
@@ -824,8 +877,11 @@ private fun ClayWeeklyStudyCard(days: List<StudyDay>, goalMinutes: Int) {
                 val column = index % 7
                 val row = index / 7
                 drawRoundRect(
-                    color = if (date.isAfter(today)) c.onSurface.copy(alpha = 0.035f)
-                    else c.primary.copy(alpha = intensity),
+                    color = when {
+                        date.isAfter(today) -> c.onSurface.copy(alpha = 0.035f)
+                        date.toString() in frozenDateKeys -> c.secondary
+                        else -> c.primary.copy(alpha = intensity)
+                    },
                     topLeft = androidx.compose.ui.geometry.Offset(
                         left + column * (cell + gap), row * (cell + gap)
                     ),
@@ -942,6 +998,7 @@ private fun ClayXpProgressCard(days: List<StudyDay>) {
                         color = c.onSurfaceVariant)
                     TextButton(onClick = {
                         runCatching { com.deniz0706.ykstakip.data.WeeklySummaryShare.share(shareContext, days) }
+                            .onFailure { Toast.makeText(shareContext, "Haftalık özet oluşturulamadı.", Toast.LENGTH_SHORT).show() }
                     }) { Text("Haftalık özeti paylaş") }
                 }
             }

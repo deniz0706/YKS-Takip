@@ -47,13 +47,15 @@ class StreakProtectionWorker(
         try {
             val today = LocalDate.now()
             val days = StudyRepository(applicationContext).getAll().associateBy { it.date }
+            val freezes = StreakFreezeRepository(applicationContext)
             val todayActive = days[today.toString()]?.let {
                 it.questionCount > 0 || it.studyMinutes > 0
             } == true
+            val todayProtected = freezes.isFrozen(today.toString())
             val yesterdayActive = days[today.minusDays(1).toString()]?.let {
                 it.questionCount > 0 || it.studyMinutes > 0
-            } == true
-            if (!todayActive && yesterdayActive && notificationsAllowed()) {
+            } == true || freezes.isFrozen(today.minusDays(1).toString())
+            if (!todayActive && !todayProtected && yesterdayActive && notificationsAllowed()) {
                 createChannel()
                 val intent = Intent(applicationContext, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP

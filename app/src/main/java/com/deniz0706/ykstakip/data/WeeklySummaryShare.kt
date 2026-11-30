@@ -49,7 +49,7 @@ object WeeklySummaryShare {
             "ÇÖZÜLEN SORU" to questions.toString(),
             "ÇALIŞMA SÜRESİ" to "${minutes / 60} sa ${minutes % 60} dk",
             "AKTİF GÜN" to "${activeDays} / 7",
-            "EN VERİMLİ GÜN" to bestLabel
+            "EN YOĞUN GÜN" to bestLabel
         )
         metrics.forEachIndexed { index, item ->
             val top = 410f + index * 190f
