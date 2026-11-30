@@ -71,9 +71,11 @@ fun ExamEntryScreen(
     val learningOutcomes = remember(learningRepository) { learningRepository.outcomes() }
     val wrongSelections = remember(initialExam) {
         mutableStateMapOf<String, Set<String>>().apply {
-            initialExam?.subjects?.forEach {
-                val fieldKey = initialExam.aytField?.name ?: AytField.SAYISAL.name
-                put("${initialExam.type.name}|${fieldKey}|${it.subject}", it.weakTopics.toSet())
+            initialExam?.let { exam ->
+                val fieldKey = exam.aytField?.name ?: AytField.SAYISAL.name
+                exam.subjects.forEach { subject ->
+                    put("${exam.type.name}|${fieldKey}|${subject.subject}", subject.weakTopics.toSet())
+                }
             }
         }
     }
