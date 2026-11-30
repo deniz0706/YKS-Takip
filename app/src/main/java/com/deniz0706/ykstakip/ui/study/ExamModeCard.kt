@@ -184,6 +184,21 @@ fun ExamModeCard(
                     }
                 ) { Text("−5 dk") }
             }
+            if (state.examType == "BRANŞ") {
+                OutlinedButton(
+                    enabled = paceTarget != null && !timerRunning && timerElapsedMs == 0L,
+                    onClick = {
+                        val subject = selectedSubject ?: return@OutlinedButton
+                        val target = paceTarget ?: return@OutlinedButton
+                        state = repository.configure("BRANŞ", target)
+                        state = repository.recordSplit(
+                            if (selectedTopic.isBlank()) subject else "$subject · ${selectedTopic.trim()}"
+                        )
+                        onTimerChanged()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Hedef süreyi zamanlayıcıya uygula") }
+            }
         }
 
         if (recentStudyLogs.isNotEmpty()) {
