@@ -345,6 +345,7 @@ fun YksNavHost(
                     studyViewModel.refresh()
                     refreshLearningData()
                     refreshStudyPlan()
+                    reviewXpRevision++
                     studyGoal = AppSettings.getDailyGoal(appContext)
                     studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     android.widget.Toast.makeText(
