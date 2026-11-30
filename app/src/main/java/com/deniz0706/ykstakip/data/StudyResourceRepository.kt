@@ -13,13 +13,22 @@ data class StudyResource(
     val totalTests: Int,
     val completedTests: Int
 ) {
+    val pageProgress: Float
+        get() = if (totalPages <= 0) 0f
+            else (completedPages.coerceIn(0, totalPages).toFloat() / totalPages).coerceIn(0f, 1f)
+
+    val testProgress: Float
+        get() = if (totalTests <= 0) 0f
+            else (completedTests.coerceIn(0, totalTests).toFloat() / totalTests).coerceIn(0f, 1f)
+
+    /** Each tracked dimension has equal weight; pages no longer drown out test completion. */
     val progress: Float
         get() {
-            val total = totalPages.coerceAtLeast(0) + totalTests.coerceAtLeast(0)
-            if (total == 0) return 0f
-            val done = completedPages.coerceIn(0, totalPages.coerceAtLeast(0)) +
-                completedTests.coerceIn(0, totalTests.coerceAtLeast(0))
-            return (done.toFloat() / total).coerceIn(0f, 1f)
+            val dimensions = buildList {
+                if (totalPages > 0) add(pageProgress)
+                if (totalTests > 0) add(testProgress)
+            }
+            return dimensions.takeIf { it.isNotEmpty() }?.average()?.toFloat()?.coerceIn(0f, 1f) ?: 0f
         }
 }
 

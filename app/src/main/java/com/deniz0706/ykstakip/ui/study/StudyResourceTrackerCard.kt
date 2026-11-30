@@ -66,6 +66,24 @@ fun StudyResourceTrackerCard(modifier: Modifier = Modifier) {
                         progress = resource.progress,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Sayfa %${(resource.pageProgress * 100).toInt()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Test %${(resource.testProgress * 100).toInt()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    LinearProgressIndicator(
+                        progress = resource.pageProgress,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    LinearProgressIndicator(
+                        progress = resource.testProgress,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                     Text(
                         "Sayfa: ${resource.completedPages}/${resource.totalPages} · Test: ${resource.completedTests}/${resource.totalTests}",
                         style = MaterialTheme.typography.bodySmall,
