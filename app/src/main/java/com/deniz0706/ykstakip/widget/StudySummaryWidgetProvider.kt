@@ -10,6 +10,7 @@ import android.widget.RemoteViews
 import com.deniz0706.ykstakip.R
 import com.deniz0706.ykstakip.data.AppSettings
 import com.deniz0706.ykstakip.data.StudyRepository
+import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.ui.MainActivity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -27,15 +28,31 @@ class StudySummaryWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action in setOf(
-                Intent.ACTION_DATE_CHANGED,
-                Intent.ACTION_TIME_CHANGED,
-                Intent.ACTION_TIMEZONE_CHANGED
-            )
-        ) updateAll(context)
+        when (intent.action) {
+            ACTION_ADD_10, ACTION_ADD_25 -> {
+                val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                val repository = StudyRepository(context)
+                val current = repository.get(today)
+                val increment = if (intent.action == ACTION_ADD_10) 10 else 25
+                repository.save(
+                    StudyDay(
+                        date = today,
+                        questionCount = (current?.questionCount ?: 0) + increment,
+                        studyMinutes = current?.studyMinutes ?: 0
+                    )
+                )
+                updateAll(context)
+            }
+            Intent.ACTION_DATE_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> updateAll(context)
+        }
     }
 
     companion object {
+        private const val ACTION_ADD_10 = "com.deniz0706.ykstakip.widget.ADD_10"
+        private const val ACTION_ADD_25 = "com.deniz0706.ykstakip.widget.ADD_25"
+
         fun updateAll(context: Context) {
             val app = context.applicationContext
             val manager = AppWidgetManager.getInstance(app)
@@ -75,6 +92,18 @@ class StudySummaryWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 setOnClickPendingIntent(R.id.widget_root, openApp)
+                val add10 = PendingIntent.getBroadcast(
+                    context, 10, Intent(context, StudySummaryWidgetProvider::class.java)
+                        .setAction(ACTION_ADD_10),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val add25 = PendingIntent.getBroadcast(
+                    context, 25, Intent(context, StudySummaryWidgetProvider::class.java)
+                        .setAction(ACTION_ADD_25),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                setOnClickPendingIntent(R.id.widget_add_10, add10)
+                setOnClickPendingIntent(R.id.widget_add_25, add25)
             }
             manager.updateAppWidget(widgetId, views)
         }
