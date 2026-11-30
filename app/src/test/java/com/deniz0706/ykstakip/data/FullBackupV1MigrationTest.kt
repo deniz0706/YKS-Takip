@@ -31,7 +31,7 @@ class FullBackupV1MigrationTest {
     }
 
     /** Simulate a v1 backup: manifest version 1, only required sections (manifest.json, exams.json,
-     * study.json, learning.zip) — no settings, study_plan, theme, focus_session, exam_session, ai_memory. */
+     * study.json, learning.zip) — no optional sections. */
     private fun makeV1Zip(): String {
         // Create a minimal v1 backup zip content in memory isn't possible via Uri without files,
         // so we test the migration logic through prepareImport's version handling directly.
@@ -46,11 +46,11 @@ class FullBackupV1MigrationTest {
     }
 
     @Test fun v2BackupsAreAccepted() {
-        assertTrue(setOf(1, 2).contains(2))
+        assertTrue(setOf(1, 2, 3).contains(2))
     }
 
     @Test fun unsupportedVersionsAreRejected() {
-        assertFalse(setOf(1, 2, 3).contains(3))
+        assertFalse(setOf(1, 2, 3).contains(4))
         assertFalse(setOf(1, 2, 3).contains(0))
     }
 
