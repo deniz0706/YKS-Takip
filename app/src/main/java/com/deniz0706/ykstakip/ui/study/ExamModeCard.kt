@@ -54,11 +54,11 @@ fun ExamModeCard(
     val studyLogs = remember(context) { StudySessionLogRepository(context) }
     var recentStudyLogs by remember(studyLogs) { mutableStateOf(studyLogs.recent()) }
     var paceTarget by remember(studyLogs) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(timerElapsedMs, state.splits) { recentStudyLogs = studyLogs.recent() }
-    LaunchedEffect(selectedSubject, recentStudyLogs) { paceTarget = selectedSubject?.let(studyLogs::targetMinutes) }
     var aytField by remember { mutableStateOf(AytField.SAYISAL) }
     var selectedSubject by remember(state.examType, aytField) { mutableStateOf(state.splits.lastOrNull()?.label?.substringBefore(" · ")) }
     var selectedTopic by remember(state.examType, aytField) { mutableStateOf(state.splits.lastOrNull()?.label?.substringAfter(" · ", "" ).orEmpty()) }
+    LaunchedEffect(timerElapsedMs, state.splits) { recentStudyLogs = studyLogs.recent() }
+    LaunchedEffect(selectedSubject, recentStudyLogs) { paceTarget = selectedSubject?.let(studyLogs::targetMinutes) }
     val colors = MaterialTheme.colorScheme
 
     val subjects = when (state.examType) {
