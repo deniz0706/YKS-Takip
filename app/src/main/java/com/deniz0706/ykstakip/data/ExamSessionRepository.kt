@@ -3,6 +3,9 @@ package com.deniz0706.ykstakip.data
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.deniz0706.ykstakip.util.ExamSessionMath
 
 /**
@@ -14,6 +17,7 @@ class ExamSessionRepository(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
     private val timer = FocusSessionRepository(app)
+    private val studyLogs = StudySessionLogRepository(app)
 
     data class Split(val label: String, val elapsedMs: Long)
     data class State(
@@ -86,8 +90,39 @@ class ExamSessionRepository(context: Context) {
     }
 
     fun saveToToday(): FocusSessionRepository.SaveResult {
+        val elapsedBeforeSave = timer.snapshot().elapsedMs
+        val markers = readSplits().sortedBy { it.elapsedMs }
+        val segments = mutableListOf<Pair<String, Long>>()
+        var activeLabel: String? = null
+        var cursor = 0L
+        markers.forEach { marker ->
+            if (activeLabel == null || marker.elapsedMs <= cursor) {
+                activeLabel = marker.label
+                cursor = marker.elapsedMs.coerceAtLeast(cursor)
+            } else {
+                segments.add(activeLabel!! to (marker.elapsedMs - cursor))
+                activeLabel = marker.label
+                cursor = marker.elapsedMs
+            }
+        }
+        if (activeLabel != null && elapsedBeforeSave > cursor) {
+            segments.add(activeLabel!! to (elapsedBeforeSave - cursor))
+        }
+
         val result = timer.saveToToday()
         if (result is FocusSessionRepository.SaveResult.Saved) {
+            val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            studyLogs.addAll(segments.mapNotNull { (label, durationMs) ->
+                if (durationMs <= 0L) null else {
+                    val parts = label.split(" · ", limit = 2)
+                    StudySessionLogRepository.Entry(
+                        date = date,
+                        subject = parts.first().trim(),
+                        topic = parts.getOrNull(1)?.trim().orEmpty(),
+                        durationMs = durationMs
+                    )
+                }
+            })
             prefs.edit().putString("splits", "[]").apply()
         }
         return result

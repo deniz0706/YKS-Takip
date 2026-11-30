@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deniz0706.ykstakip.data.ExamSessionRepository
+import com.deniz0706.ykstakip.data.StudySessionLogRepository
 import com.deniz0706.ykstakip.domain.model.AytField
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.SubjectConfigs
@@ -50,6 +51,9 @@ fun ExamModeCard(
     var hours by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes / 60).toString()) }
     var minutes by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes % 60).toString()) }
     var durationError by remember { mutableStateOf<String?>(null) }
+    val studyLogs = remember(context) { StudySessionLogRepository(context) }
+    var recentStudyLogs by remember(studyLogs) { mutableStateOf(studyLogs.recent()) }
+    LaunchedEffect(timerElapsedMs, state.splits) { recentStudyLogs = studyLogs.recent() }
     var aytField by remember { mutableStateOf(AytField.SAYISAL) }
     var selectedSubject by remember(state.examType, aytField) { mutableStateOf<String?>(null) }
     var selectedTopic by remember { mutableStateOf("") }
@@ -150,6 +154,22 @@ fun ExamModeCard(
         state.splits.takeLast(6).forEach { split ->
             Text("${split.label} · ${ExamSessionMath.formatClock(split.elapsedMs / 1000L)}",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+        }
+        if (recentStudyLogs.isNotEmpty()) {
+            Text("ÇALIŞMA GEÇMİŞİ · BRANŞ / KONU",
+                color = colors.secondary, style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold)
+            recentStudyLogs.take(5).forEach { log ->
+                Text(
+                    buildString {
+                        append(log.subject)
+                        if (log.topic.isNotBlank()) append(" · ").append(log.topic)
+                        append(" — ").append(ExamSessionMath.formatClock(log.durationMs / 1000L))
+                        append(" · ").append(log.date)
+                    },
+                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall
+                )
+            }
         }
     }
 
