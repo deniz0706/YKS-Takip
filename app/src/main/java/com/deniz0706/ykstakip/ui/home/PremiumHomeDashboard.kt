@@ -1061,11 +1061,48 @@ private fun ClayXpProgressCard(
         }
         count
     }
-    val league = when {
-        currentTotal >= 2500 -> "Altın"
-        currentTotal >= 1000 -> "Gümüş"
+    // Weekly league is based on the latest rolling 7 days; lifetime league uses every saved study day.
+    val weeklyTier = when {
+        currentTotal >= 30000 -> "Efsane"
+        currentTotal >= 20000 -> "Elmas"
+        currentTotal >= 15000 -> "Platin"
+        currentTotal >= 10000 -> "Altın"
+        currentTotal >= 5000 -> "Gümüş"
         else -> "Bronz"
     }
+    val weeklyFloor = when {
+        currentTotal >= 30000 -> 30000
+        currentTotal >= 20000 -> 20000
+        currentTotal >= 15000 -> 15000
+        currentTotal >= 10000 -> 10000
+        currentTotal >= 5000 -> 5000
+        else -> 0
+    }
+    val weeklyNext = listOf(5000, 10000, 15000, 20000, 30000).firstOrNull { currentTotal < it }
+    val weeklyProgress = if (weeklyNext == null) 1f else
+        ((currentTotal - weeklyFloor).toFloat() / (weeklyNext - weeklyFloor).coerceAtLeast(1)).coerceIn(0f, 1f)
+
+    val lifetimeTier = when {
+        lifetimeXp >= 200000 -> "Efsane"
+        lifetimeXp >= 125000 -> "Usta"
+        lifetimeXp >= 75000 -> "Elmas"
+        lifetimeXp >= 50000 -> "Platin"
+        lifetimeXp >= 25000 -> "Altın"
+        lifetimeXp >= 10000 -> "Gümüş"
+        else -> "Bronz"
+    }
+    val lifetimeFloor = when {
+        lifetimeXp >= 200000 -> 200000
+        lifetimeXp >= 125000 -> 125000
+        lifetimeXp >= 75000 -> 75000
+        lifetimeXp >= 50000 -> 50000
+        lifetimeXp >= 25000 -> 25000
+        lifetimeXp >= 10000 -> 10000
+        else -> 0
+    }
+    val lifetimeNext = listOf(10000, 25000, 50000, 75000, 125000, 200000).firstOrNull { lifetimeXp < it }
+    val lifetimeProgress = if (lifetimeNext == null) 1f else
+        ((lifetimeXp - lifetimeFloor).toFloat() / (lifetimeNext - lifetimeFloor).coerceAtLeast(1)).coerceIn(0f, 1f)
     val levelPreferences = remember(shareContext) {
         shareContext.getSharedPreferences("yks_level_celebration", android.content.Context.MODE_PRIVATE)
     }
@@ -1127,8 +1164,43 @@ private fun ClayXpProgressCard(
                 Text("${lifetimeXp % 1000}/1000 XP", style = MaterialTheme.typography.labelSmall,
                     color = c.onSurfaceVariant)
             }
-            Text("Haftalık XP · $league Lig", style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold, color = c.onSurface)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .background(c.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(15.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("HAFTALIK LİG", style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold, color = c.onSurfaceVariant)
+                    Text(weeklyTier, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold, color = c.primary)
+                    Text("${java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(currentTotal)} XP · son 7 gün",
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    LinearProgressIndicator(progress = { weeklyProgress }, modifier = Modifier.fillMaxWidth().height(5.dp))
+                    Text(weeklyNext?.let { "Sonraki lig: ${java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(it)} XP" }
+                        ?: "En üst haftalık ligdesin.",
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                }
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .background(c.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(15.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("TÜM ZAMANLAR", style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold, color = c.onSurfaceVariant)
+                    Text(lifetimeTier, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold, color = c.tertiary)
+                    Text("${java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(lifetimeXp)} XP · toplam",
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    LinearProgressIndicator(progress = { lifetimeProgress }, modifier = Modifier.fillMaxWidth().height(5.dp),
+                        color = c.tertiary)
+                    Text(lifetimeNext?.let { "Sonraki lig: ${java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(it)} XP" }
+                        ?: "En üst tüm zamanlar ligindesin.",
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                }
+            }
             Text("Haftalık hedef halkaları", style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold, color = c.onSurface)
             val weekQuestions = currentWeek.sumOf { normalized[it]?.questionCount?.coerceAtLeast(0) ?: 0 }
