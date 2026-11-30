@@ -81,7 +81,11 @@ class ExamSessionRepository(context: Context) {
         return snapshot()
     }
 
-    fun start(): State { timer.start(); return snapshot() }
+    fun start(): State {
+        if (readSplits().isEmpty()) recordSplit("Genel Çalışma")
+        timer.start()
+        return snapshot()
+    }
     fun pause(): State { timer.pause(); return snapshot() }
     fun reset(): State {
         timer.discard()

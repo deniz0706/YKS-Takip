@@ -157,7 +157,14 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
-                state = if (state.running) store.pause() else store.start()
+                state = if (state.running) {
+                    if (showExamTimer) examStore.pause() else store.pause()
+                    store.snapshot()
+                } else {
+                    if (showExamTimer) examStore.start() else store.start()
+                    store.snapshot()
+                }
+                examState = examStore.snapshot()
                 message = null; savedSuccessfully = false
             }, enabled = !state.completed && !state.limitReached,
                 shape = RoundedCornerShape(15.dp),
