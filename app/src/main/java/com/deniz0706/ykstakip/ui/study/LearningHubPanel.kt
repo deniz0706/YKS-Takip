@@ -88,6 +88,8 @@ fun LearningHubPanel(
     var expandedOutcomeId by remember { mutableStateOf<String?>(null) }
     var questionSearch by remember { mutableStateOf("") }
     var questionStatus by remember { mutableStateOf("open") }
+    var quizIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var quizIndex by remember { mutableIntStateOf(0) }
     var reviewFilter by remember { mutableStateOf("all") }
 
     val scoped = remember(outcomes, examType, learningField) {
@@ -168,6 +170,14 @@ fun LearningHubPanel(
                 else -> true
             }
         }
+    }
+    val quizQuestions = remember(courseQuestions) {
+        courseQuestions.filter { it.status != QuestionStatus.COZULDU }
+            .sortedWith(compareBy<QuestionCard> { it.dueDate.isBlank() }
+                .thenBy { it.dueDate }.thenBy { it.createdAt })
+    }
+    val currentQuizQuestion = quizIds.getOrNull(quizIndex)?.let { id ->
+        questions.firstOrNull { it.id == id }
     }
     val dueQuestions = remember(questions) {
         questions.filter {
@@ -541,6 +551,15 @@ fun LearningHubPanel(
                             modifier = Modifier.fillMaxWidth(), enabled = courseOutcomes.isNotEmpty()) {
                             Text("+ Soru ekle")
                         }
+                        if (quizQuestions.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(onClick = {
+                                quizIds = quizQuestions.map { it.id }
+                                quizIndex = 0
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Yanlışları tekrar et · ${quizQuestions.size} soru")
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(value = questionSearch, onValueChange = { questionSearch = it },
                             label = { Text("Soru, kaynak veya konu ara") }, singleLine = true,
@@ -567,6 +586,63 @@ fun LearningHubPanel(
                                     if (count > 0) AssistChip(onClick = { questionSearch = reason },
                                         label = { Text("$reason · $count") })
                                 }
+                            }
+                        }
+                    }
+                }
+                if (quizIds.isNotEmpty()) {
+                    item(key = "question-quiz") {
+                        DashboardPanel(Modifier.fillMaxWidth(), accent = true) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("HATA DEFTERİ · QUIZ", color = c.secondary,
+                                    style = MaterialTheme.typography.labelSmall)
+                                TextButton(onClick = { quizIds = emptyList(); quizIndex = 0 }) {
+                                    Text("Bitir")
+                                }
+                            }
+                            if (currentQuizQuestion == null) {
+                                Text("Quiz tamamlandı!", color = c.onSurface,
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text("${quizIds.size} soruluk oturumu bitirdin.",
+                                    color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = { quizIds = emptyList(); quizIndex = 0 },
+                                    modifier = Modifier.fillMaxWidth()) { Text("Soru defterine dön") }
+                            } else {
+                                val linked = available[currentQuizQuestion.outcomeId]
+                                Text("Soru ${quizIndex + 1} / ${quizIds.size}",
+                                    color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                                Text(currentQuizQuestion.title.ifBlank { linked?.title ?: "İsimsiz soru" },
+                                    color = c.onSurface, style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold)
+                                Text(listOfNotNull(linked?.subject, linked?.topic).joinToString(" · "),
+                                    color = c.secondary, style = MaterialTheme.typography.labelMedium)
+                                if (currentQuizQuestion.notes.isNotBlank()) {
+                                    Text(currentQuizQuestion.notes, color = c.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium)
+                                }
+                                if (currentQuizQuestion.errorReason.isNotBlank()) {
+                                    Text("Yanlış nedeni: ${currentQuizQuestion.errorReason}",
+                                        color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Text("Soruyu yeniden çöz. Sonra gerçekten hatırlayıp hatırlamadığını işaretle.",
+                                    color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Spacer(Modifier.height(8.dp))
+                                Button(onClick = {
+                                    onReviewQuestion(currentQuizQuestion.id, true)
+                                    if (quizIndex + 1 >= quizIds.size) {
+                                        quizIds = emptyList(); quizIndex = 0
+                                        actionFeedback = "Quiz tamamlandı. Bildiğin sorular çözüldü olarak işaretlendi."
+                                    } else quizIndex++
+                                }, modifier = Modifier.fillMaxWidth()) { Text("✓ Bildim") }
+                                OutlinedButton(onClick = {
+                                    onReviewQuestion(currentQuizQuestion.id, false)
+                                    if (quizIndex + 1 >= quizIds.size) {
+                                        quizIds = emptyList(); quizIndex = 0
+                                        actionFeedback = "Quiz tamamlandı. Zorlandığın sorular tekrar listesinde kaldı."
+                                    } else quizIndex++
+                                }, modifier = Modifier.fillMaxWidth()) { Text("↻ Bilemedim, tekrar et") }
                             }
                         }
                     }
