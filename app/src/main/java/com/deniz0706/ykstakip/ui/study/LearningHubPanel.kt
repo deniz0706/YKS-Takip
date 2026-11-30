@@ -831,7 +831,7 @@ fun LearningHubPanel(
                     }
                     TextButton(enabled = selectedOutcome != null, onClick = {
                         selectedOutcome?.let {
-                            onCreateQuestion(it.id, title, notes, status)
+                            onCreateQuestion(it.id, title, notes, status, errorReason)
                             createQuestion = false
                             pane = "questions"
                             actionFeedback = "Soru defterine eklendi; istersen sonra fotoğraf iliştirebilirsin."
