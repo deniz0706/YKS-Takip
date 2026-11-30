@@ -40,9 +40,9 @@ class FullBackupV1MigrationTest {
 
     @Test fun v1BackupsAreAcceptedNotRejected() {
         // V1 backups should be treated as migrated, not rejected with "unsupported version"
-        // This is verified by the version check: SUPPORTED_VERSIONS = setOf(1, 2)
-        assertTrue(setOf(1, 2).contains(1))
-        assertTrue(setOf(1, 2).contains(2))
+        // This is verified by the version check: SUPPORTED_VERSIONS = setOf(1, 2, 3)
+        assertTrue(setOf(1, 2, 3).contains(1))
+        assertTrue(setOf(1, 2, 3).contains(2))
     }
 
     @Test fun v2BackupsAreAccepted() {
@@ -50,8 +50,8 @@ class FullBackupV1MigrationTest {
     }
 
     @Test fun unsupportedVersionsAreRejected() {
-        assertFalse(setOf(1, 2).contains(3))
-        assertFalse(setOf(1, 2).contains(0))
+        assertFalse(setOf(1, 2, 3).contains(3))
+        assertFalse(setOf(1, 2, 3).contains(0))
     }
 
     @Test fun v1MigrationSetsMigratedFromV1Flag() {
@@ -87,6 +87,18 @@ class FullBackupV1MigrationTest {
         assertEquals("TYT", exam.examType)
         assertEquals(0, ai.memories.size)
     }
+    @Test fun featurePreferencesRoundTripThroughTheAllowListedBackupSection() {
+        val prefs = context.getSharedPreferences("review_xp_ledger", Context.MODE_PRIVATE)
+        prefs.edit().clear().putInt("2026-11-30", 42).putString("ledger_version", "1").commit()
+        val json = FeaturePrefsBackupManager.exportJson(context)
+        prefs.edit().clear().commit()
+
+        FeaturePrefsBackupManager.importJson(context, json)
+
+        assertEquals(42, prefs.getInt("2026-11-30", 0))
+        assertEquals("1", prefs.getString("ledger_version", null))
+    }
+
     @Test fun prepareImportDoesNotApplySettingsBeforeWholeArchiveIsValidated() {
         AppSettings.setObp(context, 87.5f)
         AppSettings.setDailyGoal(context, 47)
