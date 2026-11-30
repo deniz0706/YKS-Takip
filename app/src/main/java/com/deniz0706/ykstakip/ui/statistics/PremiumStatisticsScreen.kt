@@ -706,6 +706,9 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 singleLine = true
             )
             if (targetRank != null && currentEstimate != null) {
+                if (targetDepartment.isNotBlank()) {
+                    Text("Hedef: $targetDepartment", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                }
                 Text(
                     text = if (approximateExtraNets == null) {
                         if (currentEstimate.center <= targetRank) "Hedef sıranın içindesin." else "Bu denemede ders bazlı net etkisi hesaplanamadı."
