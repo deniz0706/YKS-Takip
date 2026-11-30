@@ -90,7 +90,8 @@ fun PremiumHomeDashboard(
     obp: Double? = null,
     targetTyt: Float? = null,
     targetAyt: Float? = null,
-    daysLeftAyt: Long? = null
+    daysLeftAyt: Long? = null,
+    dailyTaggedErrorQuestDone: Boolean = false
 ) {
     var type by remember { mutableStateOf(ExamType.TYT) }
     val todayDate = remember { java.time.LocalDate.now().toString() }
@@ -201,7 +202,7 @@ fun PremiumHomeDashboard(
                 ClayProductivityCard()
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                ClayXpProgressCard(days = studyDays, dailyQuestionGoal = dailyGoal, dailyStudyGoalMinutes = dailyStudyGoalMinutes)
+                ClayXpProgressCard(days = studyDays, dailyQuestionGoal = dailyGoal, dailyStudyGoalMinutes = dailyStudyGoalMinutes, dailyTaggedErrorQuestDone = dailyTaggedErrorQuestDone)
             }
             if (repeatedWeakTopics.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -975,7 +976,12 @@ private fun ClayRepeatedErrorCard(
 
 /** Offline motivation layer derived from existing StudyDay records. */
 @Composable
-private fun ClayXpProgressCard(days: List<StudyDay>, dailyQuestionGoal: Int?, dailyStudyGoalMinutes: Int) {
+private fun ClayXpProgressCard(
+    days: List<StudyDay>,
+    dailyQuestionGoal: Int?,
+    dailyStudyGoalMinutes: Int,
+    dailyTaggedErrorQuestDone: Boolean
+) {
     val shareContext = LocalContext.current
     val today = java.time.LocalDate.now()
     val normalized = remember(days) {
@@ -983,15 +989,20 @@ private fun ClayXpProgressCard(days: List<StudyDay>, dailyQuestionGoal: Int?, da
             runCatching { java.time.LocalDate.parse(day.date) to day }.getOrNull()
         }.toMap()
     }
-    val xpFor: (StudyDay?) -> Int = { day ->
-        day?.let { it.studyMinutes.coerceAtLeast(0) + it.questionCount.coerceAtLeast(0) } ?: 0
+    val xpFor: (java.time.LocalDate) -> Int = { date ->
+        val day = normalized[date]
+        val base = day?.let { it.studyMinutes.coerceAtLeast(0) + it.questionCount.coerceAtLeast(0) } ?: 0
+        val questionQuestBonus = if ((day?.questionCount ?: 0) >= 40) 20 else 0
+        val focusQuestBonus = if ((day?.studyMinutes ?: 0) >= 30) 20 else 0
+        val taggedQuestBonus = if (date == today && dailyTaggedErrorQuestDone) 20 else 0
+        base + questionQuestBonus + focusQuestBonus + taggedQuestBonus
     }
     val currentWeek = (0L..6L).map { today.minusDays(it) }.reversed()
     val previousWeek = (7L..13L).map { today.minusDays(it) }
-    val weekXp = currentWeek.map { xpFor(normalized[it]) }
+    val weekXp = currentWeek.map { xpFor(it) }
     val currentTotal = weekXp.sum()
-    val previousTotal = previousWeek.sumOf { xpFor(normalized[it]) }
-    val lifetimeXp = days.sumOf { xpFor(it) }
+    val previousTotal = previousWeek.sumOf { xpFor(it) }
+    val lifetimeXp = normalized.keys.sumOf { xpFor(it) }
     val level = lifetimeXp / 1000 + 1
     val nextLevelProgress = (lifetimeXp % 1000) / 1000f
     val monthDays = (0L..29L).map { today.minusDays(it) }
@@ -1012,6 +1023,21 @@ private fun ClayXpProgressCard(days: List<StudyDay>, dailyQuestionGoal: Int?, da
         currentTotal >= 1000 -> "Gümüş"
         else -> "Bronz"
     }
+    val levelPreferences = remember(shareContext) {
+        shareContext.getSharedPreferences("yks_level_celebration", android.content.Context.MODE_PRIVATE)
+    }
+    var levelUpVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(level) {
+        val previousLevel = levelPreferences.getInt("last_seen_level", level)
+        if (level > previousLevel) {
+            levelUpVisible = true
+            levelPreferences.edit().putInt("last_seen_level", level).apply()
+            kotlinx.coroutines.delay(2400L)
+            levelUpVisible = false
+        } else {
+            levelPreferences.edit().putInt("last_seen_level", level).apply()
+        }
+    }
     val c = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1020,6 +1046,16 @@ private fun ClayXpProgressCard(days: List<StudyDay>, dailyQuestionGoal: Int?, da
         tonalElevation = 2.dp
     ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AnimatedVisibility(visible = levelUpVisible) {
+                Surface(shape = RoundedCornerShape(14.dp), color = c.primaryContainer) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Text("🎉 SEVİYE ATLADIN · SEVİYE $level",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = c.onPrimaryContainer, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
                 Column {
