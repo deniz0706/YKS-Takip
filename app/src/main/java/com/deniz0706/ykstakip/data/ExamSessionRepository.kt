@@ -18,6 +18,7 @@ class ExamSessionRepository(context: Context) {
     private val prefs = app.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
     private val timer = FocusSessionRepository(app)
     private val studyLogs = StudySessionLogRepository(app)
+    private val learning = LearningRepository(app)
 
     data class Split(val label: String, val elapsedMs: Long)
     data class State(
@@ -135,6 +136,29 @@ class ExamSessionRepository(context: Context) {
         }
         return result
     }
+
+    fun wrongOutcomeIds(subject: String): Set<String> = readWrongOutcomeIds()[subject].orEmpty()
+
+    fun setWrongOutcomeIds(subject: String, ids: Set<String>) {
+        require(subject.isNotBlank())
+        val all = readWrongOutcomeIds().toMutableMap()
+        if (ids.isEmpty()) all.remove(subject) else all[subject] = ids
+        val json = JSONObject()
+        all.forEach { (key, values) -> json.put(key, JSONArray(values.toList())) }
+        prefs.edit().putString("wrong_outcomes", json.toString()).apply()
+    }
+
+    private fun readWrongOutcomeIds(): Map<String, Set<String>> = try {
+        val json = JSONObject(prefs.getString("wrong_outcomes", "{}") ?: "{}")
+        val result = mutableMapOf<String, Set<String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val array = json.optJSONArray(key) ?: JSONArray()
+            result[key] = (0 until array.length()).map { array.getString(it) }.toSet()
+        }
+        result
+    } catch (_: Exception) { emptyMap() }
 
     fun recordSplit(label: String): State {
         require(label.isNotBlank())

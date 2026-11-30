@@ -111,7 +111,10 @@ fun ExamModeCard(
                 listOf("TYT", "AYT").forEach { type ->
                     FilterChip(
                         selected = branchCurriculum == type,
-                        onClick = { branchCurriculum = type; selectedSubject = null; wrongIds = emptySet() },
+                        onClick = {
+                            selectedSubject?.let { repository.setWrongOutcomeIds(it, emptySet()) }
+                            branchCurriculum = type; selectedSubject = null; wrongIds = emptySet()
+                        },
                         enabled = !timerRunning && timerElapsedMs == 0L,
                         label = { Text(type) }, colors = chipColors,
                         modifier = Modifier.weight(1f)
@@ -129,7 +132,10 @@ fun ExamModeCard(
                 ).forEach { (field, label) ->
                     FilterChip(
                         selected = aytField == field,
-                        onClick = { aytField = field; selectedSubject = null; wrongIds = emptySet() },
+                        onClick = {
+                            selectedSubject?.let { repository.setWrongOutcomeIds(it, emptySet()) }
+                            aytField = field; selectedSubject = null; wrongIds = emptySet()
+                        },
                         enabled = !timerRunning && timerElapsedMs == 0L,
                         label = { Text(label) }, colors = chipColors
                     )
