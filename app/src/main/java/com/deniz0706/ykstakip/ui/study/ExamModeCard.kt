@@ -67,7 +67,6 @@ fun ExamModeCard(
     var selectedSubject by remember(state.examType, aytField, branchCurriculum) {
         mutableStateOf(state.splits.lastOrNull()?.label?.substringBefore(" · "))
     }
-    var recentStudyLogs by remember(studyLogs) { mutableStateOf(studyLogs.recent()) }
     var paceTarget by remember(studyLogs, selectedSubject) {
         mutableStateOf(selectedSubject?.let(studyLogs::targetMinutes))
     }
@@ -79,7 +78,6 @@ fun ExamModeCard(
         mutableStateOf<Set<String>>(outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty())
     }
     LaunchedEffect(timerElapsedMs) {
-        recentStudyLogs = studyLogs.recent()
         if (timerElapsedMs == 0L) wrongIds = outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty()
     }
     val colors = MaterialTheme.colorScheme

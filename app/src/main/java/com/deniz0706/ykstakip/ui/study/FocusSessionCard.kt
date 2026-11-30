@@ -103,18 +103,18 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(when {
-                    state.completed -> "Süre tamamlandı. Çalışmanı günlüğe ekleyebilirsin."
-                    state.limitReached -> "24 saatlik günlük üst sınıra ulaştın. Seansı kaydet."
+                    state.completed -> "Süre doldu."
+                    state.limitReached -> "Günlük çalışma sınırına ulaşıldı."
                     showExamTimer && (state.running || state.elapsedMs > 0L) &&
                         (state.stopwatch || state.durationMinutes != examState.durationMinutes) ->
-                        "Açık oturumun süre ayarı korunuyor; sınav süresi sonraki oturumda uygulanır."
-                    state.running && showExamTimer -> "Sınav süresi devam ediyor."
-                    state.running && state.stopwatch -> "Kronometre sürüyor; süre sınırına takılmaz."
-                    state.running -> "Geri sayım çalışıyor; başka sayfaya geçsen de süre korunur."
-                    state.elapsedMs > 0L -> "Duraklatıldı. Kaldığın yerden devam et veya kaydet."
-                    showExamTimer -> "Sınav türünü seç, ardından aynı kronometreyi başlat."
-                    state.stopwatch -> "Süresiz kronometreyi başlat."
-                    else -> "Geri sayım süresini seç ve odak seansını başlat."
+                        "Açık oturumun ayarı korunuyor."
+                    state.running && showExamTimer -> "Sınav sayacı çalışıyor."
+                    state.running && state.stopwatch -> "Kronometre çalışıyor."
+                    state.running -> "Geri sayım çalışıyor."
+                    state.elapsedMs > 0L -> "Duraklatıldı."
+                    showExamTimer -> "Sınav türünü ve branşı seç."
+                    state.stopwatch -> "Süresiz kronometre."
+                    else -> "Süreyi seç ve başlat."
                 }, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.width(8.dp))
@@ -158,8 +158,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
-                Text("Hedef süre yok. Kronometre 60 veya 120 dakikada durmaz; " +
-                    "yalnızca 24 saatlik günlük güvenlik sınırı vardır.",
+                Text("Süresiz sayaç; durdurana kadar çalışır.",
                     color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -233,8 +232,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             color = if (savedSuccessfully) colors.primary else colors.error,
             style = MaterialTheme.typography.bodySmall)
         if (state.elapsedMs == 0L) {
-            Text("Kaydettiğin süre bugünkü çalışma toplamına eklenir. Tam dakikaya ulaşmayan saniyeler " +
-                "aynı günkü sonraki seansa aktarılır.",
+            Text("Kaydedilen süre bugünkü çalışma günlüğüne eklenir.",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
     }
