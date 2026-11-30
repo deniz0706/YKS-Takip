@@ -39,10 +39,13 @@ fun PomodoroBreakCard(date: String, modifier: Modifier = Modifier) {
     val owner = LocalLifecycleOwner.current
 
     LaunchedEffect(date) {
-        if (repository.finishIfElapsed(date)) {
-            message = "Mola tamamlandı. Yeni odak turuna hazırsın."
+        while (true) {
+            if (repository.finishIfElapsed(date)) {
+                message = "Mola tamamlandı. Yeni odak turuna hazırsın."
+            }
+            state = repository.snapshot(date)
+            delay(1000L)
         }
-        state = repository.snapshot(date)
     }
     DisposableEffect(owner, date, repository) {
         val observer = LifecycleEventObserver { _, event ->
@@ -55,15 +58,6 @@ fun PomodoroBreakCard(date: String, modifier: Modifier = Modifier) {
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(date, state.running) {
-        while (state.running) {
-            delay(1000L)
-            val finished = repository.finishIfElapsed(date)
-            state = repository.snapshot(date)
-            if (finished) message = "Mola tamamlandı. Yeni odak turuna hazırsın."
-        }
     }
 
     val colors = MaterialTheme.colorScheme
