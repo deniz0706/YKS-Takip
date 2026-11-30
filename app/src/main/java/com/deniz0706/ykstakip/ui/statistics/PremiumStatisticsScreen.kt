@@ -601,6 +601,16 @@ private data class RankingChartPoint(
 /** Ranking estimate and interactive historical trend, driven by the calibrated ranking engine. */
 @Composable
 fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
+    val backupContext = androidx.compose.ui.platform.LocalContext.current
+    val backupRepository = remember(backupContext) {
+        com.deniz0706.ykstakip.data.BackupTargetRepository(backupContext)
+    }
+    var backupTargets by remember(backupRepository) {
+        mutableStateOf(backupRepository.getAll())
+    }
+    var backupName by remember { mutableStateOf("") }
+    var backupRankText by remember { mutableStateOf("") }
+
     val c = MaterialTheme.colorScheme
     var selectedMode by remember { mutableStateOf("SAY") }
     var targetDepartment by remember { mutableStateOf("") }
@@ -708,6 +718,20 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             if (rank <= targetRank) added else null
         }
     }
+    val backupGaps = remember(backupTargets, tytEstimate, sayEstimate, latestTyt, latestSay, obp) {
+        backupTargets.associate { target ->
+            val estimate = if (target.mode == "TYT") tytEstimate else sayEstimate
+            target.id to if (estimate == null || obp == null) null else
+                simulateAdditionalCorrectAnswers(
+                    targetRank = target.targetRank,
+                    mode = target.mode,
+                    currentRank = estimate.center,
+                    latestTyt = latestTyt,
+                    latestAyt = latestSay,
+                    obp = obp
+                )
+        }
+    }
     val chartPoints = remember(history, currentEstimate, selectedMode, latestTyt, latestSay) {
         val currentDate = if (selectedMode == "TYT") latestTyt?.date else latestSay?.date
         if (currentEstimate != null && currentDate != null &&
@@ -766,6 +790,71 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             } else {
                 Text("Hedef sıranı gir; mevcut tahmininle aradaki farkı hesaplayalım.",
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            }
+            Text("Yedek hedef listesi · en fazla 3", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = backupName,
+                    onValueChange = { backupName = it.take(42) },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Alternatif bölüm") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = backupRankText,
+                    onValueChange = { backupRankText = it.filter(Char::isDigit).take(8) },
+                    modifier = Modifier.width(118.dp),
+                    label = { Text("Hedef sıra") },
+                    singleLine = true
+                )
+            }
+            TextButton(
+                enabled = backupName.isNotBlank() && (backupRankText.toIntOrNull() ?: 0) > 0 &&
+                    backupTargets.size < com.deniz0706.ykstakip.data.BackupTargetRepository.MAX_TARGETS,
+                onClick = {
+                    backupRepository.save(
+                        com.deniz0706.ykstakip.data.BackupTarget(
+                            id = System.currentTimeMillis(),
+                            name = backupName.trim(),
+                            targetRank = backupRankText.toInt(),
+                            mode = selectedMode
+                        )
+                    )
+                    backupTargets = backupRepository.getAll()
+                    backupName = ""
+                    backupRankText = ""
+                }
+            ) { Text("Yedek hedef ekle · $selectedMode") }
+            backupTargets.forEach { target ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(target.name, style = MaterialTheme.typography.bodyMedium,
+                            color = c.onSurface, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${target.mode} · hedef sıra %s".format(
+                                java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(target.targetRank)
+                            ),
+                            style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant
+                        )
+                        val gap = backupGaps[target.id]
+                        Text(
+                            when {
+                                (if (target.mode == "TYT") tytEstimate else sayEstimate) == null ->
+                                    "Bu hedef türü için gerekli deneme verisi eksik."
+                                gap == 0 -> "Bu hedef aralığındasın."
+                                gap != null -> "Yaklaşık $gap ek doğru cevap gerekiyor."
+                                else -> "80 ek doğru cevaplık simülasyon sınırında hedefe ulaşılamadı."
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = c.primary
+                        )
+                    }
+                    TextButton(onClick = {
+                        backupRepository.delete(target.id)
+                        backupTargets = backupRepository.getAll()
+                    }) { Text("Sil") }
+                }
             }
             if (oneNetImpacts.isNotEmpty()) {
                 Text("Ders bazında +1 net önceliği", style = MaterialTheme.typography.labelLarge, color = c.onSurface)
