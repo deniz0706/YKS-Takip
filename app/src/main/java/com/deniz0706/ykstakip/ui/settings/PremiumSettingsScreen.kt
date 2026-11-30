@@ -92,6 +92,44 @@ fun PremiumSettingsScreen(
             )
         }
 
+        // Keep full backup actions near the top; users should not have to hunt
+        // through the legacy JSON tools to restore a complete ZIP archive.
+        item {
+            PremiumSettingsCard(
+                title = "Tam yedek · ZIP",
+                subtitle = "Denemeler, çalışma geçmişi, soru fotoğrafları ve uygulama verileri.",
+                colorScheme = c
+            ) {
+                Text(
+                    "Başka cihazdan veya önceki kurulumdan aldığın .zip yedeğini buradan geri yükle.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                PremiumActionButton(
+                    label = "ZIP yedeğini içe aktar",
+                    onClick = onImportFullBackup,
+                    enabled = !fullBackupBusy,
+                    accent = c.primary,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                PremiumOutlinedActionButton(
+                    label = "Yeni tam yedek oluştur",
+                    onClick = onExportFullBackup,
+                    enabled = !fullBackupBusy,
+                    accent = c.primary,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (fullBackupBusy) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Yedek işleniyor…", style = MaterialTheme.typography.labelSmall,
+                        color = c.onSurfaceVariant)
+                }
+            }
+        }
+
         // Appearance section
         item {
             PremiumSettingsCard(
@@ -641,38 +679,6 @@ private fun PremiumDataRow(
         PremiumOutlinedActionButton(
             label = "Ayarlar JSON yedeğini içe aktar",
             onClick = onImportSettingsJson,
-            accent = c.primary,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-        androidx.compose.material3.HorizontalDivider(color = c.outlineVariant)
-        Spacer(modifier = Modifier.height(16.dp))
-        // Full backup section
-        Text(
-            text = "Tam Yedek · ZIP",
-            style = MaterialTheme.typography.titleMedium,
-            color = c.onSurface,
-            fontWeight = FontWeight.SemiBold
-        )
-        Text(
-            text = "Tüm verileri tek ZIP dosyasından geri yükle. Aşağıdaki içe aktarma düğmesi cihazındaki .zip dosyasını seçer.",
-            style = MaterialTheme.typography.bodySmall,
-            color = c.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        PremiumActionButton(
-            label = "Tüm verileri yedekle · ZIP",
-            onClick = onExportFullBackup,
-            enabled = !fullBackupBusy,
-            accent = c.primary,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        PremiumOutlinedActionButton(
-            label = "ZIP yedeğini içe aktar",
-            onClick = onImportFullBackup,
-            enabled = !fullBackupBusy,
             accent = c.primary,
             modifier = Modifier.fillMaxWidth()
         )

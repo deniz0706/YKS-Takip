@@ -1036,7 +1036,7 @@ fun YksNavHost(
                     exportFullLauncher.launch("yks-full-backup.zip")
                 },
                 onImportFullBackup = {
-                    importFullLauncher.launch(arrayOf("application/zip"))
+                    importFullLauncher.launch(arrayOf("*/*"))
                 },
                 colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
             )
