@@ -153,7 +153,8 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
             exams.forEach { exam ->
                 queries.insertExam(
                     exam.id, exam.title, exam.date, exam.type.name,
-                    exam.aytField?.name, exam.notes, exam.publisher
+                    exam.aytField?.name, exam.notes, exam.publisher,
+                    if (exam.isBranchExam) 1L else 0L
                 )
                 exam.subjects.forEach { subject ->
                     queries.insertExamSubjects(exam.id, subject.subject, subject.correct.toLong(), subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong())
