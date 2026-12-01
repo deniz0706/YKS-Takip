@@ -772,14 +772,16 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     var backupTargets by remember(backupRepository) {
         mutableStateOf(backupRepository.getAll())
     }
-    var backupName by remember { mutableStateOf("") }
-    var backupRankText by remember { mutableStateOf("") }
-
     val c = MaterialTheme.colorScheme
-    var selectedMode by remember { mutableStateOf("SAY") }
-    var targetDepartment by remember { mutableStateOf("") }
-    var targetRankText by remember { mutableStateOf("") }
+    var selectedMode by remember(backupRepository) { mutableStateOf(backupRepository.selectedMode()) }
+    var targetDepartment by remember(backupRepository, selectedMode) {
+        mutableStateOf(backupRepository.primaryTarget(selectedMode)?.name.orEmpty())
+    }
+    var targetRankText by remember(backupRepository, selectedMode) {
+        mutableStateOf(backupRepository.primaryTarget(selectedMode)?.targetRank?.toString().orEmpty())
+    }
     var showYokAtlasPicker by remember { mutableStateOf(false) }
+    var showBackupYokAtlasPicker by remember { mutableStateOf(false) }
     val tytExams = remember(exams) { exams.filter { !it.isBranchExam && it.type == ExamType.TYT }.sortedBy { it.date } }
     val sayExams = remember(exams) {
         exams.filter { !it.isBranchExam && it.type == ExamType.AYT && it.aytField == AytField.SAYISAL }.sortedBy { it.date }
@@ -810,9 +812,14 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             }
         }
     }
-    val currentEstimate = if (selectedMode == "TYT") tytEstimate else sayEstimate
+    val currentEstimate = when (selectedMode) {
+        "TYT" -> tytEstimate
+        "SAY" -> sayEstimate
+        else -> null
+    }
     val targetRank = targetRankText.filter(Char::isDigit).toIntOrNull()?.takeIf { it > 0 }
     val oneNetImpacts = remember(latestTyt, latestSay, obp, selectedMode) {
+        if (selectedMode !in setOf("TYT", "SAY")) return@remember emptyList()
         val activeExam = if (selectedMode == "TYT") latestTyt else latestSay
         if (activeExam == null || obp == null) emptyList() else activeExam.subjects.mapNotNull { subject ->
             if (subject.correct + subject.wrong >= subject.questionCount) return@mapNotNull null
@@ -844,7 +851,11 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     }
     val backupGaps = remember(backupTargets, tytEstimate, sayEstimate, latestTyt, latestSay, obp) {
         backupTargets.associate { target ->
-            val estimate = if (target.mode == "TYT") tytEstimate else sayEstimate
+            val estimate = when (target.mode) {
+                "TYT" -> tytEstimate
+                "SAY" -> sayEstimate
+                else -> null
+            }
             target.id to if (estimate == null || obp == null) null else
                 simulateAdditionalCorrectAnswers(
                     targetRank = target.targetRank,
@@ -936,40 +947,14 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
             Text("Yedek hedef listesi · en fazla 3", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = backupName,
-                    onValueChange = { backupName = it.take(42) },
-                    modifier = Modifier.weight(1f),
-                    label = { Text("Alternatif bölüm") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = backupRankText,
-                    onValueChange = { backupRankText = it.filter(Char::isDigit).take(8) },
-                    modifier = Modifier.width(118.dp),
-                    label = { Text("Hedef sıra") },
-                    singleLine = true
-                )
-            }
             TextButton(
-                enabled = backupName.isNotBlank() && (backupRankText.toIntOrNull() ?: 0) > 0 &&
-                    backupTargets.size < com.deniz0706.ykstakip.data.BackupTargetRepository.MAX_TARGETS,
-                onClick = {
-                    backupRepository.save(
-                        com.deniz0706.ykstakip.data.BackupTarget(
-                            id = System.currentTimeMillis(),
-                            name = backupName.trim(),
-                            targetRank = backupRankText.toInt(),
-                            mode = selectedMode
-                        )
-                    )
-                    backupTargets = backupRepository.getAll()
-                    backupName = ""
-                    backupRankText = ""
-                }
-            ) { Text("Yedek hedef ekle · $selectedMode") }
+                enabled = backupTargets.size < com.deniz0706.ykstakip.data.BackupTargetRepository.MAX_TARGETS,
+                onClick = { showBackupYokAtlasPicker = true },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("YÖK Atlas'tan yedek hedef seç · $selectedMode") }
+            if (backupTargets.size >= com.deniz0706.ykstakip.data.BackupTargetRepository.MAX_TARGETS) {
+                Text("En fazla 3 yedek hedef kaydedebilirsin.", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            }
             backupTargets.forEach { target ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
@@ -985,6 +970,8 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                         val gap = backupGaps[target.id]
                         Text(
                             when {
+                                target.mode !in setOf("TYT", "SAY") ->
+                                    "Bu puan türü için hedef kaydedildi; sıralama simülasyonu henüz desteklenmiyor."
                                 (if (target.mode == "TYT") tytEstimate else sayEstimate) == null ->
                                     "Bu hedef türü için gerekli deneme verisi eksik."
                                 gap == 0 -> "Bu hedef aralığındasın."
@@ -1024,21 +1011,84 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     onSelected = { program ->
                         targetDepartment = program.displayName
                         targetRankText = program.baseRank?.toString().orEmpty()
+                        backupRepository.savePrimaryTarget(
+                            com.deniz0706.ykstakip.data.SavedRankingTarget(
+                                name = program.displayName,
+                                targetRank = program.baseRank,
+                                mode = selectedMode
+                            )
+                        )
                         showYokAtlasPicker = false
                     }
                 )
             }
+            if (showBackupYokAtlasPicker) {
+                YokAtlasProgramPickerDialog(
+                    scoreType = selectedMode,
+                    onDismiss = { showBackupYokAtlasPicker = false },
+                    onSelected = { program ->
+                        val rank = program.baseRank
+                        if (rank != null && rank > 0) {
+                            backupRepository.save(
+                                com.deniz0706.ykstakip.data.BackupTarget(
+                                    id = System.currentTimeMillis(),
+                                    name = program.displayName,
+                                    targetRank = rank,
+                                    mode = selectedMode
+                                )
+                            )
+                            backupTargets = backupRepository.getAll()
+                        } else {
+                            android.widget.Toast.makeText(
+                                backupContext,
+                                "Bu program için YÖK Atlas'ta kullanılabilir taban sırası yok.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        showBackupYokAtlasPicker = false
+                    }
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = selectedMode == "TYT", onClick = { selectedMode = "TYT"; targetDepartment = ""; targetRankText = "" }, label = { Text("TYT") })
-                FilterChip(selected = selectedMode == "SAY", onClick = { selectedMode = "SAY"; targetDepartment = ""; targetRankText = "" }, label = { Text("Sayısal") })
+                listOf(
+                    "TYT" to "TYT",
+                    "SAY" to "Sayısal",
+                    "EA" to "Eşit Ağırlık",
+                    "SÖZ" to "Sözel",
+                    "DİL" to "Dil"
+                ).forEach { (mode, label) ->
+                    FilterChip(
+                        selected = selectedMode == mode,
+                        onClick = {
+                            selectedMode = mode
+                            backupRepository.setSelectedMode(mode)
+                        },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            if (selectedMode in setOf("EA", "SÖZ", "DİL")) {
+                Text(
+                    if (selectedMode == "DİL")
+                        "Dil programları YÖK Atlas'tan seçilebilir. YDT deneme kaydı olmadığı için sıralama simülasyonu henüz hesaplanmıyor."
+                    else
+                        "Bu puan türü için YÖK Atlas hedefi kaydedilebilir; mevcut sıralama motoru yalnızca TYT ve Sayısal için kalibre edildiğinden tahmin gösterilmiyor.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.tertiary
+                )
             }
             if (obp == null || obp !in 0.0..100.0) {
                 Text("Sıralama tahmini için Ayarlar bölümüne geçip OBP değerini gir.", color = c.error,
                     style = MaterialTheme.typography.bodyMedium)
             } else if (currentEstimate == null) {
                 Text(
-                    if (selectedMode == "TYT") "TYT denemesi eklediğinde tahmini sıralaman burada görünecek."
-                    else "Sayısal sıralama için hem TYT hem Sayısal AYT denemesi gerekli.",
+                    when (selectedMode) {
+                        "TYT" -> "TYT denemesi eklediğinde tahmini sıralaman burada görünecek."
+                        "SAY" -> "Sayısal sıralama için hem TYT hem Sayısal AYT denemesi gerekli."
+                        "EA" -> "Eşit Ağırlık sıralama tahmini henüz kalibre edilmedi."
+                        "SÖZ" -> "Sözel sıralama tahmini henüz kalibre edilmedi."
+                        else -> "Dil sıralaması için YDT deneme kaydı ve ayrı bir tahmin modeli gerekli."
+                    },
                     color = c.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
