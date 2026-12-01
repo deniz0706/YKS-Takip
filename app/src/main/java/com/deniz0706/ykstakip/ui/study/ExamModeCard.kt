@@ -247,9 +247,12 @@ fun ExamModeCard(
                 selectedIds = correctIds,
                 selectedReasons = emptyMap(),
                 onSelectionChanged = { selected ->
-                    correctIds = selected
                     val key = "${curriculumType}|${aytField.name}|${selectedSubject}"
+                    correctIds = selected
+                    val remainingWrong = wrongIds - selected
+                    wrongIds = remainingWrong
                     repository.setCorrectOutcomeIds(key, selected)
+                    repository.setWrongOutcomeIds(key, remainingWrong)
                 },
                 onReasonChanged = { _, _ -> },
                 selectionTitle = "Doğru kazanımları seç",
@@ -269,8 +272,11 @@ fun ExamModeCard(
                 selectedIds = wrongIds,
                 selectedReasons = wrongReasons,
                 onSelectionChanged = { selected ->
-                    wrongIds = selected
                     val key = "${curriculumType}|${aytField.name}|${selectedSubject}"
+                    wrongIds = selected
+                    val remainingCorrect = correctIds - selected
+                    correctIds = remainingCorrect
+                    repository.setCorrectOutcomeIds(key, remainingCorrect)
                     wrongReasons = wrongReasons.filterKeys { it in selected } +
                         selected.filterNot { it in wrongReasons }.associateWith { "BILGI" }
                     repository.setWrongOutcomeIds(key, selected)
