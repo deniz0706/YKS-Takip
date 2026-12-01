@@ -5,12 +5,12 @@ selectExamById:
 SELECT * FROM exams WHERE id = ?;
 
 insertExam:
-INSERT INTO exams (id, title, date, type, ayt_field, notes, publisher)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO exams (id, title, date, type, ayt_field, notes, publisher, is_branch_exam)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 updateExam:
 UPDATE exams
-SET title = ?, date = ?, type = ?, ayt_field = ?, notes = ?, publisher = ?
+SET title = ?, date = ?, type = ?, ayt_field = ?, notes = ?, publisher = ?, is_branch_exam = ?
 WHERE id = ?;
 
 deleteAllExamSubjects:
