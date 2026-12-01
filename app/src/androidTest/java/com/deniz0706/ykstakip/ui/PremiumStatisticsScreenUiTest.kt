@@ -48,7 +48,7 @@ class PremiumStatisticsScreenUiTest {
 
         composeRule.onNodeWithText("Genel Deneme").performScrollTo().assertExists()
         composeRule.onNodeWithText("Branş denemeleri").performScrollTo().assertExists()
-        composeRule.onAllNodesWithText("Matematik").onFirst().performScrollTo().assertExists()
+        composeRule.onNodeWithText("TYT · Matematik").performScrollTo().assertExists()
     }
 
 }
