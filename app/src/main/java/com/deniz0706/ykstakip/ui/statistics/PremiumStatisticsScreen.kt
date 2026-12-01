@@ -85,8 +85,10 @@ fun PremiumStatisticsScreen(
         "30" -> 30
         else -> Int.MAX_VALUE
     }
-    val tytExams = exams.filter { it.type.label == "TYT" }.sortedBy { it.date }
-    val aytExams = exams.filter { it.type.label == "AYT" }.sortedBy { it.date }
+    val fullExams = exams.filterNot { it.isBranchExam }
+    val branchExams = exams.filter { it.isBranchExam }.sortedBy { it.date }
+    val tytExams = fullExams.filter { it.type.label == "TYT" }.sortedBy { it.date }
+    val aytExams = fullExams.filter { it.type.label == "AYT" }.sortedBy { it.date }
 
     val tytAverage = remember(tytExams) {
         if (tytExams.isNotEmpty()) tytExams.map { it.totalNet }.average() else 0.0
@@ -125,6 +127,10 @@ fun PremiumStatisticsScreen(
             )
         }
 
+        item {
+            BranchExamStatisticsCard(exams = branchExams)
+        }
+
         item { Spacer(modifier = Modifier.height(YksTokens.Space.md)) }
 
         // Targets section
@@ -137,7 +143,7 @@ fun PremiumStatisticsScreen(
             )
         }
 
-        item { PremiumRankingCard(exams = exams, obp = obp) }
+        item { PremiumRankingCard(exams = fullExams, obp = obp) }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -156,7 +162,7 @@ fun PremiumStatisticsScreen(
 
         item {
             PremiumIntelligenceCard(
-                exams = exams,
+                exams = fullExams,
                 window = selectedWindow
             )
         }
@@ -166,7 +172,7 @@ fun PremiumStatisticsScreen(
         // Selectable head-to-head exam comparison.
         item {
             ExamComparisonPanel(
-                exams = exams.sortedBy { it.date },
+                exams = fullExams.sortedBy { it.date },
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -392,6 +398,58 @@ private fun PremiumProgressTile(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun BranchExamStatisticsCard(exams: List<Exam>) {
+    val c = MaterialTheme.colorScheme
+    var selectedSubject by remember(exams) {
+        mutableStateOf(exams.flatMap { it.subjects }.map { it.subject }.distinct().sorted().firstOrNull().orEmpty())
+    }
+    val subjects = remember(exams) { exams.flatMap { it.subjects }.map { it.subject }.distinct().sorted() }
+    val selected = remember(exams, selectedSubject) {
+        exams.filter { exam -> exam.subjects.any { it.subject == selectedSubject } }.sortedBy { it.date }
+    }
+    val average = if (selected.isEmpty()) 0.0 else selected.map { it.totalNet }.average()
+    val best = selected.maxOfOrNull { it.totalNet }
+    Card(
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
+        shape = RoundedCornerShape(YksTokens.Shape.panel),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Column(Modifier.padding(YksTokens.Space.cardContent), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Branş denemeleri", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            Text("${exams.size} kayıt · TYT/AYT genel denemelerinden bağımsız", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            if (exams.isEmpty()) {
+                Text("Henüz branş denemesi kaydetmedin. Yeni deneme eklerken “Branş denemesi” seçeneğini kullanabilirsin.",
+                    style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            } else {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    subjects.forEach { subject ->
+                        FilterChip(selected = selectedSubject == subject, onClick = { selectedSubject = subject }, label = { Text(subject) })
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Ortalama", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text(Fmt.net(average), style = MaterialTheme.typography.titleLarge, color = c.primary, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("En iyi", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text(Fmt.net(best), style = MaterialTheme.typography.titleLarge, color = c.secondary, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Deneme", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text(selected.size.toString(), style = MaterialTheme.typography.titleLarge, color = c.tertiary, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (selected.size >= 2) PremiumStatisticsTrendChart(selected)
+                selected.asReversed().take(5).forEach { PremiumTrendRow(it, c) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PremiumRecentTrendCard(
     exams: List<Exam>,
@@ -402,8 +460,9 @@ private fun PremiumRecentTrendCard(
     var showAllExams by remember(selectedFilter, selectedRange) { mutableStateOf(false) }
     val filteredExams = remember(exams, selectedFilter) {
         when (selectedFilter) {
-            "AYT" -> exams.filter { it.type == ExamType.AYT }
-            else -> exams.filter { it.type == ExamType.TYT }
+            "AYT" -> exams.filter { !it.isBranchExam && it.type == ExamType.AYT }
+            "BRANŞ" -> exams.filter { it.isBranchExam }
+            else -> exams.filter { !it.isBranchExam && it.type == ExamType.TYT }
         }
     }
     val chartExams = remember(filteredExams, selectedRange) {
@@ -431,7 +490,7 @@ private fun PremiumRecentTrendCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("TYT", "AYT").forEach { filter ->
+                listOf("TYT", "AYT", "BRANŞ").forEach { filter ->
                     FilterChip(
                         selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
@@ -583,7 +642,7 @@ private fun PremiumTrendRow(exam: Exam, colorScheme: ColorScheme) {
                 color = c.onSurfaceVariant
             )
             Text(
-                text = "${exam.type.label} · ${exam.title}",
+                text = "${if (exam.isBranchExam) "BRANŞ · ${exam.type.label}" else exam.type.label} · ${exam.title}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.onSurface,
                 fontWeight = FontWeight.Medium,
@@ -691,9 +750,9 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     var targetDepartment by remember { mutableStateOf("") }
     var targetRankText by remember { mutableStateOf("") }
     var showYokAtlasPicker by remember { mutableStateOf(false) }
-    val tytExams = remember(exams) { exams.filter { it.type == ExamType.TYT }.sortedBy { it.date } }
+    val tytExams = remember(exams) { exams.filter { !it.isBranchExam && it.type == ExamType.TYT }.sortedBy { it.date } }
     val sayExams = remember(exams) {
-        exams.filter { it.type == ExamType.AYT && it.aytField == AytField.SAYISAL }.sortedBy { it.date }
+        exams.filter { !it.isBranchExam && it.type == ExamType.AYT && it.aytField == AytField.SAYISAL }.sortedBy { it.date }
     }
     val latestTyt = tytExams.lastOrNull()
     val latestSay = sayExams.lastOrNull()
