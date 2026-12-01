@@ -81,6 +81,7 @@ fun ExamEntryScreen(
             }
         }
     }
+    val wrongReasons = remember { mutableStateMapOf<String, String>() }
     var type by remember(initialExam, initialType) { mutableStateOf(initialExam?.type ?: initialType) }
     var aytField by remember(initialExam) { mutableStateOf(initialExam?.aytField ?: AytField.SAYISAL) }
     var title by remember(initialExam) { mutableStateOf(initialExam?.title.orEmpty()) }
@@ -222,7 +223,9 @@ fun ExamEntryScreen(
                     subject = config.name, examType = type.name, aytField = aytField,
                     outcomes = learningOutcomes,
                     selectedIds = wrongSelections[selectionKey].orEmpty(),
-                    onSelectionChanged = { wrongSelections[selectionKey] = it }
+                    selectedReasons = wrongReasons,
+                    onSelectionChanged = { wrongSelections[selectionKey] = it },
+                    onReasonChanged = { outcomeId, reason -> wrongReasons[outcomeId] = reason }
                 )
             }
         }
