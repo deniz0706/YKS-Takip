@@ -64,7 +64,6 @@ import com.deniz0706.ykstakip.ui.theme.clayFloat
 import com.deniz0706.ykstakip.ui.theme.clayInset
 import com.deniz0706.ykstakip.ui.theme.clayRaised
 import com.deniz0706.ykstakip.ui.theme.squishy
-import com.deniz0706.ykstakip.ui.statistics.PremiumRankingCard
 import com.deniz0706.ykstakip.util.Fmt
 
 private val GainColor = Color(0xFF3DDC97)
@@ -180,9 +179,6 @@ fun PremiumHomeDashboard(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     ClayMonthlyStrengthCard(exams = exams)
                 }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                PremiumRankingCard(exams = exams, obp = obp)
             }
             if (countdown != null && countdown in 0L..30L) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
