@@ -63,7 +63,7 @@ fun ExamDetailScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(exam.type.label.uppercase(), color = colors.primary,
+            Text(if (exam.isBranchExam) "BRANŞ · ${exam.type.label.uppercase()}" else exam.type.label.uppercase(), color = colors.primary,
                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             Text(exam.title, color = colors.onSurface,
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
