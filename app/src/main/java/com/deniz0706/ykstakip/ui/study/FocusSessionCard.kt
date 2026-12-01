@@ -17,6 +17,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
+import com.deniz0706.ykstakip.data.ExamRepository
+import com.deniz0706.ykstakip.domain.model.Exam
+import com.deniz0706.ykstakip.domain.model.ExamType
+import com.deniz0706.ykstakip.domain.model.AytField
+import com.deniz0706.ykstakip.domain.model.SubjectResult
+import com.deniz0706.ykstakip.domain.model.SubjectConfigs
 import com.deniz0706.ykstakip.ui.components.YksCard
 import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.ui.components.YksButton
@@ -38,7 +44,12 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var state by remember(store) { mutableStateOf(store.snapshot()) }
     var message by remember { mutableStateOf<String?>(null) }
     var savedSuccessfully by remember { mutableStateOf(false) }
-    var branchSummary by remember { mutableStateOf<ExamSessionRepository.BranchSummary?>(null) }
+    var showBranchResultDialog by remember { mutableStateOf(false) }
+    var branchResultHandled by remember { mutableStateOf(false) }
+    var branchQuestionCount by remember { mutableStateOf("40") }
+    var branchCorrect by remember { mutableStateOf("") }
+    var branchWrong by remember { mutableStateOf("") }
+    var branchResultError by remember { mutableStateOf<String?>(null) }
     var customDurationDialog by remember { mutableStateOf(false) }
     var manualTimeDialog by remember { mutableStateOf(false) }
     var showExamTimer by remember { mutableStateOf(false) }
@@ -56,6 +67,29 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         while (state.running) {
             delay(1000L)
             state = store.snapshot()
+        }
+    }
+
+    LaunchedEffect(state.completed, showExamTimer, examState.examType) {
+        if (!state.completed) {
+            branchResultHandled = false
+            showBranchResultDialog = false
+        } else if (showExamTimer && examState.examType == "BRANŞ" && !branchResultHandled) {
+            val scope = examStore.wrongOutcomeScope()
+            val curriculum = scope.substringBefore("|")
+            val subject = examState.splits.lastOrNull()?.label?.substringBefore(" · ")
+                ?.takeIf { it.isNotBlank() && it != "Genel Çalışma" } ?: "Matematik"
+            val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
+            val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
+                .getOrDefault(AytField.SAYISAL)
+            val defaultCount = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+                else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
+            branchQuestionCount = defaultCount.toString()
+            branchCorrect = ""
+            branchWrong = ""
+            branchResultError = null
+            branchResultHandled = true
+            showBranchResultDialog = true
         }
     }
 
@@ -207,14 +241,12 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             YksOutlineButton(
                 text = "✓ Kaydet",
                 onClick = {
-                    val pendingBranchSummary = if (examState.examType == "BRANŞ") examStore.previewBranchSummary() else null
                     val result = examStore.saveToToday()
                     examState = examStore.snapshot()
                     state = store.snapshot()
                     when (result) {
                         is FocusSessionRepository.SaveResult.Saved -> {
                             onSaved(); savedSuccessfully = true
-                            if (pendingBranchSummary != null) branchSummary = pendingBranchSummary
                             message = when {
                                 result.loggedMinutes > 0 && result.carriedSeconds > 0 ->
                                     "${result.loggedMinutes} dk günlüğe eklendi; ${result.carriedSeconds} sn sonraki seansa taşındı."
@@ -260,6 +292,96 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
+    if (showBranchResultDialog) {
+        val scope = examStore.wrongOutcomeScope()
+        val curriculum = scope.substringBefore("|")
+        val subject = examState.splits.lastOrNull()?.label?.substringBefore(" · ")
+            ?.takeIf { it.isNotBlank() && it != "Genel Çalışma" } ?: "Matematik"
+        val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
+        val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
+            .getOrDefault(AytField.SAYISAL)
+        val total = branchQuestionCount.toIntOrNull()
+        val correct = branchCorrect.toIntOrNull()
+        val wrong = branchWrong.toIntOrNull()
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("$subject · Branş sonucu") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Süre tamamlandı. Deneme istatistiklerini gir.")
+                    OutlinedTextField(
+                        value = branchQuestionCount,
+                        onValueChange = { branchQuestionCount = it.filter(Char::isDigit).take(3); branchResultError = null },
+                        label = { Text("Toplam soru") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = branchCorrect,
+                            onValueChange = { branchCorrect = it.filter(Char::isDigit).take(3); branchResultError = null },
+                            label = { Text("Doğru") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = branchWrong,
+                            onValueChange = { branchWrong = it.filter(Char::isDigit).take(3); branchResultError = null },
+                            label = { Text("Yanlış") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Text("Boş: ${if (total != null && correct != null && wrong != null) (total - correct - wrong).coerceAtLeast(0) else "—"}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (branchResultError != null) Text(branchResultError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (total == null || total !in 1..200 || correct == null || wrong == null ||
+                        correct < 0 || wrong < 0 || correct + wrong > total) {
+                        branchResultError = "Soru sayısını ve doğru/yanlış sayılarını kontrol et."
+                    } else {
+                        val saved = examStore.saveToToday()
+                        if (saved is FocusSessionRepository.SaveResult.Saved) {
+                            val minutesSpent = (examState.elapsedMs / 60_000L).toInt().coerceIn(0, 600)
+                            val exam = Exam(
+                                id = System.currentTimeMillis(),
+                                title = "$subject Branş Denemesi",
+                                date = java.time.LocalDate.now().toString(),
+                                type = type,
+                                aytField = if (type == ExamType.AYT) field else null,
+                                subjects = listOf(SubjectResult(
+                                    subject = subject,
+                                    correct = correct,
+                                    wrong = wrong,
+                                    blank = total - correct - wrong,
+                                    timeMinutes = minutesSpent
+                                )),
+                                isBranchExam = true
+                            )
+                            ExamRepository.getInstance(context).saveExam(exam)
+                            onSaved()
+                            savedSuccessfully = true
+                            message = "Branş sonucu kaydedildi · ${exam.totalNet} net"
+                            state = store.snapshot()
+                            examState = examStore.snapshot()
+                            showBranchResultDialog = false
+                        } else {
+                            branchResultError = "Çalışma süresi kaydedilemedi. Tekrar dene."
+                        }
+                    }
+                }) { Text("Sonucu kaydet") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    // Keep the completed timer intact; the result can be entered later.
+                    showBranchResultDialog = false
+                }) { Text("Daha sonra") }
+            }
+        )
+    }
+
     if (customDurationDialog) {
         var hours by remember { mutableStateOf("2") }
         var minutes by remember { mutableStateOf("0") }
@@ -299,33 +421,6 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             },
             dismissButton = {
                 TextButton(onClick = { customDurationDialog = false }) { Text("Vazgeç") }
-            }
-        )
-    }
-
-    branchSummary?.let { summary ->
-        AlertDialog(
-            onDismissRequest = { branchSummary = null },
-            title = { Text("Branş seansı tamamlandı") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Doğru yaptığın kazanımlar", fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text(summary.correct.takeIf { it.isNotEmpty() }
-                        ?.joinToString("\n") { "• ${it.subject} · ${it.title}" }
-                        ?: "Bu oturumda doğru kazanım seçilmedi.")
-                    Text("Yanlış yaptığın kazanımlar", fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.error)
-                    Text(summary.wrong.takeIf { it.isNotEmpty() }
-                        ?.joinToString("\n") { "• ${it.subject} · ${it.title}" }
-                        ?: "Bu oturumda yanlış kazanım seçilmedi.")
-                    Text("Bilgi eksiklikleri tekrar listene işlendi. Dikkat hataları ikinci tekrardan itibaren tekrar listesine eklenir.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { branchSummary = null }) { Text("Tamam") }
             }
         )
     }
