@@ -797,19 +797,20 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
         } else null
     }
     val history = remember(tytExams, sayExams, obp, selectedMode) {
-        if (obp == null) emptyList() else if (selectedMode == "TYT") {
-            tytExams.mapNotNull { exam ->
+        when {
+            obp == null -> emptyList()
+            selectedMode == "TYT" -> tytExams.mapNotNull { exam ->
                 YksRankingEstimator.estimateTyt(exam.toRankingEngineExam(), obp)?.let {
                     RankingChartPoint(exam.date, exam.title, it.center)
                 }
             }
-        } else {
-            sayExams.mapNotNull { ayt ->
+            selectedMode == "SAY" -> sayExams.mapNotNull { ayt ->
                 val pairedTyt = tytExams.lastOrNull { it.date <= ayt.date } ?: return@mapNotNull null
                 YksRankingEstimator.estimateAyt(pairedTyt.toRankingEngineExam(), ayt.toRankingEngineExam(), obp, com.deniz0706.ykstakip.domain.AytField.SAYISAL)?.let {
                     RankingChartPoint(ayt.date, ayt.title, it.center)
                 }
             }
+            else -> emptyList()
         }
     }
     val currentEstimate = when (selectedMode) {
@@ -942,6 +943,9 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     style = MaterialTheme.typography.bodySmall,
                     color = c.primary
                 )
+            } else if (targetRank != null && selectedMode !in setOf("TYT", "SAY")) {
+                Text("YÖK Atlas hedef sırası kaydedildi. Bu puan türü için sıralama tahmini henüz desteklenmediğinden fark hesabı gösterilmiyor.",
+                    style = MaterialTheme.typography.bodySmall, color = c.tertiary)
             } else {
                 Text("YÖK Atlas'tan bir program seçtiğinde hedef sırası otomatik gelir; mevcut tahmininle farkı hesaplarız.",
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
