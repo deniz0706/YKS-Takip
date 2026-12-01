@@ -95,7 +95,8 @@ object LegacyDataMigrator {
             database.transaction {
                 queries.insertExamBulk(
                     exam.id, exam.title, exam.date, exam.type.name,
-                    exam.aytField?.name, exam.notes, exam.publisher
+                    exam.aytField?.name, exam.notes, exam.publisher,
+                    if (exam.isBranchExam) 1L else 0L
                 )
                 val existingSubjects = queries.selectSubjectsForExam(exam.id).executeAsList()
                 if (existingSubjects.size != exam.subjects.size) {
