@@ -13,7 +13,9 @@ data class Exam(
     val aytField: AytField? = null,
     val subjects: List<SubjectResult>,
     val notes: String = "",
-    val publisher: String = ""
+    val publisher: String = "",
+    /** Distinguishes single-subject branch mocks from full TYT/AYT mocks. */
+    val isBranchExam: Boolean = false
 ) {
     val totalCorrect: Int get() = subjects.sumOf { it.correct }
     val totalWrong: Int get() = subjects.sumOf { it.wrong }
