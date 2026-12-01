@@ -43,7 +43,7 @@ class YokAtlasRepository(context: Context) {
     }
 
     fun searchProgramGroups(scoreType: String): List<YokAtlasProgramGroup> {
-        val raw = cachedJson("program_groups") {
+        val raw = cachedJson("program_groups_v2") {
             request("GET", "$BASE/api/tercih-kilavuz/universite-programlar")
         }
         val array = asArray(raw)
@@ -79,7 +79,7 @@ class YokAtlasRepository(context: Context) {
             put("sortBy", "basariSirasi")
             put("direction", "ASC")
         }
-        val response = cachedJson("programs_${normalizeScore(scoreType)}_${groupId}") {
+        val response = cachedJson("programs_v2_${normalizeScore(scoreType)}_${groupId}") {
             val collected = JSONArray()
             var page = 0
             var totalPages = 1
@@ -146,7 +146,7 @@ class YokAtlasRepository(context: Context) {
                 year = current.optInt("year", current.optInt("yil", item.optInt("yil"))),
                 baseScore = score,
                 baseRank = rank
-            ).takeIf { it.university.isNotBlank() && it.program.isNotBlank() && it.baseRank != null && it.baseRank > 0 }
+            ).takeIf { it.university.isNotBlank() && it.program.isNotBlank() }
         }.distinctBy { it.guideCode }.sortedBy { it.baseRank ?: Int.MAX_VALUE }
     }
 
@@ -213,13 +213,21 @@ class YokAtlasRepository(context: Context) {
         return optString(key).replace(',', '.').toDoubleOrNull()
     }
 
-    private fun normalizeScore(value: String): String = when (value.trim().uppercase(java.util.Locale("tr", "TR"))) {
-        "SAYISAL", "SAY" -> "SAY"
-        "ESIT AGIRLIK", "EA" -> "EA"
-        "SOZEL", "SÖZ", "SOZ" -> "SÖZ"
-        "DIL", "DİL" -> "DİL"
-        "TYT" -> "TYT"
-        else -> value.trim().uppercase(java.util.Locale("tr", "TR"))
+    private fun normalizeScore(value: String): String {
+        // UI labels use Turkish diacritics (Eşit Ağırlık / Sözel / Dil),
+        // while the API uses compact enum values (EA / SÖZ / DİL).
+        val normalized = java.text.Normalizer.normalize(
+            value.trim().lowercase(java.util.Locale("tr", "TR")).replace('ı', 'i'),
+            java.text.Normalizer.Form.NFD
+        ).replace(Regex("\\p{M}+"), "").uppercase(java.util.Locale.ROOT)
+        return when (normalized.replace(Regex("[^A-Z]"), "")) {
+            "SAYISAL", "SAY" -> "SAY"
+            "ESITAGIRLIK", "EA" -> "EA"
+            "SOZEL", "SOZ" -> "SÖZ"
+            "DIL" -> "DİL"
+            "TYT" -> "TYT"
+            else -> normalized
+        }
     }
 
     companion object {
