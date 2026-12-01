@@ -253,6 +253,8 @@ fun ExamModeCard(
                     wrongIds = remainingWrong
                     repository.setCorrectOutcomeIds(key, selected)
                     repository.setWrongOutcomeIds(key, remainingWrong)
+                    wrongReasons = wrongReasons.filterKeys { it !in selected }
+                    selected.forEach { repository.setWrongOutcomeReason(key, it, "BILGI") }
                 },
                 onReasonChanged = { _, _ -> },
                 selectionTitle = "Doğru kazanımları seç",
