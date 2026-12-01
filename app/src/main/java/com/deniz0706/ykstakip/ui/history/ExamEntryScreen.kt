@@ -166,7 +166,15 @@ fun ExamEntryScreen(
                     }
                     FilterChip(
                         selected = isBranchExam,
-                        onClick = { isBranchExam = !isBranchExam },
+                        onClick = {
+                            val enabling = !isBranchExam
+                            isBranchExam = enabling
+                            if (enabling) {
+                                val available = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+                                    else SubjectConfigs.subjectsFor(aytField)
+                                if (available.none { it.name == branchSubject }) branchSubject = available.first().name
+                            }
+                        },
                         label = { Text("Branş denemesi") },
                         colors = choiceColors
                     )
