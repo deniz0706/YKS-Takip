@@ -77,12 +77,16 @@ fun ExamModeCard(
     var wrongIds by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
         mutableStateOf<Set<String>>(outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty())
     }
+    var correctIds by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
+        mutableStateOf(outcomeStorageKey?.let(repository::correctOutcomeIds).orEmpty())
+    }
     var wrongReasons by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
         mutableStateOf(outcomeStorageKey?.let(repository::wrongOutcomeReasons).orEmpty())
     }
     LaunchedEffect(timerElapsedMs) {
         if (timerElapsedMs == 0L) {
             wrongIds = outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty()
+            correctIds = outcomeStorageKey?.let(repository::correctOutcomeIds).orEmpty()
             wrongReasons = outcomeStorageKey?.let(repository::wrongOutcomeReasons).orEmpty()
         }
     }
@@ -109,6 +113,7 @@ fun ExamModeCard(
                         state = repository.configure(type)
                         selectedSubject = null
                         wrongIds = emptySet()
+                        correctIds = emptySet()
                         wrongReasons = emptyMap()
                         onTimerChanged()
                     },
@@ -127,7 +132,7 @@ fun ExamModeCard(
                     FilterChip(
                         selected = branchCurriculum == type,
                         onClick = {
-                            branchCurriculum = type; selectedSubject = null; wrongIds = emptySet(); wrongReasons = emptyMap()
+                            branchCurriculum = type; selectedSubject = null; wrongIds = emptySet(); correctIds = emptySet(); wrongReasons = emptyMap()
                         },
                         enabled = !timerRunning && timerElapsedMs == 0L,
                         label = { Text(type) }, colors = chipColors,
@@ -147,7 +152,7 @@ fun ExamModeCard(
                     FilterChip(
                         selected = aytField == field,
                         onClick = {
-                            aytField = field; selectedSubject = null; wrongIds = emptySet(); wrongReasons = emptyMap()
+                            aytField = field; selectedSubject = null; wrongIds = emptySet(); correctIds = emptySet(); wrongReasons = emptyMap()
                         },
                         enabled = !timerRunning && timerElapsedMs == 0L,
                         label = { Text(label) }, colors = chipColors
@@ -171,6 +176,7 @@ fun ExamModeCard(
                         selectedSubject = subject
                         val key = "${curriculumType}|${aytField.name}|$subject"
                         wrongIds = repository.wrongOutcomeIds(key)
+                        correctIds = repository.correctOutcomeIds(key)
                         wrongReasons = repository.wrongOutcomeReasons(key)
                         state = repository.recordSplit(subject)
                         paceTarget = studyLogs.targetMinutes(subject)
@@ -230,6 +236,27 @@ fun ExamModeCard(
 
         if (selectedSubject != null) {
             Spacer(Modifier.height(3.dp))
+            Text("DOĞRU YAPTIĞIN KAZANIMLAR", color = colors.secondary,
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            WrongOutcomePicker(
+                subject = selectedSubject!!,
+                examType = curriculumType,
+                aytField = aytField,
+                outcomes = outcomes,
+                selectedIds = correctIds,
+                selectedReasons = emptyMap(),
+                onSelectionChanged = { selected ->
+                    correctIds = selected
+                    val key = "${curriculumType}|${aytField.name}|${selectedSubject}"
+                    repository.setCorrectOutcomeIds(key, selected)
+                },
+                onReasonChanged = { _, _ -> },
+                selectionTitle = "Doğru kazanımları seç",
+                dialogTitle = "$selectedSubject · Doğru kazanımlar",
+                showReasons = false
+            )
+            Text("Doğru kazanımlar sonuç özetinde gösterilir; tekrar listene eklenmez.",
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             Text("YANLIŞ YAPTIĞIN KAZANIMLAR", color = colors.secondary,
                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             WrongOutcomePicker(
