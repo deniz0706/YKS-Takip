@@ -77,6 +77,7 @@ class YokAtlasRepository(context: Context) {
                 if (totalElements != null && collected.length() < totalElements!!) {
                     throw IllegalStateException("YÖK Atlas sayfalama sırasında eksik kayıt döndürdü.")
                 }
+                page++
                 break
             }
             for (i in 0 until rows.length()) {
