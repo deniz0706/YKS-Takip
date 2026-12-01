@@ -112,7 +112,7 @@ fun PremiumHomeDashboard(
     val averageMinutesPerQuestion = if (recentQuestionCount > 0)
         recentStudyMinutes.toDouble() / recentQuestionCount else null
 
-    val all = remember(exams, type) { exams.filter { it.type == type }.sortedBy { it.date } }
+    val all = remember(exams, type) { exams.filter { !it.isBranchExam && it.type == type }.sortedBy { it.date } }
     val latestExam = all.lastOrNull()
     val latest = latestExam?.totalNet
     val previous = all.getOrNull(all.lastIndex - 1)?.totalNet
