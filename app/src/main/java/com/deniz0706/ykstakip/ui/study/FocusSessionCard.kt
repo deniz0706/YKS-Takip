@@ -269,6 +269,13 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f)
             )
         }
+        if (showExamTimer && examState.examType == "BRANŞ" && state.completed && !showBranchResultDialog) {
+            YksOutlineButton(
+                text = "Branş sonucunu gir",
+                onClick = { showBranchResultDialog = true; branchResultHandled = true },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         if (state.elapsedMs > 0L) {
             TextButton(onClick = {
                 examStore.reset()
