@@ -145,8 +145,8 @@ class ExamSessionRepository(context: Context) {
             wrongReasons.forEach { (id, reason) ->
                 if (reason == "DIKKAT") {
                     val count = incrementAttentionErrorCount(id)
-                    // A recurring attention error becomes a review item every second occurrence.
-                    if (count >= 2 && count % 2 == 0) learning.markWrong(id)
+                    // The second and every later attention error reinforces the review priority.
+                    if (count >= 2) learning.markWrong(id)
                 } else {
                     learning.markWrong(id)
                 }
