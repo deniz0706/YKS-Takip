@@ -26,21 +26,21 @@ object AppSettings {
         prefs(context).edit().putString(KEY_LEARNING_FIELD, field.name).apply()
     }
 
-    fun getAiBaseUrl(context: Context): String = prefs(context).getString(KEY_AI_BASE_URL, "https://integrate.api.nvidia.com/v1") ?: "https://integrate.api.nvidia.com/v1"
-    fun setAiBaseUrl(context: Context, value: String) { prefs(context).edit().putString(KEY_AI_BASE_URL, value.trim().trimEnd('/')).apply() }
+    private const val DEFAULT_AI_BASE_URL = "https://integrate.api.nvidia.com/v1"
     private const val DEFAULT_AI_MODEL = "mistralai/mistral-large-4-1t-a52b"
 
-    fun getAiModel(context: Context): String {
-        val saved = prefs(context).getString(KEY_AI_MODEL, null)?.trim()
-        // Move previous app defaults to the new NVIDIA free-endpoint model.
-        return when (saved) {
-            null, "", "meta/llama-3.3-70b-instruct",
-            "nvidia/llama-3.3-nemotron-super-49b-v1.5",
-            "z-ai/glm-5.3-flash" -> DEFAULT_AI_MODEL
-            else -> saved
-        }
+    // Provider endpoint and model are product defaults, not user-configurable settings.
+    // Keep the setters for compatibility with existing call sites, but always persist
+    // the supported built-in values so legacy custom values cannot break AI Coach.
+    fun getAiBaseUrl(context: Context): String = DEFAULT_AI_BASE_URL
+    fun setAiBaseUrl(context: Context, value: String) {
+        prefs(context).edit().putString(KEY_AI_BASE_URL, DEFAULT_AI_BASE_URL).apply()
     }
-    fun setAiModel(context: Context, value: String) { prefs(context).edit().putString(KEY_AI_MODEL, value.trim()).apply() }
+
+    fun getAiModel(context: Context): String = DEFAULT_AI_MODEL
+    fun setAiModel(context: Context, value: String) {
+        prefs(context).edit().putString(KEY_AI_MODEL, DEFAULT_AI_MODEL).apply()
+    }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
