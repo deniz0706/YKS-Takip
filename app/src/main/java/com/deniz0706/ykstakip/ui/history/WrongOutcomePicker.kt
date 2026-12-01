@@ -40,7 +40,10 @@ internal fun WrongOutcomePicker(
     selectedIds: Set<String>,
     selectedReasons: Map<String, String>,
     onSelectionChanged: (Set<String>) -> Unit,
-    onReasonChanged: (String, String) -> Unit
+    onReasonChanged: (String, String) -> Unit,
+    selectionTitle: String = "Yanlış kazanımları seç",
+    dialogTitle: String = "$subject · Yanlış kazanımlar",
+    showReasons: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
     var expanded by remember(subject) { mutableStateOf(false) }
@@ -58,8 +61,8 @@ internal fun WrongOutcomePicker(
         }.sortedWith(compareBy<LearningOutcome> { it.subject }.thenBy { it.topic }.thenBy { it.title })
     }
     YksOutlineButton(
-        text = if (selectedIds.isEmpty()) "Yanlış kazanımları seç"
-            else "${selectedIds.size} yanlış kazanım seçildi · Düzenle",
+        text = if (selectedIds.isEmpty()) selectionTitle
+            else "${selectedIds.size} kazanım seçildi · Düzenle",
         onClick = { expanded = true },
         modifier = Modifier.fillMaxWidth()
     )
@@ -69,7 +72,7 @@ internal fun WrongOutcomePicker(
     }
     AlertDialog(
         onDismissRequest = { expanded = false },
-        title = { Text("$subject · Yanlış kazanımlar") },
+        title = { Text(dialogTitle) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -111,7 +114,7 @@ internal fun WrongOutcomePicker(
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(outcome.title, style = MaterialTheme.typography.bodySmall,
                                             color = if (selected) colors.onPrimaryContainer else colors.onSurface)
-                                        if (selected) {
+                                        if (selected && showReasons) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 FilterChip(
                                                     selected = selectedReasons[outcome.id] != "DIKKAT",
