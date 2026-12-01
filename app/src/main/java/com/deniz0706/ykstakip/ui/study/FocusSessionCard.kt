@@ -38,6 +38,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var state by remember(store) { mutableStateOf(store.snapshot()) }
     var message by remember { mutableStateOf<String?>(null) }
     var savedSuccessfully by remember { mutableStateOf(false) }
+    var branchSummary by remember { mutableStateOf<ExamSessionRepository.BranchSummary?>(null) }
     var customDurationDialog by remember { mutableStateOf(false) }
     var manualTimeDialog by remember { mutableStateOf(false) }
     var showExamTimer by remember { mutableStateOf(false) }
@@ -206,12 +207,14 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             YksOutlineButton(
                 text = "✓ Kaydet",
                 onClick = {
+                    val pendingBranchSummary = if (examState.examType == "BRANŞ") examStore.previewBranchSummary() else null
                     val result = examStore.saveToToday()
                     examState = examStore.snapshot()
                     state = store.snapshot()
                     when (result) {
                         is FocusSessionRepository.SaveResult.Saved -> {
                             onSaved(); savedSuccessfully = true
+                            if (pendingBranchSummary != null) branchSummary = pendingBranchSummary
                             message = when {
                                 result.loggedMinutes > 0 && result.carriedSeconds > 0 ->
                                     "${result.loggedMinutes} dk günlüğe eklendi; ${result.carriedSeconds} sn sonraki seansa taşındı."
@@ -296,6 +299,33 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             },
             dismissButton = {
                 TextButton(onClick = { customDurationDialog = false }) { Text("Vazgeç") }
+            }
+        )
+    }
+
+    branchSummary?.let { summary ->
+        AlertDialog(
+            onDismissRequest = { branchSummary = null },
+            title = { Text("Branş seansı tamamlandı") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Doğru yaptığın kazanımlar", fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text(summary.correct.takeIf { it.isNotEmpty() }
+                        ?.joinToString("\n") { "• ${it.subject} · ${it.title}" }
+                        ?: "Bu oturumda doğru kazanım seçilmedi.")
+                    Text("Yanlış yaptığın kazanımlar", fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error)
+                    Text(summary.wrong.takeIf { it.isNotEmpty() }
+                        ?.joinToString("\n") { "• ${it.subject} · ${it.title}" }
+                        ?: "Bu oturumda yanlış kazanım seçilmedi.")
+                    Text("Bilgi eksiklikleri tekrar listene işlendi. Dikkat hataları ikinci tekrardan itibaren tekrar listesine eklenir.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { branchSummary = null }) { Text("Tamam") }
             }
         )
     }
