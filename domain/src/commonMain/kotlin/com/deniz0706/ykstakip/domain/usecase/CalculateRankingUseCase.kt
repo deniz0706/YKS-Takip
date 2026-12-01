@@ -17,7 +17,7 @@ class CalculateRankingUseCase {
 
     fun calculateTyt(exams: List<Exam>, obp: Double): List<TytResult> =
         exams
-            .filter { it.type == ExamType.TYT }
+            .filter { !it.isBranchExam && it.type == ExamType.TYT }
             .sortedBy { it.date }
             .mapNotNull { exam ->
                 val estimate = YksRankingEstimator.estimateTyt(exam, obp, previouslyPlaced = false) ?: return@mapNotNull null
@@ -26,7 +26,7 @@ class CalculateRankingUseCase {
 
     fun calculateAyt(exams: List<Exam>, obp: Double, field: AytField): List<AytResult> {
         val tytExams = exams.filter { it.type == ExamType.TYT }.sortedBy { it.date }
-        val aytExams = exams.filter { it.type == ExamType.AYT }.sortedBy { it.date }
+        val aytExams = exams.filter { !it.isBranchExam && it.type == ExamType.AYT }.sortedBy { it.date }
         if (tytExams.isEmpty() || aytExams.isEmpty()) return emptyList()
 
         val fieldAytExams = aytExams.filter { it.aytField == null || it.aytField == field }
