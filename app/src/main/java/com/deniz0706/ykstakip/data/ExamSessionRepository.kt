@@ -7,6 +7,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.deniz0706.ykstakip.util.ExamSessionMath
+import com.deniz0706.ykstakip.domain.model.LearningOutcome
 
 /**
  * Exam-mode adapter over the ONE FocusSessionRepository timer.
@@ -21,6 +22,7 @@ class ExamSessionRepository(context: Context) {
     private val learning = LearningRepository(app)
 
     data class Split(val label: String, val elapsedMs: Long)
+    data class BranchSummary(val correct: List<LearningOutcome>, val wrong: List<LearningOutcome>)
     data class State(
         val examType: String,
         val durationMinutes: Int,
@@ -91,7 +93,7 @@ class ExamSessionRepository(context: Context) {
     fun reset(): State {
         timer.discard()
         prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}")
-            .putString("wrong_outcome_reasons", "{}").apply()
+            .putString("wrong_outcome_reasons", "{}").putString("correct_outcomes", "{}").apply()
         return snapshot()
     }
 
@@ -152,7 +154,7 @@ class ExamSessionRepository(context: Context) {
                 }
             }
             prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}")
-                .putString("wrong_outcome_reasons", "{}").apply()
+                .putString("wrong_outcome_reasons", "{}").putString("correct_outcomes", "{}").apply()
         }
         return result
     }
@@ -163,6 +165,48 @@ class ExamSessionRepository(context: Context) {
     fun setWrongOutcomeScope(scope: String) {
         prefs.edit().putString("wrong_outcome_scope", scope).apply()
     }
+
+    fun correctOutcomeIds(subject: String): Set<String> = readCorrectOutcomeIds()[subject].orEmpty()
+
+    fun setCorrectOutcomeIds(subject: String, ids: Set<String>) {
+        require(subject.isNotBlank())
+        val all = readCorrectOutcomeIds().toMutableMap()
+        if (ids.isEmpty()) all.remove(subject) else all[subject] = ids
+        val json = JSONObject()
+        all.forEach { (key, values) -> json.put(key, JSONArray(values.toList())) }
+        prefs.edit().putString("correct_outcomes", json.toString()).apply()
+    }
+
+    /** Snapshot selected learning outcomes before a branch session is cleared on save. */
+    fun previewBranchSummary(): BranchSummary {
+        val activeScope = prefs.getString("wrong_outcome_scope", "").orEmpty()
+        val activeSubjects = readSplits().map { it.label.substringBefore(" · ").trim() }
+            .filter { it.isNotBlank() && it != "Genel Çalışma" }.toSet()
+        val prefix = "$activeScope|"
+        val wrongIds = readWrongOutcomeIds().filter { (key, _) ->
+            key.startsWith(prefix) && key.substringAfterLast("|") in activeSubjects
+        }.values.flatten().toSet()
+        val correctIds = readCorrectOutcomeIds().filter { (key, _) ->
+            key.startsWith(prefix) && key.substringAfterLast("|") in activeSubjects
+        }.values.flatten().toSet()
+        val byId = learning.outcomes().associateBy { it.id }
+        return BranchSummary(
+            correct = correctIds.mapNotNull(byId::get).sortedWith(compareBy<LearningOutcome> { it.subject }.thenBy { it.title }),
+            wrong = wrongIds.mapNotNull(byId::get).sortedWith(compareBy<LearningOutcome> { it.subject }.thenBy { it.title })
+        )
+    }
+
+    private fun readCorrectOutcomeIds(): Map<String, Set<String>> = try {
+        val json = JSONObject(prefs.getString("correct_outcomes", "{}") ?: "{}")
+        val result = mutableMapOf<String, Set<String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val array = json.optJSONArray(key) ?: JSONArray()
+            result[key] = (0 until array.length()).map { array.getString(it) }.toSet()
+        }
+        result
+    } catch (_: Exception) { emptyMap() }
 
     fun wrongOutcomeIds(subject: String): Set<String> = readWrongOutcomeIds()[subject].orEmpty()
 
