@@ -24,12 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.data.ExamSessionRepository
 import com.deniz0706.ykstakip.data.StudySessionLogRepository
-import com.deniz0706.ykstakip.data.LearningRepository
 import com.deniz0706.ykstakip.domain.model.AytField
 import com.deniz0706.ykstakip.domain.model.SubjectConfigs
 import com.deniz0706.ykstakip.ui.components.YksCard
 import com.deniz0706.ykstakip.ui.components.YksOutlineButton
-import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
 import com.deniz0706.ykstakip.util.ExamSessionMath
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -43,8 +41,6 @@ fun ExamModeCard(
 ) {
     val context = LocalContext.current
     val repository = remember(context) { ExamSessionRepository(context) }
-    val learning = remember(context) { LearningRepository(context) }
-    val outcomes = remember(learning) { learning.outcomes() }
     val studyLogs = remember(context) { StudySessionLogRepository(context) }
     var state by remember(repository) { mutableStateOf(repository.snapshot()) }
     var showDurationDialog by remember { mutableStateOf(false) }
@@ -74,22 +70,6 @@ fun ExamModeCard(
     LaunchedEffect(curriculumType, aytField) {
         repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
     }
-    var wrongIds by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
-        mutableStateOf<Set<String>>(outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty())
-    }
-    var correctIds by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
-        mutableStateOf(outcomeStorageKey?.let(repository::correctOutcomeIds).orEmpty())
-    }
-    var wrongReasons by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
-        mutableStateOf(outcomeStorageKey?.let(repository::wrongOutcomeReasons).orEmpty())
-    }
-    LaunchedEffect(timerElapsedMs) {
-        if (timerElapsedMs == 0L) {
-            wrongIds = outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty()
-            correctIds = outcomeStorageKey?.let(repository::correctOutcomeIds).orEmpty()
-            wrongReasons = outcomeStorageKey?.let(repository::wrongOutcomeReasons).orEmpty()
-        }
-    }
     val colors = MaterialTheme.colorScheme
     val subjects = when (curriculumType) {
         "TYT" -> listOf("Türkçe", "Sosyal Bilimler", "Matematik", "Fen Bilimleri")
@@ -112,9 +92,6 @@ fun ExamModeCard(
                     onClick = {
                         state = repository.configure(type)
                         selectedSubject = null
-                        wrongIds = emptySet()
-                        correctIds = emptySet()
-                        wrongReasons = emptyMap()
                         onTimerChanged()
                     },
                     enabled = !timerRunning && timerElapsedMs == 0L,
@@ -132,7 +109,7 @@ fun ExamModeCard(
                     FilterChip(
                         selected = branchCurriculum == type,
                         onClick = {
-                            branchCurriculum = type; selectedSubject = null; wrongIds = emptySet(); correctIds = emptySet(); wrongReasons = emptyMap()
+                            branchCurriculum = type; selectedSubject = null
                         },
                         enabled = !timerRunning && timerElapsedMs == 0L,
                         label = { Text(type) }, colors = chipColors,
@@ -152,7 +129,7 @@ fun ExamModeCard(
                     FilterChip(
                         selected = aytField == field,
                         onClick = {
-                            aytField = field; selectedSubject = null; wrongIds = emptySet(); correctIds = emptySet(); wrongReasons = emptyMap()
+                            aytField = field; selectedSubject = null
                         },
                         enabled = !timerRunning && timerElapsedMs == 0L,
                         label = { Text(label) }, colors = chipColors
@@ -174,10 +151,6 @@ fun ExamModeCard(
                     onClick = {
                         repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
                         selectedSubject = subject
-                        val key = "${curriculumType}|${aytField.name}|$subject"
-                        wrongIds = repository.wrongOutcomeIds(key)
-                        correctIds = repository.correctOutcomeIds(key)
-                        wrongReasons = repository.wrongOutcomeReasons(key)
                         state = repository.recordSplit(subject)
                         paceTarget = studyLogs.targetMinutes(subject)
                     },
@@ -232,67 +205,6 @@ fun ExamModeCard(
                 else "AYT sınav süresi · 180 dakika",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium
             )
-        }
-
-        if (selectedSubject != null) {
-            Spacer(Modifier.height(3.dp))
-            if (state.examType == "BRANŞ") {
-            Text("DOĞRU YAPTIĞIN KAZANIMLAR", color = colors.secondary,
-                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            WrongOutcomePicker(
-                subject = selectedSubject!!,
-                examType = curriculumType,
-                aytField = aytField,
-                outcomes = outcomes,
-                selectedIds = correctIds,
-                selectedReasons = emptyMap(),
-                onSelectionChanged = { selected ->
-                    val key = "${curriculumType}|${aytField.name}|${selectedSubject}"
-                    correctIds = selected
-                    val remainingWrong = wrongIds - selected
-                    wrongIds = remainingWrong
-                    repository.setCorrectOutcomeIds(key, selected)
-                    repository.setWrongOutcomeIds(key, remainingWrong)
-                    wrongReasons = wrongReasons.filterKeys { it !in selected }
-                    selected.forEach { repository.setWrongOutcomeReason(key, it, "BILGI") }
-                },
-                onReasonChanged = { _, _ -> },
-                selectionTitle = "Doğru kazanımları seç",
-                dialogTitle = "$selectedSubject · Doğru kazanımlar",
-                showReasons = false
-            )
-            Text("Doğru kazanımlar sonuç özetinde gösterilir; tekrar listene eklenmez.",
-                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-            }
-            Text("YANLIŞ YAPTIĞIN KAZANIMLAR", color = colors.secondary,
-                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            WrongOutcomePicker(
-                subject = selectedSubject!!,
-                examType = curriculumType,
-                aytField = aytField,
-                outcomes = outcomes,
-                selectedIds = wrongIds,
-                selectedReasons = wrongReasons,
-                onSelectionChanged = { selected ->
-                    val key = "${curriculumType}|${aytField.name}|${selectedSubject}"
-                    wrongIds = selected
-                    val remainingCorrect = correctIds - selected
-                    correctIds = remainingCorrect
-                    repository.setCorrectOutcomeIds(key, remainingCorrect)
-                    wrongReasons = wrongReasons.filterKeys { it in selected } +
-                        selected.filterNot { it in wrongReasons }.associateWith { "BILGI" }
-                    repository.setWrongOutcomeIds(key, selected)
-                    wrongReasons.forEach { (id, reason) -> repository.setWrongOutcomeReason(key, id, reason) }
-                },
-                onReasonChanged = { id, reason ->
-                    wrongReasons = wrongReasons + (id to reason)
-                    selectedSubject?.let { subject ->
-                        repository.setWrongOutcomeReason("${curriculumType}|${aytField.name}|$subject", id, reason)
-                    }
-                }
-            )
-            Text("Bilgi eksikliği tekrar planına eklenir; dikkat hatası aynı kazanımda ikinci kez işaretlenince eklenir.",
-                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
 
         if (state.splits.isNotEmpty()) {
