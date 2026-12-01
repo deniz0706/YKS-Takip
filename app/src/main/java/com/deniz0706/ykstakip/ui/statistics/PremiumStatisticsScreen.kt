@@ -402,12 +402,26 @@ private fun PremiumProgressTile(
 @Composable
 private fun BranchExamStatisticsCard(exams: List<Exam>) {
     val c = MaterialTheme.colorScheme
-    var selectedSubject by remember(exams) {
-        mutableStateOf(exams.flatMap { it.subjects }.map { it.subject }.distinct().sorted().firstOrNull().orEmpty())
+    val subjectOptions = remember(exams) {
+        exams.flatMap { exam ->
+            exam.subjects.map { subject ->
+                val field = exam.aytField?.name.orEmpty()
+                val key = "${exam.type.name}|$field|${subject.subject}"
+                val label = if (exam.type == ExamType.TYT) "TYT · ${subject.subject}"
+                    else "AYT ${field.replace('_', ' ')} · ${subject.subject}"
+                key to label
+            }
+        }.distinctBy { it.first }.sortedBy { it.second }
     }
-    val subjects = remember(exams) { exams.flatMap { it.subjects }.map { it.subject }.distinct().sorted() }
-    val selected = remember(exams, selectedSubject) {
-        exams.filter { exam -> exam.subjects.any { it.subject == selectedSubject } }.sortedBy { it.date }
+    var selectedKey by remember(exams) {
+        mutableStateOf(subjectOptions.firstOrNull()?.first.orEmpty())
+    }
+    val selected = remember(exams, selectedKey) {
+        exams.filter { exam ->
+            exam.subjects.any { subject ->
+                "${exam.type.name}|${exam.aytField?.name.orEmpty()}|${subject.subject}" == selectedKey
+            }
+        }.sortedBy { it.date }
     }
     val average = if (selected.isEmpty()) 0.0 else selected.map { it.totalNet }.average()
     val best = selected.maxOfOrNull { it.totalNet }
@@ -425,8 +439,8 @@ private fun BranchExamStatisticsCard(exams: List<Exam>) {
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             } else {
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    subjects.forEach { subject ->
-                        FilterChip(selected = selectedSubject == subject, onClick = { selectedSubject = subject }, label = { Text(subject) })
+                    subjectOptions.forEach { option ->
+                        FilterChip(selected = selectedKey == option.first, onClick = { selectedKey = option.first }, label = { Text(option.second) })
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
