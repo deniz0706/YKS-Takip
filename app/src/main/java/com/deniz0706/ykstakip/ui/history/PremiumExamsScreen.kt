@@ -299,7 +299,7 @@ private fun PremiumExamCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${exam.type.label} · ${exam.title}",
+                    text = "${if (exam.isBranchExam) "BRANŞ · ${exam.type.label}" else exam.type.label} · ${exam.title}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurface,
                     fontWeight = FontWeight.SemiBold
