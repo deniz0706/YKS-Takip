@@ -55,7 +55,7 @@ class HomeViewModel(
                     Triple(exams, outcomes, type)
                 }.collect { (allExams, outcomes, type) ->
                     val filtered = allExams
-                        .filter { it.type == type }
+                        .filter { !it.isBranchExam && it.type == type }
                         .sortedBy { it.date }
                     val latest = filtered.lastOrNull()?.totalNet
                     val previous = filtered.getOrNull(filtered.lastIndex - 1)?.totalNet
