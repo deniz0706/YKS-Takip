@@ -82,7 +82,6 @@ fun ExamEntryScreen(
             }
         }
     }
-    val wrongReasons = remember { mutableStateMapOf<String, String>() }
     var type by remember(initialExam, initialType) { mutableStateOf(initialExam?.type ?: initialType) }
     var isBranchExam by remember(initialExam) { mutableStateOf(initialExam?.isBranchExam ?: false) }
     var branchSubject by remember(initialExam) { mutableStateOf(initialExam?.subjects?.firstOrNull()?.subject ?: "Matematik") }
@@ -265,9 +264,10 @@ fun ExamEntryScreen(
                     subject = config.name, examType = type.name, aytField = aytField,
                     outcomes = learningOutcomes,
                     selectedIds = wrongSelections[selectionKey].orEmpty(),
-                    selectedReasons = wrongReasons,
+                    selectedReasons = emptyMap(),
                     onSelectionChanged = { wrongSelections[selectionKey] = it },
-                    onReasonChanged = { outcomeId, reason -> wrongReasons[outcomeId] = reason }
+                    onReasonChanged = { _, _ -> },
+                    showReasons = false
                 )
             }
         }
@@ -403,7 +403,7 @@ private fun ScoreInput(
     OutlinedTextField(
         value = value,
         onValueChange = { raw ->
-            val parsed = raw.filter(Char::isDigit).take(2).toIntOrNull()
+            val parsed = raw.filter(Char::isDigit).take(3).toIntOrNull()
             onValueChange(parsed?.coerceAtMost(maxValue)?.takeIf { it > 0 }?.toString().orEmpty())
         },
         modifier = modifier,
