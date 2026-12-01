@@ -134,7 +134,7 @@ fun ExamEntryScreen(
         correct >= 0 && wrong >= 0 && correct + wrong <= config.questionCount
     }
     val validDate = runCatching { LocalDate.parse(date); true }.getOrDefault(false)
-    val validBranchCount = !isBranchExam || (branchQuestionCount.toIntOrNull() in 1..200)
+    val validBranchCount = !isBranchExam || (branchQuestionCount.toIntOrNull()?.let { it in 1..200 } == true)
     val canSave = title.isNotBlank() && validDate && validScores && validBranchCount
 
     Column(
@@ -197,7 +197,10 @@ fun ExamEntryScreen(
                         AytField.values().forEach { field ->
                             FilterChip(
                                 selected = aytField == field,
-                                onClick = { aytField = field },
+                                onClick = {
+                                    aytField = field
+                                    if (isBranchExam) branchSubject = SubjectConfigs.subjectsFor(field).first().name
+                                },
                                 label = { Text(field.label) },
                                 colors = choiceColors
                             )
