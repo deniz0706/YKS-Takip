@@ -90,7 +90,8 @@ class ExamSessionRepository(context: Context) {
     fun pause(): State { timer.pause(); return snapshot() }
     fun reset(): State {
         timer.discard()
-        prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}").apply()
+        prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}")
+            .putString("wrong_outcome_reasons", "{}").apply()
         return snapshot()
     }
 
@@ -131,11 +132,27 @@ class ExamSessionRepository(context: Context) {
             val activeSubjects = segments.filter { it.second > 0L }
                 .map { it.first.substringBefore(" · ").trim() }.toSet()
             val activeScope = prefs.getString("wrong_outcome_scope", "").orEmpty()
-            val wrongIds = readWrongOutcomeIds().filter { (key, _) ->
+            val selectedByKey = readWrongOutcomeIds().filter { (key, _) ->
                 key.startsWith("$activeScope|") && key.substringAfterLast("|") in activeSubjects
-            }.values.flatten().toSet()
-            wrongIds.forEach(learning::markWrong)
-            prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}").apply()
+            }
+            val reasonsByKey = readWrongOutcomeReasons()
+            val wrongReasons = linkedMapOf<String, String>()
+            selectedByKey.forEach { (key, ids) ->
+                ids.forEach { id ->
+                    wrongReasons[id] = reasonsByKey[key]?.get(id) ?: "BILGI"
+                }
+            }
+            wrongReasons.forEach { (id, reason) ->
+                if (reason == "DIKKAT") {
+                    val count = incrementAttentionErrorCount(id)
+                    // A recurring attention error becomes a review item every second occurrence.
+                    if (count >= 2 && count % 2 == 0) learning.markWrong(id)
+                } else {
+                    learning.markWrong(id)
+                }
+            }
+            prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}")
+                .putString("wrong_outcome_reasons", "{}").apply()
         }
         return result
     }
@@ -156,6 +173,53 @@ class ExamSessionRepository(context: Context) {
         val json = JSONObject()
         all.forEach { (key, values) -> json.put(key, JSONArray(values.toList())) }
         prefs.edit().putString("wrong_outcomes", json.toString()).apply()
+    }
+
+    fun wrongOutcomeReasons(subject: String): Map<String, String> =
+        readWrongOutcomeReasons()[subject].orEmpty()
+
+    fun setWrongOutcomeReason(subject: String, outcomeId: String, reason: String) {
+        require(subject.isNotBlank() && outcomeId.isNotBlank())
+        require(reason in setOf("BILGI", "DIKKAT"))
+        val all = readWrongOutcomeReasons().mapValues { it.value.toMutableMap() }.toMutableMap()
+        val reasons = all.getOrPut(subject) { mutableMapOf() }
+        reasons[outcomeId] = reason
+        val json = JSONObject()
+        all.forEach { (key, values) ->
+            val nested = JSONObject()
+            values.forEach { (id, value) -> nested.put(id, value) }
+            json.put(key, nested)
+        }
+        prefs.edit().putString("wrong_outcome_reasons", json.toString()).apply()
+    }
+
+    private fun readWrongOutcomeReasons(): Map<String, Map<String, String>> = try {
+        val json = JSONObject(prefs.getString("wrong_outcome_reasons", "{}") ?: "{}")
+        val result = mutableMapOf<String, Map<String, String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val nested = json.optJSONObject(key) ?: JSONObject()
+            val reasons = mutableMapOf<String, String>()
+            val ids = nested.keys()
+            while (ids.hasNext()) {
+                val id = ids.next()
+                val reason = nested.optString(id, "BILGI")
+                if (reason in setOf("BILGI", "DIKKAT")) reasons[id] = reason
+            }
+            result[key] = reasons
+        }
+        result
+    } catch (_: Exception) { emptyMap() }
+
+    private fun incrementAttentionErrorCount(outcomeId: String): Int {
+        val json = try {
+            JSONObject(prefs.getString("attention_error_counts", "{}") ?: "{}")
+        } catch (_: Exception) { JSONObject() }
+        val count = (json.optInt(outcomeId, 0) + 1).coerceAtMost(10_000)
+        json.put(outcomeId, count)
+        prefs.edit().putString("attention_error_counts", json.toString()).apply()
+        return count
     }
 
     private fun readWrongOutcomeIds(): Map<String, Set<String>> = try {

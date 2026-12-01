@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import com.deniz0706.ykstakip.ui.components.YksOutlineButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,7 +38,9 @@ internal fun WrongOutcomePicker(
     aytField: AytField,
     outcomes: List<LearningOutcome>,
     selectedIds: Set<String>,
-    onSelectionChanged: (Set<String>) -> Unit
+    selectedReasons: Map<String, String>,
+    onSelectionChanged: (Set<String>) -> Unit,
+    onReasonChanged: (String, String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     var expanded by remember(subject) { mutableStateOf(false) }
@@ -105,8 +108,24 @@ internal fun WrongOutcomePicker(
                                             onSelectionChanged(if (it) selectedIds + outcome.id else selectedIds - outcome.id)
                                         }
                                     )
-                                    Text(outcome.title, style = MaterialTheme.typography.bodySmall,
-                                        color = if (selected) colors.onPrimaryContainer else colors.onSurface)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(outcome.title, style = MaterialTheme.typography.bodySmall,
+                                            color = if (selected) colors.onPrimaryContainer else colors.onSurface)
+                                        if (selected) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                FilterChip(
+                                                    selected = selectedReasons[outcome.id] != "DIKKAT",
+                                                    onClick = { onReasonChanged(outcome.id, "BILGI") },
+                                                    label = { Text("Bilgi eksikliği") }
+                                                )
+                                                FilterChip(
+                                                    selected = selectedReasons[outcome.id] == "DIKKAT",
+                                                    onClick = { onReasonChanged(outcome.id, "DIKKAT") },
+                                                    label = { Text("Dikkat hatası") }
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

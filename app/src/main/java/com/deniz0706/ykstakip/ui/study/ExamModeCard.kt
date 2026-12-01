@@ -77,8 +77,14 @@ fun ExamModeCard(
     var wrongIds by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
         mutableStateOf<Set<String>>(outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty())
     }
+    var wrongReasons by remember(state.examType, selectedSubject, branchCurriculum, aytField) {
+        mutableStateOf(outcomeStorageKey?.let(repository::wrongOutcomeReasons).orEmpty())
+    }
     LaunchedEffect(timerElapsedMs) {
-        if (timerElapsedMs == 0L) wrongIds = outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty()
+        if (timerElapsedMs == 0L) {
+            wrongIds = outcomeStorageKey?.let(repository::wrongOutcomeIds).orEmpty()
+            wrongReasons = outcomeStorageKey?.let(repository::wrongOutcomeReasons).orEmpty()
+        }
     }
     val colors = MaterialTheme.colorScheme
     val subjects = when (curriculumType) {
@@ -103,6 +109,7 @@ fun ExamModeCard(
                         state = repository.configure(type)
                         selectedSubject = null
                         wrongIds = emptySet()
+                        wrongReasons = emptyMap()
                         onTimerChanged()
                     },
                     enabled = !timerRunning && timerElapsedMs == 0L,
@@ -120,7 +127,7 @@ fun ExamModeCard(
                     FilterChip(
                         selected = branchCurriculum == type,
                         onClick = {
-                            branchCurriculum = type; selectedSubject = null; wrongIds = emptySet()
+                            branchCurriculum = type; selectedSubject = null; wrongIds = emptySet(); wrongReasons = emptyMap()
                         },
                         enabled = !timerRunning && timerElapsedMs == 0L,
                         label = { Text(type) }, colors = chipColors,
@@ -140,7 +147,7 @@ fun ExamModeCard(
                     FilterChip(
                         selected = aytField == field,
                         onClick = {
-                            aytField = field; selectedSubject = null; wrongIds = emptySet()
+                            aytField = field; selectedSubject = null; wrongIds = emptySet(); wrongReasons = emptyMap()
                         },
                         enabled = !timerRunning && timerElapsedMs == 0L,
                         label = { Text(label) }, colors = chipColors
@@ -162,7 +169,9 @@ fun ExamModeCard(
                     onClick = {
                         repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
                         selectedSubject = subject
-                        wrongIds = repository.wrongOutcomeIds("${curriculumType}|${aytField.name}|$subject")
+                        val key = "${curriculumType}|${aytField.name}|$subject"
+                        wrongIds = repository.wrongOutcomeIds(key)
+                        wrongReasons = repository.wrongOutcomeReasons(key)
                         state = repository.recordSplit(subject)
                         paceTarget = studyLogs.targetMinutes(subject)
                     },
@@ -229,9 +238,20 @@ fun ExamModeCard(
                 aytField = aytField,
                 outcomes = outcomes,
                 selectedIds = wrongIds,
-                onSelectionChanged = {
-                    wrongIds = it
-                    selectedSubject?.let { subject -> repository.setWrongOutcomeIds("${curriculumType}|${aytField.name}|$subject", it) }
+                selectedReasons = wrongReasons,
+                onSelectionChanged = { selected ->
+                    wrongIds = selected
+                    val key = "${curriculumType}|${aytField.name}|${selectedSubject}"
+                    wrongReasons = wrongReasons.filterKeys { it in selected } +
+                        selected.filterNot { it in wrongReasons }.associateWith { "BILGI" }
+                    repository.setWrongOutcomeIds(key, selected)
+                    wrongReasons.forEach { (id, reason) -> repository.setWrongOutcomeReason(key, id, reason) }
+                },
+                onReasonChanged = { id, reason ->
+                    wrongReasons = wrongReasons + (id to reason)
+                    selectedSubject?.let { subject ->
+                        repository.setWrongOutcomeReason("${curriculumType}|${aytField.name}|$subject", id, reason)
+                    }
                 }
             )
             Text("Oturumu kaydettiğinde seçtiklerin müfredattaki tekrar listene işlenir.",
