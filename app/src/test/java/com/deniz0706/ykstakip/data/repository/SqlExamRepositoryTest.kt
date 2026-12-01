@@ -39,6 +39,19 @@ class SqlExamRepositoryTest {
         assert(saved!!.title == "TYT Test")
         assert(saved!!.type == ExamType.TYT)
         assert(saved!!.totalCorrect == 30)
+
+        val branch = Exam(
+            id = 43,
+            title = "TYT Matematik Branş",
+            date = LocalDate.now().toString(),
+            type = ExamType.TYT,
+            subjects = listOf(SubjectResult("Matematik", 28, 4, 8, 35)),
+            isBranchExam = true
+        )
+        repo.saveExam(branch)
+        val savedBranch = repo.getAllExams().first().first { it.id == 43L }
+        assert(savedBranch.isBranchExam)
+        assert(savedBranch.type == ExamType.TYT)
     }
     @Test
     fun getAllExams_emits_again_when_a_new_exam_is_saved() = runBlocking {
