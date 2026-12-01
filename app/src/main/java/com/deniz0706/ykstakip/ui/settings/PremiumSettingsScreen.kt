@@ -522,7 +522,7 @@ private fun PremiumAiRow(
         androidx.compose.material3.OutlinedButton(
             onClick = onTestAi,
             modifier = Modifier.fillMaxWidth(),
-            enabled = hasAiKey || keyValue.isNotBlank()
+            enabled = hasAiKey
         ) {
             Text("Bağlantıyı test et")
         }
