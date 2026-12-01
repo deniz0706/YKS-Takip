@@ -111,7 +111,7 @@ fun PremiumStatisticsScreen(
         item {
             PremiumSectionHeader(
                 title = "İstatistikler",
-                subtitle = "${exams.size} deneme · OBP: ${Fmt.net(obp)}",
+                subtitle = "${fullExams.size} genel deneme · ${branchExams.size} branş denemesi · OBP: ${Fmt.net(obp)}",
                 colorScheme = c
             )
         }
@@ -120,7 +120,7 @@ fun PremiumStatisticsScreen(
         item {
             PremiumStatGrid(
                 tiles = listOf(
-                    PremiumStatData("Toplam Deneme", exams.size.toString(), "kayıtlı sınav", c.primary),
+                    PremiumStatData("Genel Deneme", fullExams.size.toString(), "TYT + AYT", c.primary),
                     PremiumStatData("TYT En İyi", Fmt.net(tytBest), "kişisel rekor", c.secondary),
                     PremiumStatData("AYT En İyi", Fmt.net(aytBest), "kişisel rekor", c.tertiary)
                 )
