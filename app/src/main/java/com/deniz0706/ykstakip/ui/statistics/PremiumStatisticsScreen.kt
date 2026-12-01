@@ -697,23 +697,31 @@ private data class RankingChartPoint(
 
 /** Ranking estimate and interactive historical trend, driven by the calibrated ranking engine. */
 
-private fun simulateAdditionalCorrectAnswers(
+private data class RankSimulationStep(
+    val examLabel: String,
+    val subject: String,
+    val rankBefore: Int,
+    val rankAfter: Int
+)
+
+private fun simulateAdditionalCorrectAnswerPlan(
     targetRank: Int,
     mode: String,
     currentRank: Int,
     latestTyt: Exam?,
     latestAyt: Exam?,
     obp: Double
-): Int? {
-    if (currentRank <= targetRank) return 0
+): List<RankSimulationStep>? {
+    if (currentRank <= targetRank) return emptyList()
+    if (mode !in setOf("TYT", "SAY")) return null
     var simulatedTyt = latestTyt
     var simulatedAyt = latestAyt
     if (mode == "TYT" && simulatedTyt == null) return null
     if (mode == "SAY" && (simulatedTyt == null || simulatedAyt == null)) return null
     var rank = currentRank
-    var added = 0
+    val steps = mutableListOf<RankSimulationStep>()
     data class Candidate(val isTyt: Boolean, val subjectIndex: Int, val rankAfter: Int)
-    while (rank > targetRank && added < 80) {
+    while (rank > targetRank && steps.size < 80) {
         val candidates = mutableListOf<Candidate>()
         val candidateExams = buildList {
             simulatedTyt?.let { add(true to it) }
@@ -746,22 +754,37 @@ private fun simulateAdditionalCorrectAnswers(
             }
         }
         val best = candidates.minByOrNull { it.rankAfter } ?: break
+        val rankBefore = rank
         if (best.isTyt) {
             val exam = simulatedTyt ?: break
+            val subjectName = exam.subjects[best.subjectIndex].subject
             simulatedTyt = exam.copy(subjects = exam.subjects.mapIndexed { index, subject ->
                 if (index == best.subjectIndex) subject.copy(correct = subject.correct + 1) else subject
             })
+            steps.add(RankSimulationStep("TYT", subjectName, rankBefore, best.rankAfter))
         } else {
             val exam = simulatedAyt ?: break
+            val subjectName = exam.subjects[best.subjectIndex].subject
             simulatedAyt = exam.copy(subjects = exam.subjects.mapIndexed { index, subject ->
                 if (index == best.subjectIndex) subject.copy(correct = subject.correct + 1) else subject
             })
+            steps.add(RankSimulationStep("AYT Sayısal", subjectName, rankBefore, best.rankAfter))
         }
         rank = best.rankAfter
-        added++
     }
-    return if (rank <= targetRank) added else null
+    return if (rank <= targetRank) steps else null
 }
+
+private fun simulateAdditionalCorrectAnswers(
+    targetRank: Int,
+    mode: String,
+    currentRank: Int,
+    latestTyt: Exam?,
+    latestAyt: Exam?,
+    obp: Double
+): Int? = simulateAdditionalCorrectAnswerPlan(
+    targetRank, mode, currentRank, latestTyt, latestAyt, obp
+)?.size
 
 @Composable
 fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
@@ -839,9 +862,9 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             if (after != null && before != null) subject.subject to (before - after).coerceAtLeast(0) else null
         }.sortedByDescending { it.second }
     }
-    val simulatedExtraNets = remember(targetRank, currentEstimate, latestTyt, latestSay, obp, selectedMode) {
+    val simulatedPlan = remember(targetRank, currentEstimate, latestTyt, latestSay, obp, selectedMode) {
         if (targetRank == null || currentEstimate == null || obp == null) null
-        else simulateAdditionalCorrectAnswers(
+        else simulateAdditionalCorrectAnswerPlan(
             targetRank = targetRank,
             mode = selectedMode,
             currentRank = currentEstimate.center,
@@ -850,6 +873,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             obp = obp
         )
     }
+    val simulatedExtraNets = simulatedPlan?.size
     val backupGaps = remember(backupTargets, tytEstimate, sayEstimate, latestTyt, latestSay, obp) {
         backupTargets.associate { target ->
             val estimate = when (target.mode) {
@@ -938,11 +962,26 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 }
                 Text(
                     text = if (simulatedExtraNets == null) {
-                        if (currentEstimate.center <= targetRank) "Hedef sıranın içindesin." else "80 ek doğru cevaplık simülasyon sınırında hedefe ulaşılamadı."
-                    } else "Bu hedefe ulaşmak için simülasyonda $simulatedExtraNets ek doğru cevap (+1 net) gerekiyor. Her adımda sıralama motoru yeniden çalıştırılır; mevcut deneme verileri değiştirilmez.",
+                        "Son deneme dağılımına göre 80 adımlık simülasyonda hedefe ulaşılamadı."
+                    } else if (simulatedExtraNets == 0) {
+                        "Mevcut tahminin hedef sıralama içinde."
+                    } else {
+                        "Model, mevcut denemendeki boş soru kapasitesini kullanarak $simulatedExtraNets ek doğru (+$simulatedExtraNets net) varsayıyor. Bu garanti veya çalışma planı değil; yalnızca matematiksel senaryo."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = c.primary
                 )
+                simulatedPlan?.take(5)?.forEachIndexed { index, step ->
+                    Text(
+                        "${index + 1}. ${step.examLabel} · ${step.subject}: +1 net varsayımı → sıra ${java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(step.rankBefore)} → ${java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(step.rankAfter)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.onSurfaceVariant
+                    )
+                }
+                if ((simulatedPlan?.size ?: 0) > 5) {
+                    Text("Diğer ${simulatedPlan!!.size - 5} adım, aynı sıralama etkisi hesabıyla devam ediyor.",
+                        style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                }
             } else if (targetRank != null && selectedMode !in setOf("TYT", "SAY")) {
                 Text("YÖK Atlas hedef sırası kaydedildi. Bu puan türü için sıralama tahmini henüz desteklenmediğinden fark hesabı gösterilmiyor.",
                     style = MaterialTheme.typography.bodySmall, color = c.tertiary)
