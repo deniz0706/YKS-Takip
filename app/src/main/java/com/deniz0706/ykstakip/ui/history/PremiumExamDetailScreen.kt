@@ -86,7 +86,7 @@ fun PremiumExamDetailScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = exam.type.label.uppercase(),
+                text = if (exam.isBranchExam) "BRANŞ · ${exam.type.label.uppercase()}" else exam.type.label.uppercase(),
                 color = c.primary,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold
