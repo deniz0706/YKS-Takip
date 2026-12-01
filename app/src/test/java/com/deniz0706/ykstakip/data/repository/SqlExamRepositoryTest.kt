@@ -54,6 +54,24 @@ class SqlExamRepositoryTest {
         assert(savedBranch.type == ExamType.TYT)
     }
     @Test
+    fun branch_exam_flag_survives_database_reload() = runBlocking {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = SqlExamRepository.getInstance(context)
+        val branch = Exam(
+            id = 44,
+            title = "AYT Fizik Branş",
+            date = LocalDate.now().toString(),
+            type = ExamType.AYT,
+            subjects = listOf(SubjectResult("Fizik", 10, 2, 2, 20)),
+            isBranchExam = true
+        )
+        repo.saveExam(branch)
+        val restored = repo.getAllExams().first().first { it.id == 44L }
+        assert(restored.isBranchExam)
+        assert(restored.subjects.single().subject == "Fizik")
+    }
+
+    @Test
     fun getAllExams_emits_again_when_a_new_exam_is_saved() = runBlocking {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = SqlExamRepository.getInstance(context)
