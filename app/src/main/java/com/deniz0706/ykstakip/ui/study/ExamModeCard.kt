@@ -153,6 +153,7 @@ fun ExamModeCard(
                         selectedSubject = subject
                         state = repository.recordSplit(subject)
                         paceTarget = studyLogs.targetMinutes(subject)
+                        onTimerChanged()
                     },
                     enabled = timerElapsedMs == 0L || timerRunning,
                     label = { Text(subject) }, colors = chipColors
