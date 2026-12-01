@@ -79,6 +79,7 @@ fun PremiumStatisticsScreen(
 ) {
     val c = MaterialTheme.colorScheme
     var selectedRange by remember { mutableStateOf("10") }
+    var selectedStatisticsMode by remember { mutableStateOf("GENEL") }
     val selectedWindow = when (selectedRange) {
         "7" -> 7
         "10" -> 10
@@ -116,6 +117,25 @@ fun PremiumStatisticsScreen(
             )
         }
 
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = selectedStatisticsMode == "GENEL",
+                    onClick = { selectedStatisticsMode = "GENEL" },
+                    label = { Text("Genel") }
+                )
+                FilterChip(
+                    selected = selectedStatisticsMode == "BRANŞ",
+                    onClick = { selectedStatisticsMode = "BRANŞ" },
+                    label = { Text("Branş") }
+                )
+            }
+        }
+
+        if (selectedStatisticsMode == "BRANŞ") {
+            item { BranchExamStatisticsCard(exams = branchExams) }
+            item { Spacer(modifier = Modifier.height(120.dp)) }
+        } else {
         // Responsive overview metrics: two columns on phones, three on wide screens.
         item {
             PremiumStatGrid(
@@ -125,10 +145,6 @@ fun PremiumStatisticsScreen(
                     PremiumStatData("AYT En İyi", Fmt.net(aytBest), "kişisel rekor", c.tertiary)
                 )
             )
-        }
-
-        item {
-            BranchExamStatisticsCard(exams = branchExams)
         }
 
         item { Spacer(modifier = Modifier.height(YksTokens.Space.md)) }
@@ -186,6 +202,7 @@ fun PremiumStatisticsScreen(
         }
 
         item { Spacer(modifier = Modifier.height(120.dp)) }
+        }
     }
 }
 
