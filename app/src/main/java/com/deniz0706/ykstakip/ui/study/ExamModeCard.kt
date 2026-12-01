@@ -236,6 +236,7 @@ fun ExamModeCard(
 
         if (selectedSubject != null) {
             Spacer(Modifier.height(3.dp))
+            if (state.examType == "BRANŞ") {
             Text("DOĞRU YAPTIĞIN KAZANIMLAR", color = colors.secondary,
                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             WrongOutcomePicker(
@@ -257,6 +258,7 @@ fun ExamModeCard(
             )
             Text("Doğru kazanımlar sonuç özetinde gösterilir; tekrar listene eklenmez.",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            }
             Text("YANLIŞ YAPTIĞIN KAZANIMLAR", color = colors.secondary,
                 style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             WrongOutcomePicker(
