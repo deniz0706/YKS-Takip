@@ -16,6 +16,7 @@ fun Exam.toJson(): JSONObject = JSONObject().apply {
     put("aytField", aytField?.name)
     put("notes", notes)
     put("publisher", publisher)
+    put("isBranchExam", isBranchExam)
     put("subjects", JSONArray(subjects.map { it.toJson() }))
 }
 
@@ -30,6 +31,7 @@ fun examFromJson(json: JSONObject): Exam {
         aytField = json.optString("aytField", "").takeIf { it.isNotEmpty() }?.let { AytField.valueOf(it) },
         subjects = subjects,
         notes = json.optString("notes", ""),
-        publisher = json.optString("publisher", "")
+        publisher = json.optString("publisher", ""),
+        isBranchExam = json.optBoolean("isBranchExam", false)
     )
 }
