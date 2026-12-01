@@ -32,11 +32,11 @@ object AiContextBuilder {
             lines += "${exam.date} | ${exam.type} | ${exam.title}: ${exam.totalNet} net | $breakdown"
         }
         if (weak.isNotEmpty()) lines += "Zayıf konu etiketleri: " + weak.joinToString("; ") { "${it.subject} / ${it.topic} (${it.count}/${it.outOf} deneme)" }
-        lines += PerformanceIntelligence.toCoachSummary(PerformanceIntelligence.analyze(exams, ExamType.TYT), "TYT")
+        lines += PerformanceIntelligence.toCoachSummary(PerformanceIntelligence.analyze(exams.filterNot { it.isBranchExam }, ExamType.TYT), "TYT")
         AytField.values().forEach { field ->
-            if (exams.any { it.type == ExamType.AYT && it.aytField == field }) {
+            if (exams.any { !it.isBranchExam && it.type == ExamType.AYT && it.aytField == field }) {
                 lines += PerformanceIntelligence.toCoachSummary(
-                    PerformanceIntelligence.analyze(exams, ExamType.AYT, field), "AYT ${field.name}"
+                    PerformanceIntelligence.analyze(exams.filterNot { it.isBranchExam }, ExamType.AYT, field), "AYT ${field.name}"
                 )
             }
         }
