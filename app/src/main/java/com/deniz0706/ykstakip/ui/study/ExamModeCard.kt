@@ -291,7 +291,7 @@ fun ExamModeCard(
                     }
                 }
             )
-            Text("Oturumu kaydettiğinde seçtiklerin müfredattaki tekrar listene işlenir.",
+            Text("Bilgi eksikliği tekrar planına eklenir; dikkat hatası aynı kazanımda ikinci kez işaretlenince eklenir.",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
 
