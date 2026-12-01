@@ -1,6 +1,8 @@
 package com.deniz0706.ykstakip.ui.statistics
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -175,6 +177,56 @@ internal fun PremiumIntelligenceCard(
                     exams = filtered,
                     subjectName = activeSubject
                 )
+
+                Text("SONUÇLARA GÖRE ÇALIŞMA ÖNERİLERİ",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.secondary)
+                val actionSubjects = report.subjects
+                    .sortedWith(compareBy<PerformanceIntelligence.SubjectTrend> { it.averageAccuracy }
+                        .thenBy { it.change ?: 0.0 })
+                    .take(3)
+                if (actionSubjects.isEmpty()) {
+                    Text("Branş bazında öneri oluşturmak için deneme verisi gerekli.",
+                        style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                } else {
+                    actionSubjects.forEach { subjectTrend ->
+                        val latestResult = filtered.lastOrNull()?.subject(subjectTrend.subject)
+                        val blankCount = latestResult?.let {
+                            (it.questionCount - it.correct - it.wrong).coerceAtLeast(0)
+                        } ?: 0
+                        val topics = subjectTrend.weakTopics.take(2)
+                        val action = when {
+                            topics.isNotEmpty() ->
+                                "Bugünkü oturum: ${topics.joinToString(" ve ")} konusundan 12 temel-orta soru çöz. Yanlış ve boşları hata türüyle kaydet; sonraki gün aynı konudan 8 soru tekrar et."
+                            latestResult != null && blankCount > latestResult.wrong ->
+                                "Son denemede $blankCount boş, ${latestResult.wrong} yanlış var. Önce boş bıraktığın soruların çözümlerini öğren; ardından aynı kazanımdan 12 benzer soru çöz."
+                            subjectTrend.averageAccuracy < 0.60 ->
+                                "Son dönem doğru oranı %${(subjectTrend.averageAccuracy * 100).toInt()}. 10 temel, 10 orta seviye soru çöz; her yanlışın nedenini bir cümleyle not et."
+                            subjectTrend.change != null && subjectTrend.change < -1.0 ->
+                                "Önceki döneme göre ${String.format(java.util.Locale("tr", "TR"), "%.1f", subjectTrend.change)} net gerileme var. 15 soruluk süreli mini set çöz, ardından 15 dakika yanlış analizi yap."
+                            else ->
+                                "Son dönem ortalaman ${String.format(java.util.Locale("tr", "TR"), "%.1f", subjectTrend.recentAverage)} net. 20 karma soru çöz; yanlış ve boşları konu başlığıyla etiketle."
+                        }
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clickable { selectedSubject = subjectTrend.subject }
+                                .padding(vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(subjectTrend.subject, style = MaterialTheme.typography.titleSmall,
+                                    color = c.onSurface)
+                                Text("${String.format(java.util.Locale("tr", "TR"), "%.1f", subjectTrend.recentAverage)} net ort.",
+                                    style = MaterialTheme.typography.labelMedium, color = c.primary)
+                            }
+                            SelectionContainer {
+                                Text(action, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                            }
+                            Text("Grafikte bu branşı açmak için dokun",
+                                style = MaterialTheme.typography.labelSmall, color = c.secondary)
+                        }
+                    }
+                }
                 if (report.insufficientData) {
                     Text("Kayıt sayısı az; eğilimler kesin sonuç olarak yorumlanmamalı.",
                         style = MaterialTheme.typography.labelSmall, color = c.tertiary)
