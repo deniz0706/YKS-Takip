@@ -475,7 +475,6 @@ private fun PremiumRecentTrendCard(
     val filteredExams = remember(exams, selectedFilter) {
         when (selectedFilter) {
             "AYT" -> exams.filter { !it.isBranchExam && it.type == ExamType.AYT }
-            "BRANŞ" -> exams.filter { it.isBranchExam }
             else -> exams.filter { !it.isBranchExam && it.type == ExamType.TYT }
         }
     }
@@ -504,7 +503,7 @@ private fun PremiumRecentTrendCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("TYT", "AYT", "BRANŞ").forEach { filter ->
+                listOf("TYT", "AYT").forEach { filter ->
                     FilterChip(
                         selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
