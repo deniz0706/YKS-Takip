@@ -104,8 +104,8 @@ class BackupTargetRepository(context: Context) {
     private fun normalizeMode(mode: String): String = when (mode.trim().uppercase(java.util.Locale.ROOT)) {
         "SAY", "SAYISAL" -> "SAY"
         "EA", "ESIT_AGIRLIK" -> "EA"
-        "SOZ", "SÖZ", "SOZEL" -> "SOZ"
-        "DIL", "DİL" -> "DIL"
+        "SOZ", "SÖZ", "SOZEL" -> "SÖZ"
+        "DIL", "DİL" -> "DİL"
         "TYT" -> "TYT"
         else -> mode.trim().uppercase(java.util.Locale.ROOT)
     }
@@ -113,7 +113,7 @@ class BackupTargetRepository(context: Context) {
     companion object {
         private const val KEY_TARGETS = "targets"
         private const val KEY_SELECTED_MODE = "selected_mode"
-        val SUPPORTED_MODES = setOf("TYT", "SAY", "EA", "SOZ", "DIL")
+        val SUPPORTED_MODES = setOf("TYT", "SAY", "EA", "SÖZ", "DİL")
         const val MAX_TARGETS = 3
     }
 }
