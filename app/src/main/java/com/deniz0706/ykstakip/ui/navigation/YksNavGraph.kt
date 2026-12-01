@@ -969,16 +969,19 @@ fun YksNavHost(
                 aiBaseUrl = AppSettings.getAiBaseUrl(appContext),
                 aiModel = AppSettings.getAiModel(appContext),
                 hasAiKey = hasAiKey,
-                onSaveAi = { key, baseUrl, model ->
-                    val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
+                onSaveAi = { key, _, _ ->
                     when {
-                        !normalizedBaseUrl.startsWith("https://") -> "Base URL https:// ile başlamalı."
-                        model.isBlank() -> "Model adı boş olamaz."
-                        key.isNotBlank() && key.trim().length < 12 -> "API anahtarı çok kısa görünüyor."
+                        key.isBlank() && !AiSecretStoreHasApiKey(appContext) ->
+                            "Önce NVIDIA'dan aldığın API anahtarını yukarıdaki alana yapıştır."
+                        key.isNotBlank() && key.trim().length < 12 ->
+                            "API anahtarı çok kısa görünüyor. NVIDIA panelinden tamamını yeniden kopyala."
                         else -> try {
-                            if (key.isNotBlank()) com.deniz0706.ykstakip.data.AiSecretStore.saveApiKey(appContext, key)
-                            AppSettings.setAiBaseUrl(appContext, normalizedBaseUrl)
-                            AppSettings.setAiModel(appContext, model.trim())
+                            if (key.isNotBlank()) {
+                                com.deniz0706.ykstakip.data.AiSecretStore.saveApiKey(appContext, key.trim())
+                            }
+                            // The app owns the provider endpoint and model configuration.
+                            AppSettings.setAiBaseUrl(appContext, "https://integrate.api.nvidia.com/v1")
+                            AppSettings.setAiModel(appContext, "mistralai/mistral-large-4-1t-a52b")
                             hasAiKey = AiSecretStoreHasApiKey(appContext)
                             null
                         } catch (error: Exception) {
