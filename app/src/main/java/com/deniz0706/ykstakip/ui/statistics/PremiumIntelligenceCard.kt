@@ -50,20 +50,21 @@ internal fun PremiumIntelligenceCard(
     exams: List<Exam>,
     window: Int = 5
 ) {
+    val fullExams = remember(exams) { exams.filterNot { it.isBranchExam } }
     var selectedType by remember { mutableStateOf(ExamType.TYT) }
-    val availableAytFields = remember(exams) {
-        exams.filter { it.type == ExamType.AYT }.mapNotNull { it.aytField }.distinct()
+    val availableAytFields = remember(fullExams) {
+        fullExams.filter { it.type == ExamType.AYT }.mapNotNull { it.aytField }.distinct()
     }
     var selectedAytField by remember(availableAytFields) {
         mutableStateOf(availableAytFields.firstOrNull())
     }
     val aytField = if (selectedType == ExamType.AYT) selectedAytField else null
-    val filtered = remember(exams, selectedType, aytField, window) {
-        exams.filter { it.type == selectedType && (selectedType != ExamType.AYT || aytField == null || it.aytField == aytField) }
+    val filtered = remember(fullExams, selectedType, aytField, window) {
+        fullExams.filter { it.type == selectedType && (selectedType != ExamType.AYT || aytField == null || it.aytField == aytField) }
             .sortedBy { it.date }.takeLast(window)
     }
-    val report = remember(exams, selectedType, aytField, window) {
-        PerformanceIntelligence.analyze(exams, selectedType, aytField, window = window)
+    val report = remember(fullExams, selectedType, aytField, window) {
+        PerformanceIntelligence.analyze(fullExams, selectedType, aytField, window = window)
     }
     var selectedSubject by remember(selectedType, aytField) { mutableStateOf<String?>(null) }
     val availableSubjects = remember(report.subjects) { report.subjects.map { it.subject } }
