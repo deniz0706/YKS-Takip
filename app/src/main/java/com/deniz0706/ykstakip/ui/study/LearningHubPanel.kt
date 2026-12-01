@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -739,7 +740,10 @@ fun LearningHubPanel(
                         }
                     }
                     items(shownSignals, key = { "review:" + it.outcome.id }) { alert ->
-                        DashboardPanel(Modifier.fillMaxWidth()) {
+                        DashboardPanel(Modifier.fillMaxWidth().clickable {
+                            focusedReviewId = alert.outcome.id
+                            actionFeedback = null
+                        }) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("${alert.outcome.examType} · ${alert.outcome.subject} · ${alert.outcome.topic}",
                                     color = c.secondary,
@@ -751,10 +755,14 @@ fun LearningHubPanel(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold)
                             }
-                            Text(alert.outcome.title, color = c.onSurface,
-                                fontWeight = FontWeight.SemiBold)
-                            Text(alert.explanation, color = c.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall)
+                            SelectionContainer {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(alert.outcome.title, color = c.onSurface,
+                                        fontWeight = FontWeight.SemiBold)
+                                    Text(alert.explanation, color = c.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                             TextButton(onClick = {
                                 focusedReviewId = alert.outcome.id
                                 actionFeedback = null
