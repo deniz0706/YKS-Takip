@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -25,6 +27,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -455,27 +458,32 @@ private fun PremiumAiRow(
     colorScheme: ColorScheme
 ) {
     val c = colorScheme
-    var baseUrlValue by remember { mutableStateOf(aiBaseUrl) }
-    var modelValue by remember { mutableStateOf(aiModel) }
     var keyValue by remember { mutableStateOf("") }
     var showApiKey by remember { mutableStateOf(false) }
     var showNvidiaGuide by remember { mutableStateOf(false) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
+    var saveSucceeded by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
 
     Column(modifier = Modifier.padding(horizontal = 12.dp)) {
         Text(
-            text = "API anahtarı ${if (hasAiKey) "bu cihazda kayıtlı." else "henüz eklenmedi."}",
+            text = if (hasAiKey) "API anahtarı bu cihazda kayıtlı." else "AI Koç'u kullanmak için NVIDIA API anahtarını bir kez eklemen gerekiyor.",
             style = MaterialTheme.typography.bodySmall,
             color = c.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "Model ve bağlantı adresi YKS Takip tarafından hazır ayarlanmıştır. Herhangi bir model seçmen veya teknik adres girmen gerekmiyor.",
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(14.dp))
         OutlinedTextField(
             value = keyValue,
-            onValueChange = { keyValue = it; saveMessage = null },
+            onValueChange = { keyValue = it; saveMessage = null; saveSucceeded = false },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("API anahtarı") },
-            placeholder = { Text(if (hasAiKey) "Değiştirmek için yeni anahtar girin" else "API anahtarınızı girin") },
+            label = { Text("NVIDIA API anahtarı") },
+            placeholder = { Text(if (hasAiKey) "Değiştirmek için yeni anahtarı yapıştır" else "NVIDIA'dan kopyaladığın anahtarı yapıştır") },
             singleLine = true,
             visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -489,83 +497,107 @@ private fun PremiumAiRow(
             onClick = { showNvidiaGuide = true },
             modifier = Modifier.align(Alignment.Start)
         ) {
-            Text("NVIDIA API Key nasıl alınır?")
+            Text("İlk kez API anahtarı alıyorum · Adım adım anlat")
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        PremiumInputField(
-            label = "Base URL",
-            value = baseUrlValue,
-            onValueChange = { baseUrlValue = it },
-            placeholder = "https://",
-            colorScheme = c
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        PremiumInputField(
-            label = "Model adı",
-            value = modelValue,
-            onValueChange = { modelValue = it },
-            placeholder = "Model",
-            colorScheme = c
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Spacer(modifier = Modifier.height(8.dp))
+        androidx.compose.material3.Button(
+            onClick = {
+                val error = onSaveAi(
+                    keyValue,
+                    "https://integrate.api.nvidia.com/v1",
+                    "mistralai/mistral-large-4-1t-a52b"
+                )
+                saveSucceeded = error == null
+                saveMessage = error ?: if (keyValue.isBlank() && hasAiKey) {
+                    "Mevcut anahtarın korunuyor. Yeni anahtar girmedin."
+                } else {
+                    "API anahtarı güvenli şekilde kaydedildi."
+                }
+                if (error == null) keyValue = ""
+            },
+            modifier = Modifier.fillMaxWidth()
         ) {
-            androidx.compose.material3.Button(
-                onClick = {
-                    saveMessage = onSaveAi(keyValue, baseUrlValue, modelValue)
-                    if (saveMessage == null) keyValue = ""
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Kaydet")
-            }
-            androidx.compose.material3.OutlinedButton(
-                onClick = onTestAi,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Test et")
-            }
+            Text(if (hasAiKey) "Anahtarı kaydet / güncelle" else "API anahtarını kaydet")
+        }
+        androidx.compose.material3.OutlinedButton(
+            onClick = onTestAi,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = hasAiKey || keyValue.isNotBlank()
+        ) {
+            Text("Bağlantıyı test et")
         }
         saveMessage?.let { message ->
             Spacer(modifier = Modifier.height(8.dp))
-            Text(message, style = MaterialTheme.typography.bodySmall, color = c.error)
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (saveSucceeded) c.primary else c.error
+            )
         }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Güvenlik: Anahtarını kimseyle paylaşma. Ekran görüntüsünde gösterme veya mesajla gönderme. Anahtarın bu cihazda Android'in güvenli anahtar deposu kullanılarak şifreli saklanır.",
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant
+        )
     }
 
     if (showNvidiaGuide) {
         AlertDialog(
             onDismissRequest = { showNvidiaGuide = false },
-            title = { Text("NVIDIA API Key kurulumu") },
+            title = { Text("NVIDIA API anahtarı · İlk kurulum") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("1. NVIDIA hesabınla NVIDIA Developer sitesine giriş yap.")
-                    Text("2. API Catalog üzerinden kullanmak istediğin modeli aç.")
-                    Text("3. API Keys sayfasından yeni bir anahtar oluştur.")
-                    Text("4. Anahtarı oluşturulduğu anda kopyala ve bu ekrandaki API anahtarı alanına yapıştır.")
-                    Text("5. Base URL ve model bilgilerini seçtiğin NVIDIA modelinin API örneğindeki değerlerle eşleştir; ardından Kaydet ve Test et.")
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(
-                        "Güvenlik: API anahtarını kimseyle paylaşma. Uygulama anahtarı cihazında şifreli saklar; GitHub'a veya ekran görüntülerine koyma.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.onSurfaceVariant
+                        "Bu işlemi yalnızca bir kez yapacaksın. NVIDIA hesabı açacak, e-posta adresini doğrulayacak ve YKS Takip için bir API anahtarı oluşturacaksın.",
+                        style = MaterialTheme.typography.bodyMedium
                     )
-                    TextButton(onClick = {
-                        uriHandler.openUri("https://build.nvidia.com/settings/api-keys")
-                    }) {
-                        Text("NVIDIA API Keys sayfasını aç ↗")
-                    }
-                    TextButton(onClick = {
-                        uriHandler.openUri("https://build.nvidia.com/")
-                    }) {
-                        Text("NVIDIA API Catalog'u aç ↗")
-                    }
+                    Text("1. NVIDIA'nın API anahtarı sayfasını aç", fontWeight = FontWeight.Bold)
+                    Text("Aşağıdaki bağlantıya dokun. NVIDIA Build sayfası açılacak. Giriş yapman istenirse e-posta adresini yazıp Next / Continue düğmesine bas.")
+                    TextButton(
+                        onClick = { uriHandler.openUri("https://build.nvidia.com/settings/keys") },
+                        modifier = Modifier.align(Alignment.Start)
+                    ) { Text("NVIDIA API Keys sayfasını aç ↗") }
+
+                    Text("2. Hesabın yoksa yeni hesap oluştur", fontWeight = FontWeight.Bold)
+                    Text("Giriş ekranında Sign up / Create account / Register gibi bir seçenek görürsen ona dokun. İstenen ad, soyad, e-posta ve parola bilgilerini doldur. Kullanım koşullarını okuyup gerekli onayları vererek kayıt işlemini tamamla. Google gibi bir hesapla devam etme seçeneği sunulursa onu da kullanabilirsin.")
+                    Text("Zaten NVIDIA hesabın varsa yeni hesap açma; mevcut hesabınla giriş yap.")
+
+                    Text("3. E-posta adresini doğrula", fontWeight = FontWeight.Bold)
+                    Text("NVIDIA kayıt sırasında doğrulama e-postası veya tek kullanımlık kod gönderebilir. E-posta uygulamanı aç, NVIDIA'dan gelen iletiyi bul ve içindeki Verify email / Confirm email bağlantısına dokun ya da istenen kodu NVIDIA sayfasına gir. E-posta görünmüyorsa Gereksiz / Spam klasörünü de kontrol et. Doğrulama tamamlanınca tarayıcıya dön ve gerekirse hesabına tekrar giriş yap.")
+
+                    Text("4. API Keys bölümüne geç", fontWeight = FontWeight.Bold)
+                    Text("Giriş yaptıktan sonra API Keys / Personal API Keys sayfasında olmalısın. Açılmadıysa yukarıdaki API Keys bağlantısına yeniden dokun. Sayfada Generate API Key, Create API Key veya benzer isimli düğmeyi bul.")
+
+                    Text("5. Anahtara bir isim ver", fontWeight = FontWeight.Bold)
+                    Text("İsim alanı gösterilirse anahtarın nerede kullanılacağını anlatan bir ad yaz: YKS-Takip-Android. Bu yalnızca NVIDIA panelinde anahtarı tanımanı sağlayan etikettir; API anahtarının kendisi değildir. İsim alanı yoksa bu adımı atla.")
+
+                    Text("6. Anahtarı oluştur ve hemen kopyala", fontWeight = FontWeight.Bold)
+                    Text("Generate / Create düğmesine bas. NVIDIA kullanım koşulu veya onay ekranı gösterirse okuyup devam et. Oluşan uzun gizli anahtarı yanındaki Copy / kopyala simgesine dokunarak panoya kopyala. Anahtarın tamamı ekranda görünüyorsa metni seçip Copy de kullanabilirsin. Sayfayı kapatmadan ve başka yere geçmeden önce kopyalandığından emin ol; güvenlik nedeniyle anahtarın tamamı daha sonra yeniden gösterilmeyebilir.")
+
+                    Text("7. YKS Takip'e dön ve yapıştır", fontWeight = FontWeight.Bold)
+                    Text("YKS Takip uygulamasına dön. Ayarlar → AI Koç Ayarları bölümündeki NVIDIA API anahtarı alanına dokunup Yapıştır seçeneğini kullan. Anahtarın başında veya sonunda fazladan boşluk olmadığını kontrol et. Ardından API anahtarını kaydet düğmesine bas.")
+
+                    Text("8. Bağlantıyı kontrol et", fontWeight = FontWeight.Bold)
+                    Text("Kaydetme tamamlandıktan sonra Bağlantıyı test et düğmesine bas. Başarılı mesajı görürsen kurulum tamamdır. Bundan sonra AI Koç'u kullanmak için tekrar anahtar oluşturman gerekmez.")
+
+                    Text("Bir sorun çıkarsa", fontWeight = FontWeight.Bold)
+                    Text("• Giriş yapamıyorsan doğrulama e-postasını tamamladığından ve doğru e-posta hesabını kullandığından emin ol.\n• Anahtar reddedilirse NVIDIA panelinden yeni bir anahtar oluşturup tamamını yeniden kopyala.\n• Anahtarın tamamını sonradan göremiyorsan bu normal olabilir; yeni anahtar oluşturup uygulamadakini yenisiyle değiştir.\n• Anahtarını yanlışlıkla paylaştıysan NVIDIA panelinden o anahtarı iptal et / revoke et ve yenisini oluştur.")
+
+                    Text(
+                        "Önemli: API anahtarı parolan gibidir. Bize, başka kişilere veya herkese açık alanlara gönderme. NVIDIA hesabındaki API kullanımı NVIDIA'nın güncel limitlerine ve koşullarına tabidir.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.error
+                    )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showNvidiaGuide = false }) {
-                    Text("Tamam")
-                }
+                TextButton(onClick = { showNvidiaGuide = false }) { Text("Anladım") }
             }
         )
     }
