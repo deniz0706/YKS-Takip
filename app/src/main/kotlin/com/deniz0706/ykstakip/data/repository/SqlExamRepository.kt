@@ -59,7 +59,8 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
                             aytField = row.ayt_field?.let { AytField.valueOf(it) },
                             subjects = subjects,
                             notes = row.notes ?: "",
-                            publisher = row.publisher ?: ""
+                            publisher = row.publisher ?: "",
+                            isBranchExam = row.is_branch_exam != 0L
                         )
                     }
                 }
@@ -101,7 +102,8 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
                             aytField = it.ayt_field?.let { field -> AytField.valueOf(field) },
                             subjects = subjects,
                             notes = it.notes ?: "",
-                            publisher = it.publisher ?: ""
+                            publisher = it.publisher ?: "",
+                            isBranchExam = it.is_branch_exam != 0L
                         )
                     }
                 }
@@ -115,12 +117,14 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
             if (queries.selectExamById(exam.id).executeAsOneOrNull() == null) {
                 queries.insertExam(
                     exam.id, exam.title, exam.date, exam.type.name,
-                    exam.aytField?.name, exam.notes, exam.publisher
+                    exam.aytField?.name, exam.notes, exam.publisher,
+                    if (exam.isBranchExam) 1L else 0L
                 )
             } else {
                 queries.updateExam(
                     exam.title, exam.date, exam.type.name,
-                    exam.aytField?.name, exam.notes, exam.publisher, exam.id
+                    exam.aytField?.name, exam.notes, exam.publisher,
+                    if (exam.isBranchExam) 1L else 0L, exam.id
                 )
             }
             queries.deleteExamSubjects(exam.id)
