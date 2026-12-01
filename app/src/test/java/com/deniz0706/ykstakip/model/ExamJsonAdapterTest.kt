@@ -4,6 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExamJsonAdapterTest {
@@ -29,6 +31,21 @@ class ExamJsonAdapterTest {
     }
 
     @Test
+    fun roundTripsBranchExamClassification() {
+        val branch = Exam(
+            id = 99,
+            title = "TYT Matematik Branş",
+            date = "2026-12-01",
+            type = ExamType.TYT,
+            subjects = listOf(SubjectResult("Matematik", 28, 4, 8, 35)),
+            isBranchExam = true
+        )
+        val json = branch.toJson()
+        assertTrue(json.getBoolean("isBranchExam"))
+        assertEquals(branch, examFromJson(json))
+    }
+
+    @Test
     fun keepsLegacyDefaultsForOptionalFields() {
         val legacySubject = JSONObject()
             .put("subject", "Türkçe")
@@ -46,6 +63,7 @@ class ExamJsonAdapterTest {
         assertNull(restored.aytField)
         assertEquals("", restored.notes)
         assertEquals("", restored.publisher)
+        assertFalse(restored.isBranchExam)
         assertEquals(0, restored.subjects.single().timeMinutes)
         assertEquals(emptyList<String>(), restored.subjects.single().weakTopics)
     }
