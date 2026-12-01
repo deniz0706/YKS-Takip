@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -354,11 +355,13 @@ private fun PremiumMessageBubble(
                 .padding(horizontal = 12.dp, vertical = 10.dp)
                 .widthIn(max = if (isUser) 260.dp else Dp.Unspecified)
         ) {
-            Text(
-                text = text + (if (isStreaming) "…" else ""),
-                style = MaterialTheme.typography.bodyMedium,
-                color = fg
-            )
+            SelectionContainer {
+                Text(
+                    text = text + (if (isStreaming) "…" else ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = fg
+                )
+            }
         }
         if (isUser) {
             Spacer(Modifier.width(8.dp))
