@@ -17,7 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
-import com.deniz0706.ykstakip.data.ExamRepository
+import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.AytField
@@ -28,6 +28,7 @@ import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.ui.components.YksButton
 import com.deniz0706.ykstakip.ui.components.YksOutlineButton
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Counts real elapsed time, not composition frames. Persists start/pause state in
@@ -37,6 +38,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val store = remember(context) { FocusSessionRepository(context) }
     val examStore = remember(context) { ExamSessionRepository(context) }
     val breakStore = remember(context) { com.deniz0706.ykstakip.data.PomodoroBreakRepository(context) }
@@ -342,33 +344,38 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         correct < 0 || wrong < 0 || correct + wrong > total) {
                         branchResultError = "Soru sayısını ve doğru/yanlış sayılarını kontrol et."
                     } else {
-                        val saved = examStore.saveToToday()
-                        if (saved is FocusSessionRepository.SaveResult.Saved) {
-                            val minutesSpent = (examState.elapsedMs / 60_000L).toInt().coerceIn(0, 600)
-                            val exam = Exam(
-                                id = System.currentTimeMillis(),
-                                title = "$subject Branş Denemesi",
-                                date = java.time.LocalDate.now().toString(),
-                                type = type,
-                                aytField = if (type == ExamType.AYT) field else null,
-                                subjects = listOf(SubjectResult(
-                                    subject = subject,
-                                    correct = correct,
-                                    wrong = wrong,
-                                    blank = total - correct - wrong,
-                                    timeMinutes = minutesSpent
-                                )),
-                                isBranchExam = true
-                            )
-                            ExamRepository.getInstance(context).saveExam(exam)
-                            onSaved()
-                            savedSuccessfully = true
-                            message = "Branş sonucu kaydedildi · ${exam.totalNet} net"
-                            state = store.snapshot()
-                            examState = examStore.snapshot()
-                            showBranchResultDialog = false
-                        } else {
-                            branchResultError = "Çalışma süresi kaydedilemedi. Tekrar dene."
+                        val minutesSpent = (state.elapsedMs / 60_000L).toInt().coerceIn(0, 600)
+                        val exam = Exam(
+                            id = System.currentTimeMillis(),
+                            title = "$subject Branş Denemesi",
+                            date = java.time.LocalDate.now().toString(),
+                            type = type,
+                            aytField = if (type == ExamType.AYT) field else null,
+                            subjects = listOf(SubjectResult(
+                                subject = subject,
+                                correct = correct,
+                                wrong = wrong,
+                                blank = total - correct - wrong,
+                                timeMinutes = minutesSpent
+                            )),
+                            isBranchExam = true
+                        )
+                        coroutineScope.launch {
+                            runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
+                                .onSuccess {
+                                    val journalResult = examStore.saveToToday()
+                                    onSaved()
+                                    savedSuccessfully = true
+                                    message = if (journalResult is FocusSessionRepository.SaveResult.Saved)
+                                        "Branş sonucu kaydedildi · ${exam.totalNet} net"
+                                    else "Branş sonucu kaydedildi · çalışma süresi günlüğe eklenemedi"
+                                    state = store.snapshot()
+                                    examState = examStore.snapshot()
+                                    showBranchResultDialog = false
+                                }
+                                .onFailure {
+                                    branchResultError = "Sonuç kaydedilemedi. Tekrar dene."
+                                }
                         }
                     }
                 }) { Text("Sonucu kaydet") }
