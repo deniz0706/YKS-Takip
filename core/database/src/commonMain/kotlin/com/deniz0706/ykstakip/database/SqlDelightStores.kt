@@ -42,7 +42,8 @@ class SqlDelightExamStore(
                 aytField = row.aytField?.let(AytField::valueOf),
                 subjects = subjects,
                 notes = row.notes,
-                publisher = row.publisher
+                publisher = row.publisher,
+                isBranchExam = row.isBranchExam != 0L
             )
         }
 
@@ -69,7 +70,8 @@ class SqlDelightExamStore(
                 aytField = row.aytField?.let(AytField::valueOf),
                 subjects = subjects,
                 notes = row.notes,
-                publisher = row.publisher
+                publisher = row.publisher,
+                isBranchExam = row.isBranchExam != 0L
             )
         }
 
@@ -114,7 +116,8 @@ class SqlDelightExamStore(
             examType = exam.type.name,
             aytField = exam.aytField?.name,
             notes = exam.notes,
-            publisher = exam.publisher
+            publisher = exam.publisher,
+            isBranchExam = if (exam.isBranchExam) 1L else 0L
         )
     }
 
@@ -126,6 +129,7 @@ class SqlDelightExamStore(
             aytField = exam.aytField?.name,
             notes = exam.notes,
             publisher = exam.publisher,
+            isBranchExam = if (exam.isBranchExam) 1L else 0L,
             id = exam.id
         )
     }
