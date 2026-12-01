@@ -83,6 +83,9 @@ fun ExamEntryScreen(
     }
     val wrongReasons = remember { mutableStateMapOf<String, String>() }
     var type by remember(initialExam, initialType) { mutableStateOf(initialExam?.type ?: initialType) }
+    var isBranchExam by remember(initialExam) { mutableStateOf(initialExam?.isBranchExam ?: false) }
+    var branchSubject by remember(initialExam) { mutableStateOf(initialExam?.subjects?.firstOrNull()?.subject ?: "Matematik") }
+    var branchQuestionCount by remember(initialExam) { mutableStateOf(initialExam?.totalQuestions?.takeIf { it > 0 }?.toString() ?: "20") }
     var aytField by remember(initialExam) { mutableStateOf(initialExam?.aytField ?: AytField.SAYISAL) }
     var title by remember(initialExam) { mutableStateOf(initialExam?.title.orEmpty()) }
     var publisher by remember(initialExam) { mutableStateOf(initialExam?.publisher.orEmpty()) }
@@ -105,7 +108,11 @@ fun ExamEntryScreen(
         }
     }
 
-    val configs = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+    val branchSubjects = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+        else SubjectConfigs.subjectsFor(aytField)
+    val branchCount = branchQuestionCount.toIntOrNull()?.coerceIn(1, 200) ?: 20
+    val configs = if (isBranchExam) listOf(SubjectConfig(branchSubject, branchCount))
+        else if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
         else SubjectConfigs.subjectsFor(aytField)
     val results = configs.map { config ->
         val correct = answers["${config.name}:correct"]?.toIntOrNull() ?: 0
@@ -152,6 +159,32 @@ fun ExamEntryScreen(
                             colors = choiceColors
                         )
                     }
+                    FilterChip(
+                        selected = isBranchExam,
+                        onClick = { isBranchExam = !isBranchExam },
+                        label = { Text("Branş denemesi") },
+                        colors = choiceColors
+                    )
+                }
+                if (isBranchExam) {
+                    Text("Branş dersi", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        branchSubjects.forEach { option ->
+                            FilterChip(
+                                selected = branchSubject == option.name,
+                                onClick = { branchSubject = option.name },
+                                label = { Text(option.name) },
+                                colors = choiceColors
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = branchQuestionCount,
+                        onValueChange = { branchQuestionCount = it.filter(Char::isDigit).take(3) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = { Text("Branş denemesi soru sayısı (1–200)") }
+                    )
                 }
                 if (type == ExamType.AYT) {
                     Text("Alan", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
@@ -262,7 +295,8 @@ fun ExamEntryScreen(
                             aytField = if (type == ExamType.AYT) aytField else null,
                             subjects = results,
                             notes = notes.trim(),
-                            publisher = publisher.trim()
+                            publisher = publisher.trim(),
+                            isBranchExam = isBranchExam
                         )
                     )
                 }
