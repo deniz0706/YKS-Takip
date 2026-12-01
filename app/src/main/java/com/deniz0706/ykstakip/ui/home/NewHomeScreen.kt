@@ -78,7 +78,7 @@ fun NewHomeScreen(
     var showTarget by remember { mutableStateOf(true) }
 
     val all = remember(exams, type) {
-        exams.filter { it.type == type }.sortedBy { it.date }
+        exams.filter { !it.isBranchExam && it.type == type }.sortedBy { it.date }
     }
     val shown = remember(all, period) {
         when (period) {
