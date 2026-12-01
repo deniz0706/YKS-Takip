@@ -5,12 +5,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.Normalizer
+import java.util.Locale
 
-data class YokAtlasProgramGroup(
-    val id: Int,
-    val name: String,
-    val scoreType: String
-)
+data class YokAtlasProgramGroup(val id: Int, val name: String, val scoreType: String)
 
 data class YokAtlasProgramResult(
     val guideCode: Long,
@@ -22,145 +20,101 @@ data class YokAtlasProgramResult(
     val baseScore: Double?,
     val baseRank: Int?
 ) {
-    val displayName: String
-        get() = "$university · $program"
+    val displayName: String get() = "$university · $program"
     val detail: String
-        get() = listOfNotNull(city.takeIf { it.isNotBlank() }, scoreType, year.takeIf { it > 0 }?.toString(),
+        get() = listOfNotNull(
+            city.takeIf { it.isNotBlank() }, scoreType,
+            year.takeIf { it > 0 }?.toString(),
             baseRank?.let { "Sıra ${String.format("%,d", it).replace(',', '.')}" },
-            baseScore?.let { "Puan ${String.format("%.3f", it)}" }).joinToString(" · ")
+            baseScore?.let { "Puan ${String.format("%.3f", it)}" }
+        ).joinToString(" · ")
 }
 
-/**
- * Read-only client for YÖK Atlas' public tercih-kılavuz JSON endpoints.
- * No ranking data is written back into the app's ranking engine.
- */
+/** Read-only client for YÖK Atlas' public tercih-kılavuz JSON endpoints. */
 class YokAtlasRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("yks_yokatlas_cache", Context.MODE_PRIVATE)
 
-    /** Drops stale lookup/program responses so the picker can force a fresh server read. */
-    fun clearCache() {
-        prefs.edit().clear().apply()
-    }
+    fun clearCache() { prefs.edit().clear().apply() }
 
     fun searchProgramGroups(scoreType: String): List<YokAtlasProgramGroup> {
-        val raw = cachedJson("program_groups_v2") {
-            request("GET", "$BASE/api/tercih-kilavuz/universite-programlar")
-        }
-        val array = asArray(raw)
-        return (0 until array.length()).mapNotNull { index ->
-            val item = array.optJSONObject(index) ?: return@mapNotNull null
-            val group = YokAtlasProgramGroup(
-                id = item.optInt("birimGrupId", item.optInt("birim_grup_id")),
-                name = item.optString("birimGrupAdi", item.optString("birim_grup_adi")).trim(),
-                scoreType = normalizeScore(item.optString("puanTuru", item.optString("puan_turu")))
-            )
-            group.takeIf { it.id > 0 && it.name.isNotBlank() && it.scoreType == normalizeScore(scoreType) }
-        }.distinctBy { it.id }.sortedBy { it.name.lowercase(java.util.Locale("tr", "TR")) }
+        val raw = cachedJson(
+            "program_groups_v3",
+            { YokAtlasJson.parseProgramGroups(it).isNotEmpty() }
+        ) { request("GET", "$BASE/api/tercih-kilavuz/universite-programlar") }
+        return YokAtlasJson.selectGroups(YokAtlasJson.parseProgramGroups(raw), scoreType)
     }
 
     fun searchPrograms(groupId: Int, scoreType: String): List<YokAtlasProgramResult> {
         require(groupId > 0)
-        val body = JSONObject().apply {
-            put("filters", JSONObject().apply {
-                put("puanTuru", normalizeScore(scoreType))
-                put("universiteId", JSONArray())
-                put("birimGrupId", JSONArray().put(groupId))
-                put("ilKodu", JSONArray())
-                put("birimTuruId", if (normalizeScore(scoreType) == "TYT") 47 else 46)
-                put("universiteTuru", JSONObject.NULL)
-                put("bursOraniId", JSONObject.NULL)
-                put("ogrenimTuruId", JSONObject.NULL)
-                put("kilavuzKodu", JSONObject.NULL)
-                put("minBasariSirasi", JSONObject.NULL)
-                put("maxBasariSirasi", JSONObject.NULL)
-            })
-            put("page", 0)
-            put("size", 50)
-            put("sortBy", "basariSirasi")
-            put("direction", "ASC")
-        }
-        val response = cachedJson("programs_v2_${normalizeScore(scoreType)}_${groupId}") {
-            val collected = JSONArray()
-            var page = 0
-            var totalPages = 1
-            while (page < totalPages && page < 12) {
-                body.put("page", page)
-                val pageJson = JSONObject(request("POST", "$BASE/api/tercih-kilavuz/search", body.toString()))
-                val content = pageJson.optJSONArray("content")
-                    ?: pageJson.optJSONArray("data")
-                    ?: pageJson.optJSONArray("items")
-                    ?: JSONArray()
-                for (index in 0 until content.length()) collected.put(content.getJSONObject(index))
-                totalPages = pageJson.optInt("totalPages", pageJson.optInt("total_pages", page + 1))
-                    .coerceAtLeast(page + 1)
-                page++
-            }
-            JSONObject().put("content", collected).toString()
-        }
-        val responseObject = JSONObject(response)
-        val rows = asArray(responseObject)
-        if (rows.length() == 0 && responseObject.optInt("totalElements", responseObject.optInt("total_elements", 0)) > 0) {
-            throw IllegalStateException("YÖK Atlas kayıt döndürdü ancak program listesi okunamadı.")
-        }
-        return (0 until rows.length()).mapNotNull { index ->
-            val item = rows.optJSONObject(index) ?: return@mapNotNull null
-            val current = item.optJSONObject("current") ?: item
-            // Prefer the latest year's values, but fall back to the newest available
-            // historical value when the current-year placement is null or zero.
-            val rank = sequenceOf(
-                current.optNullableInt("basariSirasi"),
-                current.optNullableInt("basari_sirasi"),
-                item.optNullableInt("basariSirasi"),
-                item.optNullableInt("basari_sirasi")
-            ).plus((1..3).asSequence().flatMap { offset ->
-                sequenceOf(
-                    item.optNullableInt("basariSirasi$offset"),
-                    item.optNullableInt("basari_sirasi_$offset")
-                )
-            }).firstNotNullOfOrNull { it?.takeIf { value -> value > 0 } }
-            val score = sequenceOf(
-                current.optNullableDouble("minPuan"),
-                current.optNullableDouble("min_puan"),
-                item.optNullableDouble("minPuan"),
-                item.optNullableDouble("min_puan")
-            ).plus((1..3).asSequence().flatMap { offset ->
-                sequenceOf(
-                    item.optNullableDouble("minPuan$offset"),
-                    item.optNullableDouble("min_puan_$offset")
-                )
-            }).firstNotNullOfOrNull { it?.takeIf { value -> value > 0.0 } }
-            val university = item.optString("universiteAdi", item.optString("universite_adi")).trim()
-            val program = item.optString("birimAdi", item.optString("birim_adi")).trim()
-            val guideCode = item.optLong("kilavuzKodu", item.optLong("kilavuz_kodu"))
-                .takeIf { it > 0L }
-                ?: ((university + "|" + program).hashCode().toLong() and 0x7fffffffL) + 9_000_000_000L
-            YokAtlasProgramResult(
-                guideCode = guideCode,
-                university = university,
-                program = program,
-                city = item.optString(
-                    "ilAdi",
-                    item.optString("il_adi", item.optString("uniIlAdi", item.optString("uni_il_adi", item.optString("fymkIlAdi"))))
-                ).trim(),
-                scoreType = normalizeScore(item.optString("puanTuru", item.optString("puan_turu", scoreType))),
-                year = current.optInt("year", current.optInt("yil", item.optInt("yil"))),
-                baseScore = score,
-                baseRank = rank
-            ).takeIf { it.university.isNotBlank() && it.program.isNotBlank() }
-        }.distinctBy { it.guideCode }.sortedBy { it.baseRank ?: Int.MAX_VALUE }
+        val type = YokAtlasJson.normalizeScore(scoreType)
+        val raw = cachedJson(
+            "programs_v4_${type}_$groupId",
+            { YokAtlasJson.isUsableProgramPayload(it) }
+        ) { fetchAllProgramPages(type, groupId) }
+        return YokAtlasJson.parsePrograms(raw, type)
     }
 
-    private fun cachedJson(key: String, fetch: () -> String): String {
+    private fun fetchAllProgramPages(scoreType: String, groupId: Int): String {
+        val collected = JSONArray()
+        val seen = HashSet<Long>()
+        var page = 0
+        var totalPages: Int? = null
+        var totalElements: Int? = null
+        while (page < (totalPages ?: MAX_PROGRAM_PAGES) && page < MAX_PROGRAM_PAGES) {
+            val body = YokAtlasJson.programSearchBody(scoreType, groupId, page, PROGRAM_PAGE_SIZE)
+            val response = request("POST", "$BASE/api/tercih-kilavuz/search", body.toString())
+            val obj = runCatching { JSONObject(response) }.getOrElse {
+                throw IllegalStateException("YÖK Atlas program yanıtı JSON olarak okunamadı.")
+            }
+            val rows = YokAtlasJson.rowsOf(obj)
+            val pageTotalPages = obj.optInt("totalPages", obj.optInt("total_pages", -1))
+            val pageTotalElements = obj.optInt("totalElements", obj.optInt("total_elements", -1))
+            if (page == 0) {
+                if (pageTotalPages >= 0) totalPages = pageTotalPages.coerceAtLeast(1)
+                if (pageTotalElements >= 0) totalElements = pageTotalElements
+            }
+            if (rows.length() == 0) {
+                if (totalElements != null && collected.length() < totalElements!!) {
+                    throw IllegalStateException("YÖK Atlas sayfalama sırasında eksik kayıt döndürdü.")
+                }
+                break
+            }
+            for (i in 0 until rows.length()) {
+                val item = rows.optJSONObject(i) ?: continue
+                val code = item.optLong("kilavuzKodu", item.optLong("kilavuz_kodu", 0L))
+                if (code > 0L && !seen.add(code)) continue
+                collected.put(YokAtlasJson.compactRow(item))
+            }
+            page++
+            if (totalPages == null && rows.length() < PROGRAM_PAGE_SIZE) break
+        }
+        if (totalPages != null && page < totalPages!!) {
+            throw IllegalStateException("YÖK Atlas program listesi çok fazla sayfa döndürdü; liste eksik kalmasın diye işlem durduruldu.")
+        }
+        if (totalElements != null && collected.length() < totalElements!!) {
+            throw IllegalStateException("YÖK Atlas eksik program listesi döndürdü (${collected.length()}/$totalElements).")
+        }
+        return JSONObject().put("content", collected).put("totalElements", totalElements ?: collected.length()).toString()
+    }
+
+    private fun cachedJson(key: String, isUsable: (String) -> Boolean, fetch: () -> String): String {
         val now = System.currentTimeMillis()
         val savedAt = prefs.getLong("${key}_at", 0L)
         val saved = prefs.getString(key, null)
-        if (!saved.isNullOrBlank() && now - savedAt < CACHE_TTL_MS) return saved
-        return runCatching { fetch() }.getOrElse { error ->
-            // Stale read-only Atlas data is preferable to an empty picker while offline.
-            if (!saved.isNullOrBlank()) saved else throw error
-        }.also {
-            prefs.edit().putString(key, it).putLong("${key}_at", now).apply()
+            ?.takeIf { it.isNotBlank() && runCatching { isUsable(it) }.getOrDefault(false) }
+        if (saved != null && now - savedAt < CACHE_TTL_MS) return saved
+        val fresh = runCatching {
+            fetch().also { payload ->
+                check(isUsable(payload)) { "YÖK Atlas yanıtı beklenen biçimde değil veya boş döndü." }
+            }
         }
+        val payload = fresh.getOrNull()
+        if (payload != null) {
+            prefs.edit().putString(key, payload).putLong("${key}_at", now).apply()
+            return payload
+        }
+        return saved ?: throw (fresh.exceptionOrNull()
+            ?: IllegalStateException("YÖK Atlas verisi alınamadı."))
     }
 
     private fun request(method: String, endpoint: String, body: String? = null): String {
@@ -182,44 +136,39 @@ class YokAtlasRepository(context: Context) {
             val payload = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
                 val detail = payload.replace(Regex("\\s+"), " ").take(240)
-                throw IllegalStateException(
-                    if (detail.isBlank()) "YÖK Atlas yanıtı: HTTP $status"
-                    else "YÖK Atlas yanıtı: HTTP $status · $detail"
-                )
+                throw IllegalStateException(if (detail.isBlank()) "YÖK Atlas yanıtı: HTTP $status" else "YÖK Atlas yanıtı: HTTP $status · $detail")
             }
-            if (payload.isBlank()) throw IllegalStateException("YÖK Atlas boş yanıt döndürdü.")
+            check(payload.isNotBlank()) { "YÖK Atlas boş yanıt döndürdü." }
             return payload
-        } finally {
-            connection.disconnect()
+        } finally { connection.disconnect() }
+    }
+
+    companion object {
+        private const val BASE = "https://yokatlas.yok.gov.tr"
+        private const val CACHE_TTL_MS = 6L * 60L * 60L * 1000L
+        private const val PROGRAM_PAGE_SIZE = 500
+        private const val MAX_PROGRAM_PAGES = 40
+    }
+}
+
+internal object YokAtlasJson {
+    private val tr = Locale("tr", "TR")
+    private val cachedKeys = buildSet {
+        add("current"); add("history")
+        listOf("kilavuzKodu", "kilavuz_kodu", "universiteAdi", "universite_adi", "birimAdi", "birim_adi",
+            "puanTuru", "puan_turu", "yil", "year", "ilAdi", "il_adi", "uniIlAdi", "uni_il_adi",
+            "fymkIlAdi", "fymk_il_adi").forEach { add(it) }
+        listOf("basariSirasi", "minPuan").forEach { key ->
+            add(key); for (n in 1..3) add("$key$n")
+        }
+        listOf("basari_sirasi", "min_puan").forEach { key ->
+            add(key); for (n in 1..3) add("${key}_$n")
         }
     }
 
-    private fun asArray(value: Any?): JSONArray = when (value) {
-        is JSONArray -> value
-        is JSONObject -> value.optJSONArray("content")
-            ?: value.optJSONArray("data")
-            ?: value.optJSONArray("items")
-            ?: JSONArray()
-        else -> JSONArray()
-    }
-
-    private fun JSONObject.optNullableInt(key: String): Int? {
-        if (!has(key) || isNull(key)) return null
-        return optString(key).toDoubleOrNull()?.toInt()
-    }
-
-    private fun JSONObject.optNullableDouble(key: String): Double? {
-        if (!has(key) || isNull(key)) return null
-        return optString(key).replace(',', '.').toDoubleOrNull()
-    }
-
-    private fun normalizeScore(value: String): String {
-        // UI labels use Turkish diacritics (Eşit Ağırlık / Sözel / Dil),
-        // while the API uses compact enum values (EA / SÖZ / DİL).
-        val normalized = java.text.Normalizer.normalize(
-            value.trim().lowercase(java.util.Locale("tr", "TR")).replace('ı', 'i'),
-            java.text.Normalizer.Form.NFD
-        ).replace(Regex("\\p{M}+"), "").uppercase(java.util.Locale.ROOT)
+    fun normalizeScore(value: String): String {
+        val normalized = Normalizer.normalize(value.trim().lowercase(tr).replace('ı', 'i'), Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").uppercase(Locale.ROOT)
         return when (normalized.replace(Regex("[^A-Z]"), "")) {
             "SAYISAL", "SAY" -> "SAY"
             "ESITAGIRLIK", "EA" -> "EA"
@@ -230,8 +179,124 @@ class YokAtlasRepository(context: Context) {
         }
     }
 
-    companion object {
-        private const val BASE = "https://yokatlas.yok.gov.tr"
-        private const val CACHE_TTL_MS = 6L * 60L * 60L * 1000L
+    fun parseRows(raw: String): JSONArray {
+        val text = raw.trim().removePrefix("\uFEFF").trim()
+        return when {
+            text.startsWith("[") -> JSONArray(text)
+            text.startsWith("{") -> rowsOf(JSONObject(text))
+            else -> throw IllegalStateException("YÖK Atlas JSON yerine beklenmeyen bir yanıt döndürdü.")
+        }
     }
+
+    fun rowsOf(value: JSONObject): JSONArray =
+        value.optJSONArray("content") ?: value.optJSONArray("data") ?: value.optJSONArray("items") ?: JSONArray()
+
+    fun parseProgramGroups(raw: String): List<YokAtlasProgramGroup> {
+        val rows = parseRows(raw)
+        return (0 until rows.length()).mapNotNull { i ->
+            val item = rows.optJSONObject(i) ?: return@mapNotNull null
+            val group = YokAtlasProgramGroup(
+                item.firstInt("birimGrupId", "birim_grup_id") ?: 0,
+                item.firstString("birimGrupAdi", "birim_grup_adi").orEmpty(),
+                normalizeScore(item.firstString("puanTuru", "puan_turu").orEmpty())
+            )
+            group.takeIf { it.id > 0 && it.name.isNotBlank() && it.scoreType.isNotBlank() }
+        }
+    }
+
+    fun selectGroups(all: List<YokAtlasProgramGroup>, scoreType: String): List<YokAtlasProgramGroup> {
+        check(all.isNotEmpty()) { "YÖK Atlas program grubu listesi boş döndü veya okunamadı." }
+        val wanted = normalizeScore(scoreType)
+        val matching = all.filter { it.scoreType == wanted }.distinctBy { it.id }
+        check(matching.isNotEmpty()) {
+            "YÖK Atlas'ta $wanted puan türü için bölüm grubu bulunamadı (gelen türler: ${all.map { it.scoreType }.distinct().sorted().joinToString(", ")})."
+        }
+        return matching.sortedBy { it.name.lowercase(tr) }
+    }
+
+    fun birimTuruIdFor(scoreType: String): Int = if (normalizeScore(scoreType) == "TYT") 47 else 46
+
+    fun programSearchBody(scoreType: String, groupId: Int, page: Int, size: Int): JSONObject {
+        val type = normalizeScore(scoreType)
+        val filters = JSONObject()
+            .put("puanTuru", type).put("universiteId", JSONArray())
+            .put("birimGrupId", JSONArray().put(groupId)).put("ilKodu", JSONArray())
+            .put("birimTuruId", birimTuruIdFor(type))
+            .put("universiteTuru", JSONObject.NULL).put("bursOraniId", JSONObject.NULL)
+            .put("ogrenimTuruId", JSONObject.NULL).put("kilavuzKodu", JSONObject.NULL)
+            .put("minBasariSirasi", JSONObject.NULL).put("maxBasariSirasi", JSONObject.NULL)
+        return JSONObject().put("filters", filters).put("page", page).put("size", size)
+            .put("sortBy", "basariSirasi").put("direction", "ASC")
+    }
+
+    fun compactRow(item: JSONObject): JSONObject {
+        val out = JSONObject()
+        for (key in cachedKeys) if (!item.isNull(key)) out.put(key, item.get(key))
+        return out
+    }
+
+    fun isUsableProgramPayload(raw: String): Boolean {
+        val obj = JSONObject(raw)
+        val rows = obj.optJSONArray("content") ?: return false
+        val total = obj.optInt("totalElements", rows.length())
+        return rows.length() > 0 || total == 0
+    }
+
+    fun parsePrograms(raw: String, fallbackScoreType: String): List<YokAtlasProgramResult> {
+        val rows = parseRows(raw)
+        return (0 until rows.length()).mapNotNull { i ->
+            val item = rows.optJSONObject(i) ?: return@mapNotNull null
+            val current = item.optJSONObject("current") ?: item
+            val history = historyRows(item.opt("history"))
+            val rank = sequenceOf(current.optNullableInt("basariSirasi"), current.optNullableInt("basari_sirasi"),
+                item.optNullableInt("basariSirasi"), item.optNullableInt("basari_sirasi"))
+                .plus(history.sortedByDescending { it.optInt("year", it.optInt("yil")) }.asSequence()
+                    .flatMap { h -> sequenceOf(h.optNullableInt("basariSirasi"), h.optNullableInt("basari_sirasi")) })
+                .plus((1..3).asSequence().flatMap { n ->
+                    sequenceOf(item.optNullableInt("basariSirasi$n"), item.optNullableInt("basari_sirasi_$n"))
+                }).firstNotNullOfOrNull { it?.takeIf { v -> v > 0 } }
+            val score = sequenceOf(current.optNullableDouble("minPuan"), current.optNullableDouble("min_puan"),
+                item.optNullableDouble("minPuan"), item.optNullableDouble("min_puan"))
+                .plus(history.sortedByDescending { it.optInt("year", it.optInt("yil")) }.asSequence()
+                    .flatMap { h -> sequenceOf(h.optNullableDouble("minPuan"), h.optNullableDouble("min_puan")) })
+                .plus((1..3).asSequence().flatMap { n ->
+                    sequenceOf(item.optNullableDouble("minPuan$n"), item.optNullableDouble("min_puan_$n"))
+                }).firstNotNullOfOrNull { it?.takeIf { v -> v > 0.0 } }
+            val university = item.firstString("universiteAdi", "universite_adi").orEmpty()
+            val program = item.firstString("birimAdi", "birim_adi").orEmpty()
+            val code = item.firstLong("kilavuzKodu", "kilavuz_kodu")
+                ?: (((university + "|" + program).hashCode().toLong() and 0x7fffffffL) + 9_000_000_000L)
+            YokAtlasProgramResult(
+                code, university, program,
+                item.firstString("ilAdi", "il_adi", "uniIlAdi", "uni_il_adi", "fymkIlAdi", "fymk_il_adi").orEmpty(),
+                normalizeScore(item.firstString("puanTuru", "puan_turu") ?: fallbackScoreType),
+                current.optInt("year", current.optInt("yil", item.optInt("yil"))), score, rank
+            ).takeIf { it.university.isNotBlank() && it.program.isNotBlank() }
+        }.distinctBy { it.guideCode }.sortedBy { it.baseRank ?: Int.MAX_VALUE }
+    }
+
+    private fun historyRows(value: Any?): List<JSONObject> = when (value) {
+        is JSONArray -> (0 until value.length()).mapNotNull { value.optJSONObject(it) }
+        is JSONObject -> value.keys().asSequence().mapNotNull { key ->
+            value.optJSONObject(key)?.apply { if (!has("year") && !has("yil")) put("year", key.toIntOrNull() ?: 0) }
+        }.toList()
+        else -> emptyList()
+    }
+
+    private fun JSONObject.firstString(vararg keys: String): String? {
+        for (key in keys) {
+            if (isNull(key)) continue
+            val value = optString(key).trim()
+            if (value.isNotEmpty() && !value.equals("null", true)) return value
+        }
+        return null
+    }
+    private fun JSONObject.firstInt(vararg keys: String): Int? =
+        firstString(*keys)?.toDoubleOrNull()?.toInt()
+    private fun JSONObject.firstLong(vararg keys: String): Long? =
+        firstString(*keys)?.let { it.toLongOrNull() ?: it.toDoubleOrNull()?.toLong() }
+    private fun JSONObject.optNullableInt(key: String): Int? =
+        if (!has(key) || isNull(key)) null else optString(key).toDoubleOrNull()?.toInt()
+    private fun JSONObject.optNullableDouble(key: String): Double? =
+        if (!has(key) || isNull(key)) null else optString(key).replace(',', '.').toDoubleOrNull()
 }
