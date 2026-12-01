@@ -148,8 +148,8 @@ class ExamSessionRepository(context: Context) {
                 if (reason == "DIKKAT") {
                     val count = incrementAttentionErrorCount(id)
                     // The second and every later attention error reinforces the review priority.
-                    if (count >= 2) learning.markWrong(id)
-                } else {
+                    if (BranchOutcomeReviewPolicy.shouldAddToReview(reason, count)) learning.markWrong(id)
+                } else if (BranchOutcomeReviewPolicy.shouldAddToReview(reason, 0)) {
                     learning.markWrong(id)
                 }
             }
