@@ -384,6 +384,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 TextButton(onClick = {
                     // Keep the completed timer intact; the result can be entered later.
                     showBranchResultDialog = false
+                    branchResultHandled = false
                 }) { Text("Daha sonra") }
             }
         )
