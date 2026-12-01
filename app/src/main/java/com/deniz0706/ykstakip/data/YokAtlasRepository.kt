@@ -60,6 +60,7 @@ class YokAtlasRepository(context: Context) {
         var page = 0
         var totalPages: Int? = null
         var totalElements: Int? = null
+        var lastPageSize = 0
         while (page < (totalPages ?: MAX_PROGRAM_PAGES) && page < MAX_PROGRAM_PAGES) {
             val body = YokAtlasJson.programSearchBody(scoreType, groupId, page, PROGRAM_PAGE_SIZE)
             val response = request("POST", "$BASE/api/tercih-kilavuz/search", body.toString())
@@ -67,6 +68,7 @@ class YokAtlasRepository(context: Context) {
                 throw IllegalStateException("YÖK Atlas program yanıtı JSON olarak okunamadı.")
             }
             val rows = YokAtlasJson.rowsOf(obj)
+            lastPageSize = rows.length()
             val pageTotalPages = obj.optInt("totalPages", obj.optInt("total_pages", -1))
             val pageTotalElements = obj.optInt("totalElements", obj.optInt("total_elements", -1))
             if (page == 0) {
@@ -91,6 +93,9 @@ class YokAtlasRepository(context: Context) {
         }
         if (totalPages != null && page < totalPages!!) {
             throw IllegalStateException("YÖK Atlas program listesi çok fazla sayfa döndürdü; liste eksik kalmasın diye işlem durduruldu.")
+        }
+        if (totalPages == null && page >= MAX_PROGRAM_PAGES && lastPageSize == PROGRAM_PAGE_SIZE) {
+            throw IllegalStateException("YÖK Atlas sayfa sınırına ulaşıldı; listenin eksik olma ihtimali nedeniyle işlem durduruldu.")
         }
         if (totalElements != null && collected.length() < totalElements!!) {
             throw IllegalStateException("YÖK Atlas eksik program listesi döndürdü (${collected.length()}/$totalElements).")
