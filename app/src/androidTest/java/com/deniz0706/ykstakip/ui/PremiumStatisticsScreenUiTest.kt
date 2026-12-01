@@ -47,6 +47,8 @@ class PremiumStatisticsScreenUiTest {
         }
 
         composeRule.onNodeWithText("Genel Deneme").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Branş").performClick()
+        composeRule.onNodeWithText("Genel Deneme").assertDoesNotExist()
         composeRule.onNodeWithText("Branş denemeleri").performScrollTo().assertExists()
         composeRule.onNodeWithText("TYT · Matematik").performScrollTo().assertExists()
     }
