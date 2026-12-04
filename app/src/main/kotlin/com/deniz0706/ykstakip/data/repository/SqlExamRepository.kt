@@ -8,58 +8,106 @@ import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.SubjectResult
 import com.deniz0706.ykstakip.domain.repository.ExamRepository
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import com.squareup.sqldelight.Query
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
 
 class SqlExamRepository(private val context: Context) : ExamRepository {
     private val db = DatabaseHolder.get(context)
 
-    override fun getAllExams(): Flow<List<Exam>> = flow {
-        val exams = withContext(Dispatchers.IO) {
-            val queries = db.examQueriesQueries
-            val rows = queries.selectAllExams().executeAsList()
-            rows.map { row ->
-                val subjects = queries.selectSubjectsForExam(row.id).executeAsList().map {
-                    SubjectResult(it.subject, it.correct.toInt(), it.wrong.toInt(), it.blank.toInt(), it.time_minutes.toInt())
+    // SQLDelight query flows re-emit whenever the observed exams table changes.
+    // A plain flow { emit(query.executeAsList()) } only publishes once and leaves
+    // Home, Statistics and other consumers permanently stale after the first load.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun getAllExams(): Flow<List<Exam>> {
+        val query = db.examQueriesQueries.selectAllExams()
+        return callbackFlow {
+            val listener = object : Query.Listener {
+                override fun queryResultsChanged() {
+                    trySend(query.executeAsList())
                 }
-                Exam(
-                    id = row.id,
-                    title = row.title,
-                    date = row.date,
-                    type = ExamType.valueOf(row.type),
-                    aytField = row.ayt_field?.let { AytField.valueOf(it) },
-                    subjects = subjects,
-                    notes = row.notes ?: "",
-                    publisher = row.publisher ?: ""
-                )
             }
-        }
-        emit(exams)
+            query.addListener(listener)
+            trySend(query.executeAsList())
+            awaitClose { query.removeListener(listener) }
+        }.flowOn(Dispatchers.IO).map { rows ->
+                withContext(Dispatchers.IO) {
+                    rows.map { row ->
+                        val subjects = db.examQueriesQueries
+                            .selectSubjectsForExam(row.id)
+                            .executeAsList()
+                            .map {
+                                SubjectResult(
+                                    it.subject,
+                                    it.correct.toInt(),
+                                    it.wrong.toInt(),
+                                    it.blank.toInt(),
+                                    it.time_minutes.toInt()
+                                )
+                            }
+                        Exam(
+                            id = row.id,
+                            title = row.title,
+                            date = row.date,
+                            type = ExamType.valueOf(row.type),
+                            aytField = row.ayt_field?.let { AytField.valueOf(it) },
+                            subjects = subjects,
+                            notes = row.notes ?: "",
+                            publisher = row.publisher ?: "",
+                            isBranchExam = row.is_branch_exam != 0L
+                        )
+                    }
+                }
+            }
     }
 
-    override fun getExamById(id: Long): Flow<Exam?> = flow {
-        val exam = withContext(Dispatchers.IO) {
-            val queries = db.examQueriesQueries
-            val row = queries.selectExamById(id).executeAsOneOrNull()
-            row?.let {
-                val subjects = queries.selectSubjectsForExam(it.id).executeAsList().map {
-                    SubjectResult(it.subject, it.correct.toInt(), it.wrong.toInt(), it.blank.toInt(), it.time_minutes.toInt())
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun getExamById(id: Long): Flow<Exam?> {
+        val query = db.examQueriesQueries.selectExamById(id)
+        return callbackFlow {
+            val listener = object : Query.Listener {
+                override fun queryResultsChanged() {
+                    trySend(query.executeAsOneOrNull())
                 }
-                Exam(
-                    id = it.id,
-                    title = it.title,
-                    date = it.date,
-                    type = ExamType.valueOf(it.type),
-                    aytField = it.ayt_field?.let { AytField.valueOf(it) },
-                    subjects = subjects,
-                    notes = it.notes ?: "",
-                    publisher = it.publisher ?: ""
-                )
             }
-        }
-        emit(exam)
+            query.addListener(listener)
+            trySend(query.executeAsOneOrNull())
+            awaitClose { query.removeListener(listener) }
+        }.flowOn(Dispatchers.IO).map { row ->
+                withContext(Dispatchers.IO) {
+                    row?.let {
+                        val subjects = db.examQueriesQueries
+                            .selectSubjectsForExam(it.id)
+                            .executeAsList()
+                            .map { subject ->
+                                SubjectResult(
+                                    subject.subject,
+                                    subject.correct.toInt(),
+                                    subject.wrong.toInt(),
+                                    subject.blank.toInt(),
+                                    subject.time_minutes.toInt()
+                                )
+                            }
+                        Exam(
+                            id = it.id,
+                            title = it.title,
+                            date = it.date,
+                            type = ExamType.valueOf(it.type),
+                            aytField = it.ayt_field?.let { field -> AytField.valueOf(field) },
+                            subjects = subjects,
+                            notes = it.notes ?: "",
+                            publisher = it.publisher ?: "",
+                            isBranchExam = it.is_branch_exam != 0L
+                        )
+                    }
+                }
+            }
     }
 
     override suspend fun saveExam(exam: Exam) = withContext(Dispatchers.IO) {
@@ -69,12 +117,14 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
             if (queries.selectExamById(exam.id).executeAsOneOrNull() == null) {
                 queries.insertExam(
                     exam.id, exam.title, exam.date, exam.type.name,
-                    exam.aytField?.name, exam.notes, exam.publisher
+                    exam.aytField?.name, exam.notes, exam.publisher,
+                    if (exam.isBranchExam) 1L else 0L
                 )
             } else {
                 queries.updateExam(
                     exam.title, exam.date, exam.type.name,
-                    exam.aytField?.name, exam.notes, exam.publisher, exam.id
+                    exam.aytField?.name, exam.notes, exam.publisher,
+                    if (exam.isBranchExam) 1L else 0L, exam.id
                 )
             }
             queries.deleteExamSubjects(exam.id)
@@ -103,7 +153,8 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
             exams.forEach { exam ->
                 queries.insertExam(
                     exam.id, exam.title, exam.date, exam.type.name,
-                    exam.aytField?.name, exam.notes, exam.publisher
+                    exam.aytField?.name, exam.notes, exam.publisher,
+                    if (exam.isBranchExam) 1L else 0L
                 )
                 exam.subjects.forEach { subject ->
                     queries.insertExamSubjects(exam.id, subject.subject, subject.correct.toLong(), subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong())

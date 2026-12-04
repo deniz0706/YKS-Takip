@@ -22,8 +22,8 @@ import java.util.zip.ZipOutputStream
  * study plans, theme, focus timer, exam session, AI memory and private question photos. */
 object FullBackupManager {
     private const val SCHEMA = "yks_takip_full_backup"
-    private const val VERSION = 2
-    private val SUPPORTED_VERSIONS = setOf(1, 2)
+    private const val VERSION = 3
+    private val SUPPORTED_VERSIONS = setOf(1, 2, 3)
     private const val MAX_MANIFEST = 1_000_000L
     private const val MAX_JSON = 8_000_000L
     private const val MAX_LEARNING = 260_000_000L
@@ -67,6 +67,7 @@ object FullBackupManager {
         internal val focusSessionJson: String?,
         internal val examSessionJson: String?,
         internal val aiMemoryJson: String?,
+        internal val featureDataJson: String?,
         internal val migratedFromV1: Boolean,
         private val staging: File
     ) {
@@ -100,10 +101,12 @@ object FullBackupManager {
         val focusBytes = FocusSessionBackupManager.exportJson(app).toByteArray(Charsets.UTF_8)
         val examSessionBytes = ExamSessionBackupManager.exportJson(app).toByteArray(Charsets.UTF_8)
         val aiMemoryBytes = AiMemoryBackupManager.exportJson(app).toByteArray(Charsets.UTF_8)
+        val featureDataBytes = FeaturePrefsBackupManager.exportJson(app).toByteArray(Charsets.UTF_8)
         if (examBytes.size > MAX_JSON || studyBytes.size > MAX_JSON ||
             settingsBytes.size > MAX_SETTINGS || studyPlanBytes.size > MAX_JSON ||
             themeBytes.size > MAX_JSON || focusBytes.size > MAX_JSON ||
-            examSessionBytes.size > MAX_JSON || aiMemoryBytes.size > MAX_JSON
+            examSessionBytes.size > MAX_JSON || aiMemoryBytes.size > MAX_JSON ||
+            featureDataBytes.size > MAX_JSON
         ) {
             throw IOException("Deneme veya çalışma yedeği boyut sınırını aşıyor.")
         }
@@ -127,6 +130,7 @@ object FullBackupManager {
                 put("focusSessionCount", focusBytes.size)
                 put("examSessionCount", examSessionBytes.size)
                 put("aiMemoryCount", aiMemoryBytes.size)
+                put("featureDataCount", featureDataBytes.size)
                 put("secretsIncluded", false)
             }.toString().toByteArray(Charsets.UTF_8)
 
@@ -143,6 +147,7 @@ object FullBackupManager {
                     writeEntry(zip, "focus_session.json", focusBytes)
                     writeEntry(zip, "exam_session.json", examSessionBytes)
                     writeEntry(zip, "ai_memory.json", aiMemoryBytes)
+                    writeEntry(zip, "feature_data.json", featureDataBytes)
                     zip.putNextEntry(ZipEntry("learning.zip"))
                     learningFile.inputStream().use { it.copyTo(zip, 32 * 1024) }
                     zip.closeEntry()
@@ -162,16 +167,16 @@ object FullBackupManager {
     /** Required sections present in every full backup (v1 and v2). */
     private val REQUIRED_SECTIONS = setOf("manifest.json", "exams.json", "study.json", "learning.zip")
 
-    /** Optional sections added in v2. */
-    private val OPTIONAL_V2_SECTIONS = setOf("settings.json", "study_plan.json", "theme.json",
-        "focus_session.json", "exam_session.json", "ai_memory.json")
+    /** Optional sections added in v2/v3. */
+    private val OPTIONAL_SECTIONS = setOf("settings.json", "study_plan.json", "theme.json",
+        "focus_session.json", "exam_session.json", "ai_memory.json", "feature_data.json")
 
     fun prepareImport(context: Context, source: Uri): PreparedImport {
         val app = context.applicationContext
         val stage = File(app.cacheDir, "full-backup-import-${UUID.randomUUID()}")
         if (!stage.mkdirs()) throw IOException("Geçici yedek klasörü açılamadı.")
         try {
-            val allowed = REQUIRED_SECTIONS + OPTIONAL_V2_SECTIONS
+            val allowed = REQUIRED_SECTIONS + OPTIONAL_SECTIONS
             val extracted = mutableMapOf<String, File>()
             var total = 0L
             val input = app.contentResolver.openInputStream(source)
@@ -188,7 +193,7 @@ object FullBackupManager {
                             "manifest.json" -> MAX_MANIFEST
                             "exams.json", "study.json", "study_plan.json",
                             "theme.json", "focus_session.json", "exam_session.json",
-                            "ai_memory.json" -> MAX_JSON
+                            "ai_memory.json", "feature_data.json" -> MAX_JSON
                             "settings.json" -> MAX_SETTINGS
                             "learning.zip" -> MAX_LEARNING
                             else -> throw IOException("Bilinmeyen yedek bölümü.")
@@ -236,6 +241,7 @@ object FullBackupManager {
             val focusSessionJson = extracted["focus_session.json"]?.readText()
             val examSessionJson = extracted["exam_session.json"]?.readText()
             val aiMemoryJson = extracted["ai_memory.json"]?.readText()
+            val featureDataJson = extracted["feature_data.json"]?.readText()
 
             val learning = LearningArchiveManager(app).prepareImport(Uri.fromFile(extracted.getValue("learning.zip")))
             extracted.getValue("learning.zip").delete()
@@ -251,7 +257,7 @@ object FullBackupManager {
                 throw IOException("Yedek özeti ile içerik sayıları uyuşmuyor.")
             }
             return PreparedImport(exams, study.days, learning, settingsJson, studyPlanJson,
-                themeJson, focusSessionJson, examSessionJson, aiMemoryJson, migratedFromV1, stage)
+                themeJson, focusSessionJson, examSessionJson, aiMemoryJson, featureDataJson, migratedFromV1, stage)
         } catch (e: Exception) {
             stage.deleteRecursively()
             if (e is IOException) throw e
@@ -276,7 +282,7 @@ object FullBackupManager {
             "yks_focus_session",
             "yks_exam_session_v1",
             "ai_coach_long_term_memory"
-        )
+        ) + FeaturePrefsBackupManager.PREFERENCE_FILES
         val preferenceSnapshots = preferenceNames.associateWith { name ->
             PreferenceSnapshot.capture(app.getSharedPreferences(name, Context.MODE_PRIVATE))
         }
@@ -288,7 +294,7 @@ object FullBackupManager {
             // cannot alter user settings merely by being previewed.
             val settings = prepared.settingsJson?.let {
                 SettingsBackupManager.importJson(app, it)
-            } ?: SettingsBackupManager.Parsed(null, null, null, null, null, null, null, null)
+            } ?: SettingsBackupManager.Parsed(null, null, null, null, null, null, null, null, null)
             val studyPlan = prepared.studyPlanJson?.let {
                 StudyPlanBackupManager.importJson(app, it)
             } ?: StudyPlanBackupManager.Parsed(emptyList())
@@ -300,6 +306,7 @@ object FullBackupManager {
                 ExamSessionBackupManager.importJson(app, it)
             }
             val aiMemory = prepared.aiMemoryJson?.let { AiMemoryBackupManager.importJson(app, it) }
+            prepared.featureDataJson?.let { FeaturePrefsBackupManager.importJson(app, it) }
 
             studyChanges = studyRepository.importDays(prepared.studyDays, overwrite = false)
             runBlocking(Dispatchers.IO) {

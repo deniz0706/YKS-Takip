@@ -1,5 +1,8 @@
 package com.deniz0706.ykstakip.ui.history
 
+import com.deniz0706.ykstakip.ui.theme.clayCanvas
+import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayEnter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
+import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.util.Fmt
 
@@ -65,7 +69,7 @@ fun PremiumExamsScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(c.background),
+        modifier = Modifier.clayCanvas(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             horizontal = YksTokens.Space.pageHorizontal,
             vertical = YksTokens.Space.pageVertical
@@ -86,7 +90,7 @@ fun PremiumExamsScreen(
             PremiumActionCard(
                 label = "+ Yeni Deneme Ekle",
                 subtitle = "Performans takibi için ilk denemenizi kaydedin.",
-                icon = "📝",
+                icon = "▤",
                 accent = c.primary,
                 onClick = onNewExam,
                 colorScheme = c,
@@ -171,7 +175,7 @@ private fun PremiumSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = YksText.pageTitle,
                 color = c.onSurface
             )
             Text(
@@ -197,10 +201,12 @@ private fun PremiumActionCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(YksTokens.Shape.panel))
+            .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.surfaceContainer)
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
             modifier = Modifier.padding(YksTokens.Space.cardContent),
@@ -238,8 +244,10 @@ private fun PremiumEmptyState(
 ) {
     val c = colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.panel),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.surfaceContainer)
     ) {
         Column(
@@ -277,10 +285,12 @@ private fun PremiumExamCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(YksTokens.Shape.card))
+            .clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.card), depth = 9.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(YksTokens.Shape.card),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.surface)
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
             modifier = Modifier.padding(YksTokens.Space.cardContent),
@@ -289,7 +299,7 @@ private fun PremiumExamCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${exam.type.label} · ${exam.title}",
+                    text = "${if (exam.isBranchExam) "BRANŞ · ${exam.type.label}" else exam.type.label} · ${exam.title}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurface,
                     fontWeight = FontWeight.SemiBold

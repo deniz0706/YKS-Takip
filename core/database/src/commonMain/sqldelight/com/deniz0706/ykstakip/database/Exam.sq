@@ -5,7 +5,8 @@ CREATE TABLE ExamRecord (
     examType TEXT NOT NULL,
     aytField TEXT,
     notes TEXT NOT NULL DEFAULT '',
-    publisher TEXT NOT NULL DEFAULT ''
+    publisher TEXT NOT NULL DEFAULT '',
+    isBranchExam INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE SubjectResultRecord (
@@ -40,12 +41,12 @@ ORDER BY subjectOrder ASC;
 -- Separate insert/update statements keep the write path compatible with
 -- SQLDelight's SQLite parser and avoid REPLACE's delete-then-insert semantics.
 insertExam:
-INSERT INTO ExamRecord(id, title, examDate, examType, aytField, notes, publisher)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO ExamRecord(id, title, examDate, examType, aytField, notes, publisher, isBranchExam)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 updateExam:
 UPDATE ExamRecord
-SET title = ?, examDate = ?, examType = ?, aytField = ?, notes = ?, publisher = ?
+SET title = ?, examDate = ?, examType = ?, aytField = ?, notes = ?, publisher = ?, isBranchExam = ?
 WHERE id = ?;
 
 deleteExamById:

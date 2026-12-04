@@ -1,5 +1,9 @@
 package com.deniz0706.ykstakip.ui.ai
 
+import com.deniz0706.ykstakip.ui.theme.clayCanvas
+import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayEnter
+import com.deniz0706.ykstakip.ui.theme.clayInset
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -7,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.ui.theme.YksTokens
+import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.viewmodel.AiCoachViewModel
 
 /** Premium AI Coach screen for YKS Takip 4.0. */
@@ -86,9 +92,7 @@ fun PremiumAiCoachScreen(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(c.background)
+        modifier = Modifier.clayCanvas()
     ) {
         LazyColumn(
             state = listState,
@@ -137,8 +141,13 @@ fun PremiumAiCoachScreen(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = c.surface
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 104.dp)
+                .clayEnter().clayRaised(
+                shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 9.dp, tint = c.surfaceContainer
+            ),
+            color = Color.Transparent
         ) {
             Column(
                 modifier = Modifier
@@ -218,7 +227,7 @@ private fun PremiumAiHeader(colorScheme: ColorScheme) {
             )
             Text(
                 text = "YKS sürecini birlikte yönetelim",
-                style = MaterialTheme.typography.headlineSmall,
+                style = YksText.pageTitle,
                 color = c.onSurface,
                 fontWeight = FontWeight.SemiBold
             )
@@ -247,8 +256,10 @@ private fun PremiumAiHeader(colorScheme: ColorScheme) {
 private fun PremiumApiKeyMissingCard(colorScheme: ColorScheme, onApiKeyMissing: () -> Unit) {
     val c = colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.input), depth = 8.dp),
         shape = RoundedCornerShape(YksTokens.Shape.input),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.errorContainer)
     ) {
         Column(
@@ -285,6 +296,8 @@ private fun PremiumErrorCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(YksTokens.Shape.input),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.errorContainer)
     ) {
         Row(
@@ -294,7 +307,7 @@ private fun PremiumErrorCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "⚠️ $message",
+                text = "Uyarı $message",
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onErrorContainer
             )
@@ -326,7 +339,7 @@ private fun PremiumMessageBubble(
     ) {
         if (!isUser) {
             Text(
-                text = "🤖",
+                text = "AI",
                 style = MaterialTheme.typography.titleMedium,
                 color = c.primary
             )
@@ -334,21 +347,26 @@ private fun PremiumMessageBubble(
         }
         Column(
             Modifier
-                .clip(RoundedCornerShape(YksTokens.Shape.control))
-                .background(bg)
+                .then(
+                    if (isUser) Modifier.clayEnter().clayRaised(
+                        shape = RoundedCornerShape(YksTokens.Shape.control), depth = 7.dp, tint = bg
+                    ) else Modifier.clayEnter().clayInset(shape = RoundedCornerShape(YksTokens.Shape.control))
+                )
                 .padding(horizontal = 12.dp, vertical = 10.dp)
                 .widthIn(max = if (isUser) 260.dp else Dp.Unspecified)
         ) {
-            Text(
-                text = text + (if (isStreaming) "…" else ""),
-                style = MaterialTheme.typography.bodyMedium,
-                color = fg
-            )
+            SelectionContainer {
+                Text(
+                    text = text + (if (isStreaming) "…" else ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = fg
+                )
+            }
         }
         if (isUser) {
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "👤",
+                text = "Sen",
                 style = MaterialTheme.typography.titleMedium,
                 color = c.primary
             )
@@ -365,7 +383,7 @@ private fun PremiumStreamingIndicator(colorScheme: ColorScheme) {
         horizontalArrangement = Arrangement.Start
     ) {
         Text(
-            text = "🤖",
+            text = "AI",
             style = MaterialTheme.typography.titleMedium,
             color = c.primary
         )

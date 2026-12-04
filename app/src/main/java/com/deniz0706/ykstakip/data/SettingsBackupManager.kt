@@ -16,6 +16,7 @@ object SettingsBackupManager {
         val targetNetAyt: Float?,
         val examDateMillis: Long?,
         val dailyGoal: Int?,
+        val dailyStudyGoalHours: Int?,
         val learningField: AytField?,
         val aiBaseUrl: String?,
         val aiModel: String?
@@ -31,6 +32,7 @@ object SettingsBackupManager {
             put("target_net_ayt", AppSettings.getTargetNet(context, ExamType.AYT))
             put("exam_date_millis", AppSettings.getExamDateMillis(context))
             put("daily_goal", AppSettings.getDailyGoal(context))
+            put("daily_study_goal_hours", AppSettings.getDailyStudyGoalHours(context))
             put("learning_field", AppSettings.getLearningField(context).name)
             put("ai_base_url", AppSettings.getAiBaseUrl(context))
             put("ai_model", AppSettings.getAiModel(context))
@@ -49,6 +51,7 @@ object SettingsBackupManager {
         val targetNetAyt = nullableFloat(obj, "target_net_ayt")
         val examDateMillis = if (obj.isNull("exam_date_millis")) null else obj.optLong("exam_date_millis")
         val dailyGoal = if (obj.isNull("daily_goal")) null else obj.optInt("daily_goal")
+        val dailyStudyGoalHours = if (obj.has("daily_study_goal_hours") && !obj.isNull("daily_study_goal_hours")) obj.optInt("daily_study_goal_hours").takeIf { it in 1..16 } else null
         val learningFieldRaw = obj.optString("learning_field", "SAYISAL")
         val learningField = AytField.valueOf(learningFieldRaw.takeIf { it.isNotEmpty() } ?: "SAYISAL")
         val aiBaseUrlRaw = obj.optString("ai_base_url", "")
@@ -61,12 +64,13 @@ object SettingsBackupManager {
         AppSettings.setTargetNet(context, ExamType.AYT, targetNetAyt)
         AppSettings.setExamDateMillis(context, examDateMillis)
         AppSettings.setDailyGoal(context, dailyGoal)
+        dailyStudyGoalHours?.let { AppSettings.setDailyStudyGoalHours(context, it) }
         AppSettings.setLearningField(context, learningField)
         aiBaseUrl?.let { AppSettings.setAiBaseUrl(context, it) }
         aiModel?.let { AppSettings.setAiModel(context, it) }
 
         return Parsed(obp, targetNetTyt, targetNetAyt, examDateMillis, dailyGoal,
-            learningField, aiBaseUrl, aiModel)
+            dailyStudyGoalHours, learningField, aiBaseUrl, aiModel)
     }
 
     private fun nullableFloat(obj: JSONObject, key: String): Float? {

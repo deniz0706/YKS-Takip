@@ -76,8 +76,8 @@ data class DashboardUiState(
             todayQuestionCount: Int = 0,
             dailyQuestionGoal: Int? = null
         ): DashboardUiState {
-            val tytExams = exams.filter { it.type == ExamType.TYT }
-            val aytExams = exams.filter { it.type == ExamType.AYT }
+            val tytExams = exams.filter { !it.isBranchExam && it.type == ExamType.TYT }
+            val aytExams = exams.filter { !it.isBranchExam && it.type == ExamType.AYT }
             val tyt = ExamAnalytics.summarize(tytExams)
             val ayt = ExamAnalytics.summarize(aytExams)
             return DashboardUiState(

@@ -288,3 +288,14 @@ Updated: 2026-11-26
 - The current iOS entry point `MainViewController()` calls `YksTakipApp()` with default empty `DashboardUiState` and default no-op callbacks. It is therefore a cross-platform UI prototype, not an iOS app with real exam/study data or feature parity.
 - The current shared dashboard contract and trend card are useful starting components, but the shared UI needs a platform repository/state adapter and real navigation/actions before it can replace any production screen.
 - Do not mark the iOS product UI as complete based only on successful target compilation. The next UI slice should be a real-data dashboard contract plus explicit platform callbacks, tested with fixtures and empty/loading/error states; then wire Android and iOS hosts separately.
+
+
+## Exam entry and interactive analytics — 2026-11-29
+
+- Updated Android exam entry so correct/wrong fields use numeric keyboards, empty values behave as zero (including clearing an existing displayed zero), and each value is bounded by the remaining official subject question count. Invalid 99-style scores cannot be saved.
+- Added per-subject live net feedback while entering answers; the existing total net / correct / wrong / blank summary remains live. Per-subject duration input is numeric and capped at the exam duration (TYT 165 minutes, AYT 180 minutes).
+- Rebuilt the Android performance intelligence card with selectable, tappable time-series charts for correct, wrong, net, and minutes per question. It renders one chart for the selected exam type/AYT field as a whole and one for every recorded branch. Tapping a chart position selects the corresponding exam and displays its date, title, and metric value.
+- Simplified the recent-exam history list to five rows by default, with an explicit expand/collapse action. The existing 7/10/30/all range remains available for the chart and analytics.
+- Capitalized the visible heading as “Branş İstatistikleri”.
+- Commits on `4.3/floating-dock-clean-shell`: `42842a9`, `af69ca6`, `629b585`. Main remains untouched; no merge performed.
+- CI for the latest commit is pending at the time of this note. Do not treat these changes as build-verified until Android, APK, and KMP workflows finish successfully.

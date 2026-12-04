@@ -11,7 +11,7 @@ class YksNavDestinationTest {
     fun bottomNavDestinationsContainAllMainTabs() {
         val routes = BOTTOM_NAV_DESTINATIONS.map { it.route }
         assertEquals(
-            listOf("statistics", "home", "exams", "study", "ai-coach", "settings"),
+            listOf("home", "study", "exams", "statistics", "ai-coach", "settings"),
             routes
         )
     }

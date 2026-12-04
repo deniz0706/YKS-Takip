@@ -32,8 +32,8 @@ fun NewStatisticsScreen(
     targetAyt: Float?
 ) {
     val c = MaterialTheme.colorScheme
-    val tytExams = exams.filter { it.type.label == "TYT" }
-    val aytExams = exams.filter { it.type.label == "AYT" }
+    val tytExams = exams.filter { !it.isBranchExam && it.type.label == "TYT" }
+    val aytExams = exams.filter { !it.isBranchExam && it.type.label == "AYT" }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(c.background),

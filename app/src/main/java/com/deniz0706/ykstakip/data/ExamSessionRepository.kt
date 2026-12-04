@@ -3,7 +3,11 @@ package com.deniz0706.ykstakip.data
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.deniz0706.ykstakip.util.ExamSessionMath
+import com.deniz0706.ykstakip.domain.model.LearningOutcome
 
 /**
  * Exam-mode adapter over the ONE FocusSessionRepository timer.
@@ -14,8 +18,11 @@ class ExamSessionRepository(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
     private val timer = FocusSessionRepository(app)
+    private val studyLogs = StudySessionLogRepository(app)
+    private val learning = LearningRepository(app)
 
     data class Split(val label: String, val elapsedMs: Long)
+    data class BranchSummary(val correct: List<LearningOutcome>, val wrong: List<LearningOutcome>)
     data class State(
         val examType: String,
         val durationMinutes: Int,
@@ -77,21 +84,199 @@ class ExamSessionRepository(context: Context) {
         return snapshot()
     }
 
-    fun start(): State { timer.start(); return snapshot() }
+    fun start(): State {
+        if (readSplits().isEmpty()) recordSplit("Genel Çalışma")
+        timer.start()
+        return snapshot()
+    }
     fun pause(): State { timer.pause(); return snapshot() }
     fun reset(): State {
         timer.discard()
-        prefs.edit().putString("splits", "[]").apply()
+        prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}")
+            .putString("wrong_outcome_reasons", "{}").putString("correct_outcomes", "{}").apply()
         return snapshot()
     }
 
     fun saveToToday(): FocusSessionRepository.SaveResult {
+        val elapsedBeforeSave = timer.snapshot().elapsedMs
+        val markers = readSplits().sortedBy { it.elapsedMs }
+        val segments = mutableListOf<Pair<String, Long>>()
+        var activeLabel: String? = null
+        var cursor = 0L
+        markers.forEach { marker ->
+            if (activeLabel == null || marker.elapsedMs <= cursor) {
+                activeLabel = marker.label
+                cursor = marker.elapsedMs.coerceAtLeast(cursor)
+            } else {
+                segments.add(activeLabel!! to (marker.elapsedMs - cursor))
+                activeLabel = marker.label
+                cursor = marker.elapsedMs
+            }
+        }
+        if (activeLabel != null && elapsedBeforeSave > cursor) {
+            segments.add(activeLabel!! to (elapsedBeforeSave - cursor))
+        }
+
         val result = timer.saveToToday()
         if (result is FocusSessionRepository.SaveResult.Saved) {
-            prefs.edit().putString("splits", "[]").apply()
+            val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            studyLogs.addAll(segments.mapNotNull { (label, durationMs) ->
+                if (durationMs <= 0L) null else {
+                    val parts = label.split(" · ", limit = 2)
+                    StudySessionLogRepository.Entry(
+                        date = date,
+                        subject = parts.first().trim(),
+                        topic = parts.getOrNull(1)?.trim().orEmpty(),
+                        durationMs = durationMs
+                    )
+                }
+            })
+            val activeSubjects = segments.filter { it.second > 0L }
+                .map { it.first.substringBefore(" · ").trim() }.toSet()
+            val activeScope = prefs.getString("wrong_outcome_scope", "").orEmpty()
+            val selectedByKey = readWrongOutcomeIds().filter { (key, _) ->
+                key.startsWith("$activeScope|") && key.substringAfterLast("|") in activeSubjects
+            }
+            val reasonsByKey = readWrongOutcomeReasons()
+            val wrongReasons = linkedMapOf<String, String>()
+            selectedByKey.forEach { (key, ids) ->
+                ids.forEach { id ->
+                    wrongReasons[id] = reasonsByKey[key]?.get(id) ?: "BILGI"
+                }
+            }
+            wrongReasons.forEach { (id, reason) ->
+                if (reason == "DIKKAT") {
+                    val count = incrementAttentionErrorCount(id)
+                    // The second and every later attention error reinforces the review priority.
+                    if (BranchOutcomeReviewPolicy.shouldAddToReview(reason, count)) learning.markWrong(id)
+                } else if (BranchOutcomeReviewPolicy.shouldAddToReview(reason, 0)) {
+                    learning.markWrong(id)
+                }
+            }
+            prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}")
+                .putString("wrong_outcome_reasons", "{}").putString("correct_outcomes", "{}").apply()
         }
         return result
     }
+
+    fun wrongOutcomeScope(): String =
+        prefs.getString("wrong_outcome_scope", "TYT|SAYISAL") ?: "TYT|SAYISAL"
+
+    fun setWrongOutcomeScope(scope: String) {
+        prefs.edit().putString("wrong_outcome_scope", scope).apply()
+    }
+
+    fun correctOutcomeIds(subject: String): Set<String> = readCorrectOutcomeIds()[subject].orEmpty()
+
+    fun setCorrectOutcomeIds(subject: String, ids: Set<String>) {
+        require(subject.isNotBlank())
+        val all = readCorrectOutcomeIds().toMutableMap()
+        if (ids.isEmpty()) all.remove(subject) else all[subject] = ids
+        val json = JSONObject()
+        all.forEach { (key, values) -> json.put(key, JSONArray(values.toList())) }
+        prefs.edit().putString("correct_outcomes", json.toString()).apply()
+    }
+
+    /** Snapshot selected learning outcomes before a branch session is cleared on save. */
+    fun previewBranchSummary(): BranchSummary {
+        val activeScope = prefs.getString("wrong_outcome_scope", "").orEmpty()
+        val activeSubjects = readSplits().map { it.label.substringBefore(" · ").trim() }
+            .filter { it.isNotBlank() && it != "Genel Çalışma" }.toSet()
+        val prefix = "$activeScope|"
+        val wrongIds = readWrongOutcomeIds().filter { (key, _) ->
+            key.startsWith(prefix) && key.substringAfterLast("|") in activeSubjects
+        }.values.flatten().toSet()
+        val correctIds = readCorrectOutcomeIds().filter { (key, _) ->
+            key.startsWith(prefix) && key.substringAfterLast("|") in activeSubjects
+        }.values.flatten().toSet()
+        val byId = learning.outcomes().associateBy { it.id }
+        return BranchSummary(
+            correct = correctIds.mapNotNull(byId::get).sortedWith(compareBy<LearningOutcome> { it.subject }.thenBy { it.title }),
+            wrong = wrongIds.mapNotNull(byId::get).sortedWith(compareBy<LearningOutcome> { it.subject }.thenBy { it.title })
+        )
+    }
+
+    private fun readCorrectOutcomeIds(): Map<String, Set<String>> = try {
+        val json = JSONObject(prefs.getString("correct_outcomes", "{}") ?: "{}")
+        val result = mutableMapOf<String, Set<String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val array = json.optJSONArray(key) ?: JSONArray()
+            result[key] = (0 until array.length()).map { array.getString(it) }.toSet()
+        }
+        result
+    } catch (_: Exception) { emptyMap() }
+
+    fun wrongOutcomeIds(subject: String): Set<String> = readWrongOutcomeIds()[subject].orEmpty()
+
+    fun setWrongOutcomeIds(subject: String, ids: Set<String>) {
+        require(subject.isNotBlank())
+        val all = readWrongOutcomeIds().toMutableMap()
+        if (ids.isEmpty()) all.remove(subject) else all[subject] = ids
+        val json = JSONObject()
+        all.forEach { (key, values) -> json.put(key, JSONArray(values.toList())) }
+        prefs.edit().putString("wrong_outcomes", json.toString()).apply()
+    }
+
+    fun wrongOutcomeReasons(subject: String): Map<String, String> =
+        readWrongOutcomeReasons()[subject].orEmpty()
+
+    fun setWrongOutcomeReason(subject: String, outcomeId: String, reason: String) {
+        require(subject.isNotBlank() && outcomeId.isNotBlank())
+        require(reason in setOf("BILGI", "DIKKAT"))
+        val all = readWrongOutcomeReasons().mapValues { it.value.toMutableMap() }.toMutableMap()
+        val reasons = all.getOrPut(subject) { mutableMapOf() }
+        reasons[outcomeId] = reason
+        val json = JSONObject()
+        all.forEach { (key, values) ->
+            val nested = JSONObject()
+            values.forEach { (id, value) -> nested.put(id, value) }
+            json.put(key, nested)
+        }
+        prefs.edit().putString("wrong_outcome_reasons", json.toString()).apply()
+    }
+
+    private fun readWrongOutcomeReasons(): Map<String, Map<String, String>> = try {
+        val json = JSONObject(prefs.getString("wrong_outcome_reasons", "{}") ?: "{}")
+        val result = mutableMapOf<String, Map<String, String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val nested = json.optJSONObject(key) ?: JSONObject()
+            val reasons = mutableMapOf<String, String>()
+            val ids = nested.keys()
+            while (ids.hasNext()) {
+                val id = ids.next()
+                val reason = nested.optString(id, "BILGI")
+                if (reason in setOf("BILGI", "DIKKAT")) reasons[id] = reason
+            }
+            result[key] = reasons
+        }
+        result
+    } catch (_: Exception) { emptyMap() }
+
+    private fun incrementAttentionErrorCount(outcomeId: String): Int {
+        val json = try {
+            JSONObject(prefs.getString("attention_error_counts", "{}") ?: "{}")
+        } catch (_: Exception) { JSONObject() }
+        val count = (json.optInt(outcomeId, 0) + 1).coerceAtMost(10_000)
+        json.put(outcomeId, count)
+        prefs.edit().putString("attention_error_counts", json.toString()).apply()
+        return count
+    }
+
+    private fun readWrongOutcomeIds(): Map<String, Set<String>> = try {
+        val json = JSONObject(prefs.getString("wrong_outcomes", "{}") ?: "{}")
+        val result = mutableMapOf<String, Set<String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val array = json.optJSONArray(key) ?: JSONArray()
+            result[key] = (0 until array.length()).map { array.getString(it) }.toSet()
+        }
+        result
+    } catch (_: Exception) { emptyMap() }
 
     fun recordSplit(label: String): State {
         require(label.isNotBlank())

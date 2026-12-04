@@ -14,6 +14,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,8 +41,6 @@ fun NewSettingsScreen(
     hasAiKey: Boolean,
     onSaveAi: (String, String, String) -> String?,
     onTestAi: () -> Unit,
-    onExport: () -> Unit,
-    onImport: () -> Unit,
     onImportStudy: () -> Unit,
     onExportStudy: () -> Unit,
     onUndoStudyImport: () -> Unit,
@@ -123,8 +125,6 @@ fun NewSettingsScreen(
             YksSection(title = "Veri Yönetimi", detail = "Yedekleme ve geri yükleme araçları.")
             Spacer(modifier = Modifier.height(YksSpacing.sm))
             DataRow(
-                onExport = onExport,
-                onImport = onImport,
                 onImportStudy = onImportStudy,
                 onExportStudy = onExportStudy,
                 onUndoStudyImport = onUndoStudyImport,
@@ -192,6 +192,10 @@ private fun GoalRow(
     modifier: Modifier
 ) {
     val c = MaterialTheme.colorScheme
+    var tytValue by remember(tyt) { mutableStateOf(tyt) }
+    var aytValue by remember(ayt) { mutableStateOf(ayt) }
+    var obpValue by remember(obp) { mutableStateOf(obp) }
+    var dailyValue by remember(daily) { mutableStateOf(daily) }
     Column(modifier.padding(horizontal = 12.dp)) {
         Text(
             text = "TYT net hedefi · 0–120",
@@ -199,8 +203,8 @@ private fun GoalRow(
             color = c.onSurfaceVariant
         )
         androidx.compose.material3.OutlinedTextField(
-            value = tyt,
-            onValueChange = {},
+            value = tytValue,
+            onValueChange = { tytValue = it },
             label = { Text("TYT") },
             modifier = Modifier.fillMaxWidth()
         )
@@ -212,8 +216,8 @@ private fun GoalRow(
             color = c.onSurfaceVariant
         )
         androidx.compose.material3.OutlinedTextField(
-            value = ayt,
-            onValueChange = {},
+            value = aytValue,
+            onValueChange = { aytValue = it },
             label = { Text("AYT") },
             modifier = Modifier.fillMaxWidth()
         )
@@ -225,8 +229,8 @@ private fun GoalRow(
             color = c.onSurfaceVariant
         )
         androidx.compose.material3.OutlinedTextField(
-            value = obp,
-            onValueChange = {},
+            value = obpValue,
+            onValueChange = { obpValue = it },
             label = { Text("OBP") },
             modifier = Modifier.fillMaxWidth()
         )
@@ -238,15 +242,15 @@ private fun GoalRow(
             color = c.onSurfaceVariant
         )
         androidx.compose.material3.OutlinedTextField(
-            value = daily,
-            onValueChange = {},
+            value = dailyValue,
+            onValueChange = { dailyValue = it },
             label = { Text("Günlük") },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(12.dp))
 
         androidx.compose.material3.Button(
-            onClick = { onSave(tyt, ayt, obp, daily) },
+            onClick = { onSave(tytValue, aytValue, obpValue, dailyValue) },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Kaydet")
@@ -264,6 +268,8 @@ private fun AiRow(
     modifier: Modifier
 ) {
     val c = MaterialTheme.colorScheme
+    var baseUrlValue by remember(aiBaseUrl) { mutableStateOf(aiBaseUrl) }
+    var modelValue by remember(aiModel) { mutableStateOf(aiModel) }
     Column(modifier.padding(horizontal = 12.dp)) {
         Text(
             text = "API anahtarı ${if (hasAiKey) "bu cihazda kayıtlı." else "henüz eklenmedi."}",
@@ -272,15 +278,15 @@ private fun AiRow(
         )
         Spacer(modifier = Modifier.height(8.dp))
         androidx.compose.material3.OutlinedTextField(
-            value = aiBaseUrl,
-            onValueChange = {},
+            value = baseUrlValue,
+            onValueChange = { baseUrlValue = it },
             label = { Text("Base URL") },
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
         androidx.compose.material3.OutlinedTextField(
-            value = aiModel,
-            onValueChange = {},
+            value = modelValue,
+            onValueChange = { modelValue = it },
             label = { Text("Model adı") },
             modifier = Modifier.fillMaxWidth()
         )
@@ -290,7 +296,7 @@ private fun AiRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             androidx.compose.material3.Button(
-                onClick = { onSaveAi("", aiBaseUrl, aiModel) },
+                onClick = { onSaveAi("", baseUrlValue, modelValue) },
                 modifier = Modifier.weight(1f)
             ) {
                 Text("Kaydet")
@@ -307,8 +313,6 @@ private fun AiRow(
 
 @Composable
 private fun DataRow(
-    onExport: () -> Unit,
-    onImport: () -> Unit,
     onImportStudy: () -> Unit,
     onExportStudy: () -> Unit,
     onUndoStudyImport: () -> Unit,
@@ -376,5 +380,25 @@ private fun DataRow(
         ) {
             Text("Çalışma geçmişini içe aktar")
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        androidx.compose.material3.HorizontalDivider(color = c.outlineVariant)
+        Spacer(modifier = Modifier.height(12.dp))
+        Text("Öğrenme arşivi · ZIP", style = MaterialTheme.typography.titleMedium,
+            color = c.onSurface, fontWeight = FontWeight.SemiBold)
+        androidx.compose.material3.Button(
+            onClick = onExportLearningZip,
+            enabled = !learningZipBusy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Öğrenme arşivini dışa aktar") }
+        androidx.compose.material3.OutlinedButton(
+            onClick = onImportLearningZip,
+            enabled = !learningZipBusy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Öğrenme arşivini içe aktar") }
+        androidx.compose.material3.OutlinedButton(
+            onClick = onUndoStudyImport,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Son çalışma içe aktarımını geri al") }
     }
 }

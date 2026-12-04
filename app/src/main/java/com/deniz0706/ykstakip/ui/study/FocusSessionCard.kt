@@ -17,9 +17,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
-import com.deniz0706.ykstakip.ui.components.DashboardPanel
+import com.deniz0706.ykstakip.data.repository.SqlExamRepository
+import com.deniz0706.ykstakip.domain.model.Exam
+import com.deniz0706.ykstakip.domain.model.ExamType
+import com.deniz0706.ykstakip.domain.model.AytField
+import com.deniz0706.ykstakip.domain.model.SubjectResult
+import com.deniz0706.ykstakip.domain.model.SubjectConfigs
+import com.deniz0706.ykstakip.ui.components.YksCard
 import com.deniz0706.ykstakip.ui.components.DashboardRing
+import com.deniz0706.ykstakip.ui.components.YksButton
+import com.deniz0706.ykstakip.ui.components.YksOutlineButton
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Counts real elapsed time, not composition frames. Persists start/pause state in
@@ -29,15 +38,24 @@ import kotlinx.coroutines.delay
 @Composable
 fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val store = remember(context) { FocusSessionRepository(context) }
     val examStore = remember(context) { ExamSessionRepository(context) }
+    val breakStore = remember(context) { com.deniz0706.ykstakip.data.PomodoroBreakRepository(context) }
     var examState by remember(examStore) { mutableStateOf(examStore.snapshot()) }
     var state by remember(store) { mutableStateOf(store.snapshot()) }
     var message by remember { mutableStateOf<String?>(null) }
     var savedSuccessfully by remember { mutableStateOf(false) }
+    var showBranchResultDialog by remember { mutableStateOf(false) }
+    var branchResultHandled by remember { mutableStateOf(false) }
+    var branchQuestionCount by remember { mutableStateOf("40") }
+    var branchCorrect by remember { mutableStateOf("") }
+    var branchWrong by remember { mutableStateOf("") }
+    var branchResultError by remember { mutableStateOf<String?>(null) }
     var customDurationDialog by remember { mutableStateOf(false) }
     var manualTimeDialog by remember { mutableStateOf(false) }
     var showExamTimer by remember { mutableStateOf(false) }
+    var autoBreakArmed by remember { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, store) {
         val observer = LifecycleEventObserver { _, event ->
@@ -54,7 +72,52 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
+    LaunchedEffect(state.completed, showExamTimer, examState.examType) {
+        if (!state.completed) {
+            branchResultHandled = false
+            showBranchResultDialog = false
+        } else if (showExamTimer && examState.examType == "BRANŞ" && !branchResultHandled) {
+            val scope = examStore.wrongOutcomeScope()
+            val curriculum = scope.substringBefore("|")
+            val subject = examState.splits.lastOrNull()?.label?.substringBefore(" · ")
+                ?.takeIf { it.isNotBlank() && it != "Genel Çalışma" } ?: "Matematik"
+            val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
+            val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
+                .getOrDefault(AytField.SAYISAL)
+            val defaultCount = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+                else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
+            branchQuestionCount = defaultCount.toString()
+            branchCorrect = ""
+            branchWrong = ""
+            branchResultError = null
+            branchResultHandled = true
+            showBranchResultDialog = true
+        }
+    }
+
+    LaunchedEffect(state.completed, autoBreakArmed, showExamTimer) {
+        if (state.completed && autoBreakArmed && !showExamTimer && !state.stopwatch) {
+            val date = java.time.LocalDate.now().toString()
+            val breakMinutes = if (state.durationMinutes == 50) 10 else 5
+            val currentBreak = breakStore.snapshot(date)
+            if (!currentBreak.running) {
+                if (currentBreak.durationMinutes != breakMinutes) {
+                    breakStore.chooseDuration(date, breakMinutes)
+                }
+                breakStore.start(date)
+                message = "Odak turu tamamlandı. $breakMinutes dakikalık mola otomatik başladı."
+            }
+            autoBreakArmed = false
+        }
+    }
+
     val colors = MaterialTheme.colorScheme
+    val choiceColors = FilterChipDefaults.filterChipColors(
+        containerColor = colors.surfaceContainerHighest,
+        labelColor = colors.onSurface,
+        selectedContainerColor = colors.primaryContainer,
+        selectedLabelColor = colors.onPrimaryContainer
+    )
     val seconds = if (state.stopwatch) state.elapsedMs / 1000L
         else (state.remainingMs + 999L) / 1000L
     val timeText = if (state.stopwatch || seconds >= 3600L) {
@@ -64,12 +127,13 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         else state.elapsedMs.toFloat() / state.totalMs.coerceAtLeast(1L)
     val canChangeDuration = state.elapsedMs == 0L && !state.running
 
-    DashboardPanel(modifier, accent = true) {
+    YksCard(modifier = modifier, highlighted = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !showExamTimer, onClick = {
                 state = store.snapshot()
                 showExamTimer = false
-            }, label = { Text("Odak") }, modifier = Modifier.weight(1f))
+                autoBreakArmed = state.elapsedMs > 0L && !state.completed && !state.stopwatch
+            }, label = { Text("Odak") }, colors = choiceColors, modifier = Modifier.weight(1f))
             FilterChip(selected = showExamTimer, onClick = {
                 examState = examStore.snapshot()
                 state = store.snapshot()
@@ -78,8 +142,9 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     examState = examStore.configure(examState.examType)
                     state = store.snapshot()
                 }
+                autoBreakArmed = false
                 showExamTimer = true
-            }, label = { Text("Sınav / Branş") }, modifier = Modifier.weight(1f))
+            }, label = { Text("Sınav / Branş") }, colors = choiceColors, modifier = Modifier.weight(1f))
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -95,18 +160,18 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
                 Text(when {
-                    state.completed -> "Süre tamamlandı. Çalışmanı günlüğe ekleyebilirsin."
-                    state.limitReached -> "24 saatlik günlük üst sınıra ulaştın. Seansı kaydet."
+                    state.completed -> "Süre doldu."
+                    state.limitReached -> "Günlük çalışma sınırına ulaşıldı."
                     showExamTimer && (state.running || state.elapsedMs > 0L) &&
                         (state.stopwatch || state.durationMinutes != examState.durationMinutes) ->
-                        "Açık oturumun süre ayarı korunuyor; sınav süresi sonraki oturumda uygulanır."
-                    state.running && showExamTimer -> "Sınav süresi devam ediyor."
-                    state.running && state.stopwatch -> "Kronometre sürüyor; süre sınırına takılmaz."
-                    state.running -> "Geri sayım çalışıyor; başka sayfaya geçsen de süre korunur."
-                    state.elapsedMs > 0L -> "Duraklatıldı. Kaldığın yerden devam et veya kaydet."
-                    showExamTimer -> "Sınav türünü seç, ardından aynı kronometreyi başlat."
-                    state.stopwatch -> "Süresiz kronometreyi başlat."
-                    else -> "Geri sayım süresini seç ve odak seansını başlat."
+                        "Açık oturumun ayarı korunuyor."
+                    state.running && showExamTimer -> "Sınav sayacı çalışıyor."
+                    state.running && state.stopwatch -> "Kronometre çalışıyor."
+                    state.running -> "Geri sayım çalışıyor."
+                    state.elapsedMs > 0L -> "Duraklatıldı."
+                    showExamTimer -> "Sınav türünü ve branşı seç."
+                    state.stopwatch -> "Süresiz kronometre."
+                    else -> "Süreyi seç ve başlat."
                 }, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.width(8.dp))
@@ -127,69 +192,89 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !state.stopwatch, onClick = {
                     state = store.chooseDuration(state.durationMinutes); message = null
-                }, enabled = canChangeDuration, label = { Text("Geri sayım") },
+                }, enabled = canChangeDuration, label = { Text("Geri sayım") }, colors = choiceColors,
                     modifier = Modifier.weight(1f))
                 FilterChip(selected = state.stopwatch, onClick = {
                     state = store.chooseStopwatch(); message = null
-                }, enabled = canChangeDuration, label = { Text("Kronometre") },
+                }, enabled = canChangeDuration, label = { Text("Kronometre") }, colors = choiceColors,
                     modifier = Modifier.weight(1f))
             }
             if (!state.stopwatch) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(25, 45, 60, 120).forEach { duration ->
+                    listOf(25, 50, 60, 120).forEach { duration ->
                         FilterChip(selected = duration == state.durationMinutes,
                             enabled = canChangeDuration,
                             onClick = { state = store.chooseDuration(duration); message = null },
-                            label = { Text("$duration") }, modifier = Modifier.weight(1f))
+                            label = { Text("$duration dk") }, colors = choiceColors, modifier = Modifier.weight(1f))
                     }
                 }
-                OutlinedButton(onClick = { customDurationDialog = true },
-                    enabled = canChangeDuration, modifier = Modifier.fillMaxWidth()) {
-                    Text("Özel geri sayım süresi · ${state.durationMinutes} dk")
-                }
+                YksOutlineButton(
+                    text = "Özel geri sayım süresi · ${state.durationMinutes} dk",
+                    onClick = { customDurationDialog = true },
+                    enabled = canChangeDuration,
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else {
-                Text("Hedef süre yok. Kronometre 60 veya 120 dakikada durmaz; " +
-                    "yalnızca 24 saatlik günlük güvenlik sınırı vardır.",
+                Text("Süresiz sayaç; durdurana kadar çalışır.",
                     color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
         }
 
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                state = if (state.running) store.pause() else store.start()
-                message = null; savedSuccessfully = false
-            }, enabled = !state.completed && !state.limitReached,
-                shape = RoundedCornerShape(15.dp),
-                modifier = Modifier.weight(1f).height(49.dp)) {
-                Text(if (state.running) "Ⅱ Duraklat"
-                    else if (state.elapsedMs > 0L) "▶ Devam et" else "▶ Başlat", maxLines = 1)
-            }
-            OutlinedButton(onClick = {
-                val result = examStore.saveToToday()
-                examState = examStore.snapshot()
-                state = store.snapshot()
-                when (result) {
-                    is FocusSessionRepository.SaveResult.Saved -> {
-                        onSaved(); savedSuccessfully = true
-                        message = when {
-                            result.loggedMinutes > 0 && result.carriedSeconds > 0 ->
-                                "${result.loggedMinutes} dk günlüğe eklendi; ${result.carriedSeconds} sn sonraki seansa taşındı."
-                            result.loggedMinutes > 0 ->
-                                "${result.loggedMinutes} dk bugünkü çalışma günlüğüne eklendi."
-                            else -> "Kalan ${result.carriedSeconds} sn kaydedildi; sonraki seansa eklenecek."
+            YksButton(
+                text = if (state.running) "Ⅱ Duraklat"
+                    else if (state.elapsedMs > 0L) "Devam et" else "Başlat",
+                onClick = {
+                    if (state.running) {
+                        if (showExamTimer) examStore.pause() else store.pause()
+                    } else {
+                        autoBreakArmed = !showExamTimer && !state.stopwatch
+                        if (showExamTimer) examStore.start() else store.start()
+                    }
+                    state = store.snapshot()
+                    examState = examStore.snapshot()
+                    message = null; savedSuccessfully = false
+                },
+                enabled = !state.completed && !state.limitReached,
+                modifier = Modifier.weight(1f),
+                fullWidth = false
+            )
+            YksOutlineButton(
+                text = "✓ Kaydet",
+                onClick = {
+                    val result = examStore.saveToToday()
+                    examState = examStore.snapshot()
+                    state = store.snapshot()
+                    when (result) {
+                        is FocusSessionRepository.SaveResult.Saved -> {
+                            onSaved(); savedSuccessfully = true
+                            message = when {
+                                result.loggedMinutes > 0 && result.carriedSeconds > 0 ->
+                                    "${result.loggedMinutes} dk günlüğe eklendi; ${result.carriedSeconds} sn sonraki seansa taşındı."
+                                result.loggedMinutes > 0 ->
+                                    "${result.loggedMinutes} dk bugünkü çalışma günlüğüne eklendi."
+                                else -> "Kalan ${result.carriedSeconds} sn kaydedildi; sonraki seansa eklenecek."
+                            }
+                        }
+                        FocusSessionRepository.SaveResult.NoTime -> {
+                            savedSuccessfully = false; message = "Önce sayacı başlat."
+                        }
+                        FocusSessionRepository.SaveResult.DailyLimit -> {
+                            savedSuccessfully = false; message = "Günlük çalışma süresi 1440 dakikayı aşamaz."
                         }
                     }
-                    FocusSessionRepository.SaveResult.NoTime -> {
-                        savedSuccessfully = false; message = "Önce sayacı başlat."
-                    }
-                    FocusSessionRepository.SaveResult.DailyLimit -> {
-                        savedSuccessfully = false; message = "Günlük çalışma süresi 1440 dakikayı aşamaz."
-                    }
-                }
-            }, enabled = !state.running && state.elapsedMs > 0L,
-                shape = RoundedCornerShape(15.dp),
-                modifier = Modifier.weight(1f).height(49.dp)) { Text("✓ Kaydet", maxLines = 1) }
+                },
+                enabled = !state.running && state.elapsedMs > 0L,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (showExamTimer && examState.examType == "BRANŞ" && state.completed && !showBranchResultDialog) {
+            YksOutlineButton(
+                text = "Branş sonucunu gir",
+                onClick = { showBranchResultDialog = true; branchResultHandled = true },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         if (state.elapsedMs > 0L) {
             TextButton(onClick = {
@@ -202,16 +287,114 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.labelMedium)
             }
         }
-        OutlinedButton(onClick = { manualTimeDialog = true },
-            modifier = Modifier.fillMaxWidth()) { Text("+ Bugüne elle çalışma süresi ekle") }
+        YksOutlineButton(
+            text = "+ Bugüne elle çalışma süresi ekle",
+            onClick = { manualTimeDialog = true },
+            modifier = Modifier.fillMaxWidth()
+        )
         if (message != null) Text(message.orEmpty(),
             color = if (savedSuccessfully) colors.primary else colors.error,
             style = MaterialTheme.typography.bodySmall)
         if (state.elapsedMs == 0L) {
-            Text("Kaydettiğin süre bugünkü çalışma toplamına eklenir. Tam dakikaya ulaşmayan saniyeler " +
-                "aynı günkü sonraki seansa aktarılır.",
+            Text("Kaydedilen süre bugünkü çalışma günlüğüne eklenir.",
                 color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
+    }
+
+    if (showBranchResultDialog) {
+        val scope = examStore.wrongOutcomeScope()
+        val curriculum = scope.substringBefore("|")
+        val subject = examState.splits.lastOrNull()?.label?.substringBefore(" · ")
+            ?.takeIf { it.isNotBlank() && it != "Genel Çalışma" } ?: "Matematik"
+        val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
+        val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
+            .getOrDefault(AytField.SAYISAL)
+        val total = branchQuestionCount.toIntOrNull()
+        val correct = branchCorrect.toIntOrNull()
+        val wrong = branchWrong.toIntOrNull()
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("$subject · Branş sonucu") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Süre tamamlandı. Deneme istatistiklerini gir.")
+                    OutlinedTextField(
+                        value = branchQuestionCount,
+                        onValueChange = { branchQuestionCount = it.filter(Char::isDigit).take(3); branchResultError = null },
+                        label = { Text("Toplam soru") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = branchCorrect,
+                            onValueChange = { branchCorrect = it.filter(Char::isDigit).take(3); branchResultError = null },
+                            label = { Text("Doğru") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = branchWrong,
+                            onValueChange = { branchWrong = it.filter(Char::isDigit).take(3); branchResultError = null },
+                            label = { Text("Yanlış") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Text("Boş: ${if (total != null && correct != null && wrong != null) (total - correct - wrong).coerceAtLeast(0) else "—"}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (branchResultError != null) Text(branchResultError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (total == null || total !in 1..200 || correct == null || wrong == null ||
+                        correct < 0 || wrong < 0 || correct + wrong > total) {
+                        branchResultError = "Soru sayısını ve doğru/yanlış sayılarını kontrol et."
+                    } else {
+                        val minutesSpent = (state.elapsedMs / 60_000L).toInt().coerceIn(0, 600)
+                        val exam = Exam(
+                            id = System.currentTimeMillis(),
+                            title = "$subject Branş Denemesi",
+                            date = java.time.LocalDate.now().toString(),
+                            type = type,
+                            aytField = if (type == ExamType.AYT) field else null,
+                            subjects = listOf(SubjectResult(
+                                subject = subject,
+                                correct = correct,
+                                wrong = wrong,
+                                blank = total - correct - wrong,
+                                timeMinutes = minutesSpent
+                            )),
+                            isBranchExam = true
+                        )
+                        coroutineScope.launch {
+                            runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
+                                .onSuccess {
+                                    val journalResult = examStore.saveToToday()
+                                    onSaved()
+                                    savedSuccessfully = true
+                                    message = if (journalResult is FocusSessionRepository.SaveResult.Saved)
+                                        "Branş sonucu kaydedildi · ${exam.totalNet} net"
+                                    else "Branş sonucu kaydedildi · çalışma süresi günlüğe eklenemedi"
+                                    state = store.snapshot()
+                                    examState = examStore.snapshot()
+                                    showBranchResultDialog = false
+                                }
+                                .onFailure {
+                                    branchResultError = "Sonuç kaydedilemedi. Tekrar dene."
+                                }
+                        }
+                    }
+                }) { Text("Sonucu kaydet") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    // Keep the completed timer intact; the result can be entered later.
+                    showBranchResultDialog = false
+                    branchResultHandled = false
+                }) { Text("Daha sonra") }
+            }
+        )
     }
 
     if (customDurationDialog) {

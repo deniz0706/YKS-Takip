@@ -22,11 +22,18 @@ import com.deniz0706.ykstakip.util.ExamComparisonAnalyzer
 @Composable
 fun ExamComparisonPanel(exams: List<Exam>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    val latestExam = exams.lastOrNull()
+    val latestCompatiblePrevious = latestExam?.let { latest ->
+        exams.lastOrNull { candidate ->
+            candidate.id != latest.id && candidate.type == latest.type &&
+                (latest.type.name != "AYT" || candidate.aytField == latest.aytField)
+        }
+    }
     var olderId by remember(exams) {
-        mutableLongStateOf(exams.getOrNull(exams.lastIndex - 1)?.id ?: -1L)
+        mutableLongStateOf(latestCompatiblePrevious?.id ?: -1L)
     }
     var newerId by remember(exams) {
-        mutableLongStateOf(exams.lastOrNull()?.id ?: -1L)
+        mutableLongStateOf(latestExam?.id ?: -1L)
     }
     var olderMenu by remember { mutableStateOf(false) }
     var newerMenu by remember { mutableStateOf(false) }

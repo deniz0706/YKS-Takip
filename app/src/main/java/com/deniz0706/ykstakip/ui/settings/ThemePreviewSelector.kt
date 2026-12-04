@@ -32,6 +32,7 @@ private data class PreviewOption(
 @Composable
 fun ThemePreviewSelector(
     selected: String,
+    totalXp: Int = 0,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -70,11 +71,19 @@ fun ThemePreviewSelector(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { option ->
                     val isSelected = selected == option.id
+                    val unlockXp = when (option.id) {
+                        "lavender" -> 500
+                        "mint" -> 1000
+                        "ocean" -> 2000
+                        "rose" -> 3000
+                        else -> 0
+                    }
+                    val unlocked = totalXp >= unlockXp || isSelected
                     Column(
                         Modifier.weight(1f)
                             .clip(RoundedCornerShape(19.dp))
                             .background(if (isSelected) scheme.primaryContainer else scheme.surfaceContainerLow)
-                            .clickable { onSelect(option.id) }
+                            .clickable(enabled = unlocked) { onSelect(option.id) }
                             .padding(9.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -130,11 +139,18 @@ fun ThemePreviewSelector(
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(if (isSelected) "✓ ${option.title}" else option.title,
-                            color = scheme.onSurface,
+                        Text(
+                            when {
+                                isSelected -> "✓ ${option.title}"
+                                unlocked -> option.title
+                                else -> "🔒 ${option.title}"
+                            },
+                            color = if (unlocked) scheme.onSurface else scheme.onSurfaceVariant,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             style = MaterialTheme.typography.titleSmall)
-                        Text(option.subtitle, color = scheme.onSurfaceVariant,
+                        Text(
+                            if (unlocked) option.subtitle else "$unlockXp XP gerekli · $totalXp XP",
+                            color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall)
                     }
                 }

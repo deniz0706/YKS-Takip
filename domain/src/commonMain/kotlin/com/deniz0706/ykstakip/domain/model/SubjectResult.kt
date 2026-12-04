@@ -1,6 +1,5 @@
 package com.deniz0706.ykstakip.domain.model
 
-import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
 /** Protected: per-subject exam result model. */
@@ -17,5 +16,5 @@ data class SubjectResult(
     val net: Double get() = correct - wrong * 0.25
     val minutesPerQuestion: Double?
         get() = if (timeMinutes > 0 && questionCount > 0)
-            (timeMinutes.toDouble() / questionCount).roundToInt().toDouble() / 100.0 * 100.0 else null
+            timeMinutes.toDouble() / questionCount else null
 }

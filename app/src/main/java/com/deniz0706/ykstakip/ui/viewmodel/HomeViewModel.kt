@@ -55,14 +55,14 @@ class HomeViewModel(
                     Triple(exams, outcomes, type)
                 }.collect { (allExams, outcomes, type) ->
                     val filtered = allExams
-                        .filter { it.type == type }
+                        .filter { !it.isBranchExam && it.type == type }
                         .sortedBy { it.date }
                     val latest = filtered.lastOrNull()?.totalNet
                     val previous = filtered.getOrNull(filtered.lastIndex - 1)?.totalNet
                     val change = if (latest != null && previous != null) latest - previous else null
 
                     _uiState.value = _uiState.value.copy(
-                        exams = filtered,
+                        exams = allExams.sortedBy { it.date },
                         selectedType = type,
                         latestNet = latest,
                         netChange = change,

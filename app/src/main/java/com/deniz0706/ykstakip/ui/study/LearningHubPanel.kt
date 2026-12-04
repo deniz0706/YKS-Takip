@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -30,10 +32,12 @@ import com.deniz0706.ykstakip.domain.model.AytField
 import com.deniz0706.ykstakip.util.LearningFields
 import com.deniz0706.ykstakip.domain.model.QuestionCard
 import com.deniz0706.ykstakip.domain.model.QuestionStatus
+import com.deniz0706.ykstakip.ui.theme.clayRaised
 import com.deniz0706.ykstakip.ui.components.DashboardPanel
 import com.deniz0706.ykstakip.ui.components.DashboardProgress
 import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.util.ReviewSignal
+import com.deniz0706.ykstakip.util.ExamErrorNotebook
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,6 +48,8 @@ fun LearningHubPanel(
     outcomes: List<LearningOutcome>,
     questions: List<QuestionCard>,
     signals: List<ReviewSignal>,
+    errorSuggestions: List<ExamErrorNotebook.Suggestion> = emptyList(),
+    onImportErrorSuggestion: (ExamErrorNotebook.Suggestion) -> Unit = {},
     startingPane: String = "outcomes",
     startingExamType: String = "TYT",
     startingSubject: String = "",
@@ -59,13 +65,16 @@ fun LearningHubPanel(
     onPostponeReview: (String) -> Unit,
     onCreateOutcome: (String, String, String, String) -> Unit,
     onDeleteOutcome: (String) -> Unit,
-    onCreateQuestion: (String, String, String, QuestionStatus) -> String,
+    onCreateQuestion: (String, String, String, QuestionStatus, String) -> String,
     onDeleteQuestion: (String) -> Unit,
     onReviewQuestion: (String, Boolean) -> Unit,
     onMarkUnsolved: (String) -> Unit,
     onCapture: (String) -> Unit,
     onGallery: (String) -> Unit,
-    onRemovePhoto: (String, String) -> Unit
+    onRemovePhoto: (String, String) -> Unit,
+    onQuizReviewQuestion: (String, Boolean, Int) -> Unit = { id, solved, _ ->
+        onReviewQuestion(id, solved)
+    }
 ) {
     val c = MaterialTheme.colorScheme
     var pane by remember(startingPane) { mutableStateOf(startingPane) }
@@ -83,6 +92,9 @@ fun LearningHubPanel(
     var expandedOutcomeId by remember { mutableStateOf<String?>(null) }
     var questionSearch by remember { mutableStateOf("") }
     var questionStatus by remember { mutableStateOf("open") }
+    var quizIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var quizIndex by remember { mutableIntStateOf(0) }
+    var quizIntervalDays by remember { mutableIntStateOf(3) }
     var reviewFilter by remember { mutableStateOf("all") }
 
     val scoped = remember(outcomes, examType, learningField) {
@@ -90,15 +102,30 @@ fun LearningHubPanel(
             LearningFields.includes(examType, it.subject, learningField) }
     }
     val subjects = remember(scoped) { scoped.map { it.subject }.distinct() }
-    val subject = subjectFilter.takeIf { it in subjects } ?: subjects.firstOrNull().orEmpty()
-    val courseOutcomes = remember(scoped, subject) { scoped.filter { it.subject == subject } }
+    val subject = subjectFilter.takeIf { it == "Tümü" || it in subjects } ?: "Tümü"
+    val courseOutcomes = remember(scoped, subject) { if (subject == "Tümü") scoped else scoped.filter { it.subject == subject } }
     val topics = remember(courseOutcomes) { courseOutcomes.map { it.topic }.distinct() }
     val topic = topicFilter.takeIf { it in topics } ?: "Tümü"
     val available = remember(outcomes) { outcomes.associateBy { it.id } }
     val linkedQuestionIds = remember(questions) { questions.map { it.outcomeId }.toSet() }
     val courseQuestions = remember(questions, available, examType, subject) {
         questions.filter { card ->
-            available[card.outcomeId]?.let { it.examType == examType && it.subject == subject } == true
+            available[card.outcomeId]?.let { it.examType == examType && (subject == "Tümü" || it.subject == subject) } == true
+        }
+    }
+    val syllabusFinishEstimate = remember(scoped) {
+        val cutoff = LocalDate.now().minusDays(30)
+        val recentlyCompleted = scoped.count { outcome ->
+            outcome.completedDate.isNotBlank() &&
+                runCatching { LocalDate.parse(outcome.completedDate).isAfter(cutoff) }.getOrDefault(false)
+        }
+        val remaining = (scoped.size - scoped.count { it.completed }).coerceAtLeast(0)
+        val perDay = recentlyCompleted / 30.0
+        if (remaining == 0) "Müfredat tamamlandı"
+        else if (perDay <= 0.0) "Bitiş tahmini için son 30 günde tamamlanan konu verisi gerekiyor"
+        else {
+            val days = kotlin.math.ceil(remaining / perDay).toLong()
+            "Bu tempoyla tahmini bitiş: ${LocalDate.now().plusDays(days)}"
         }
     }
     val topicStats = remember(courseOutcomes) {
@@ -149,6 +176,16 @@ fun LearningHubPanel(
             }
         }
     }
+    val quizQuestions = remember(courseQuestions) {
+        val today = LocalDate.now().toString()
+        courseQuestions.filter {
+            it.status != QuestionStatus.COZULDU && it.dueDate.isNotBlank() &&
+                it.dueDate <= today
+        }.sortedWith(compareBy<QuestionCard> { it.dueDate }.thenBy { it.createdAt })
+    }
+    val currentQuizQuestion = quizIds.getOrNull(quizIndex)?.let { id ->
+        questions.firstOrNull { it.id == id }
+    }
     val dueQuestions = remember(questions) {
         questions.filter {
             it.status != QuestionStatus.COZULDU && it.dueDate.isNotBlank() &&
@@ -194,6 +231,8 @@ fun LearningHubPanel(
                             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text("$activeCount açık soru · $urgentCount öncelikli · $dueCount günü gelmiş",
                             color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(syllabusFinishEstimate,
+                            color = c.secondary, style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(7.dp))
                         DashboardProgress(
                             if (scoped.isEmpty()) 0f else completed.toFloat() / scoped.size,
@@ -214,9 +253,22 @@ fun LearningHubPanel(
                     color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             }
         }
+        if (errorSuggestions.isNotEmpty()) {
+            item(key = "exam-error-notebook") {
+                ExamErrorNotebookPanel(
+                    suggestions = errorSuggestions,
+                    onImport = onImportErrorSuggestion,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
         if (actionFeedback != null) {
             item(key = "feedback") {
-                Surface(color = c.primaryContainer, shape = RoundedCornerShape(14.dp)) {
+                Surface(
+                    modifier = Modifier.clayRaised(shape = RoundedCornerShape(14.dp), depth = 6.dp, tint = c.primaryContainer),
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
                     Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(actionFeedback.orEmpty(), modifier = Modifier.weight(1f),
                             color = c.onPrimaryContainer, style = MaterialTheme.typography.bodySmall)
@@ -275,6 +327,10 @@ fun LearningHubPanel(
                                 overflow = TextOverflow.Ellipsis)
                         }
                         DropdownMenu(expanded = subjectMenu, onDismissRequest = { subjectMenu = false }) {
+                            DropdownMenuItem(text = { Text("Tüm dersler") }, onClick = {
+                                subjectFilter = "Tümü"; topicFilter = ""
+                                focusedReviewId = null; subjectMenu = false
+                            })
                             subjects.forEach { item ->
                                 DropdownMenuItem(text = { Text(item) }, onClick = {
                                     subjectFilter = item; topicFilter = ""
@@ -355,16 +411,27 @@ fun LearningHubPanel(
                     if (topics.size > 1 &&
                         (index == 0 || filtered[index - 1].topic != outcome.topic)) {
                         val stats = topicStats[outcome.topic] ?: (0 to 0)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(outcome.topic, color = c.secondary, fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            Text("${stats.first}/${stats.second}", color = c.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelSmall)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(outcome.topic, color = c.secondary, fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text("${stats.first}/${stats.second}", color = c.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                            DashboardProgress(
+                                if (stats.second == 0) 0f else stats.first.toFloat() / stats.second,
+                                Modifier.fillMaxWidth()
+                            )
                         }
                     }
-                    Surface(Modifier.fillMaxWidth(), color = c.surface,
-                        shape = RoundedCornerShape(13.dp)) {
+                    Surface(
+                        Modifier.fillMaxWidth().clayRaised(
+                            shape = RoundedCornerShape(13.dp), depth = 6.dp, tint = c.surfaceContainerLow
+                        ),
+                        color = Color.Transparent,
+                        shape = RoundedCornerShape(13.dp)
+                    ) {
                         Column(Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = outcome.completed,
@@ -491,6 +558,15 @@ fun LearningHubPanel(
                             modifier = Modifier.fillMaxWidth(), enabled = courseOutcomes.isNotEmpty()) {
                             Text("+ Soru ekle")
                         }
+                        if (quizQuestions.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedButton(onClick = {
+                                quizIds = quizQuestions.map { it.id }
+                                quizIndex = 0
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Bugünkü tekrarları çöz · ${quizQuestions.size} soru")
+                            }
+                        }
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(value = questionSearch, onValueChange = { questionSearch = it },
                             label = { Text("Soru, kaynak veya konu ara") }, singleLine = true,
@@ -505,6 +581,87 @@ fun LearningHubPanel(
                         }
                         Text("${visibleQuestions.size} soru bulundu",
                             color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                        val reasonStats = courseQuestions.filter { it.errorReason.isNotBlank() }
+                            .groupingBy { it.errorReason }.eachCount()
+                        if (reasonStats.isNotEmpty()) {
+                            Text("Yanlış nedeni dağılımı", color = c.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium)
+                            Row(Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Bilgi eksiği", "Dikkat", "Süre", "İşlem hatası").forEach { reason ->
+                                    val count = reasonStats[reason] ?: 0
+                                    if (count > 0) AssistChip(onClick = { questionSearch = reason },
+                                        label = { Text("$reason · $count") })
+                                }
+                            }
+                        }
+                    }
+                }
+                if (quizIds.isNotEmpty()) {
+                    item(key = "question-quiz") {
+                        DashboardPanel(Modifier.fillMaxWidth(), accent = true) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("HATA DEFTERİ · QUIZ", color = c.secondary,
+                                    style = MaterialTheme.typography.labelSmall)
+                                TextButton(onClick = { quizIds = emptyList(); quizIndex = 0 }) {
+                                    Text("Bitir")
+                                }
+                            }
+                            if (currentQuizQuestion == null) {
+                                Text("Quiz tamamlandı!", color = c.onSurface,
+                                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text("${quizIds.size} soruluk oturumu bitirdin.",
+                                    color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = { quizIds = emptyList(); quizIndex = 0 },
+                                    modifier = Modifier.fillMaxWidth()) { Text("Soru defterine dön") }
+                            } else {
+                                val linked = available[currentQuizQuestion.outcomeId]
+                                Text("Soru ${quizIndex + 1} / ${quizIds.size}",
+                                    color = c.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                                Text(currentQuizQuestion.title.ifBlank { linked?.title ?: "İsimsiz soru" },
+                                    color = c.onSurface, style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold)
+                                Text(listOfNotNull(linked?.subject, linked?.topic).joinToString(" · "),
+                                    color = c.secondary, style = MaterialTheme.typography.labelMedium)
+                                if (currentQuizQuestion.notes.isNotBlank()) {
+                                    Text(currentQuizQuestion.notes, color = c.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium)
+                                }
+                                if (currentQuizQuestion.errorReason.isNotBlank()) {
+                                    Text("Yanlış nedeni: ${currentQuizQuestion.errorReason}",
+                                        color = c.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Text("Tekrar aralığı · Bildiğinde", color = c.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium)
+                                Row(Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(1, 3, 7, 14, 30).forEach { days ->
+                                        FilterChip(selected = quizIntervalDays == days,
+                                            onClick = { quizIntervalDays = days },
+                                            label = { Text("$days gün") })
+                                    }
+                                }
+                                Text("Bilemediğin sorular yarın yeniden karşısına çıkar.",
+                                    color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                Spacer(Modifier.height(8.dp))
+                                Button(onClick = {
+                                    onQuizReviewQuestion(currentQuizQuestion.id, true, quizIntervalDays)
+                                    if (quizIndex + 1 >= quizIds.size) {
+                                        quizIds = emptyList(); quizIndex = 0
+                                        actionFeedback = "Quiz tamamlandı. Bildiğin sorular ${quizIntervalDays} gün sonrasına planlandı."
+                                    } else quizIndex++
+                                }, modifier = Modifier.fillMaxWidth()) { Text("✓ Bildim · ${quizIntervalDays} gün sonra tekrar") }
+                                OutlinedButton(onClick = {
+                                    onQuizReviewQuestion(currentQuizQuestion.id, false, 1)
+                                    if (quizIndex + 1 >= quizIds.size) {
+                                        quizIds = emptyList(); quizIndex = 0
+                                        actionFeedback = "Quiz tamamlandı. Bilemediğin sorular yarına alındı."
+                                    } else quizIndex++
+                                }, modifier = Modifier.fillMaxWidth()) { Text("↻ Bilemedim · yarın tekrar") }
+                            }
+                        }
                     }
                 }
                 if (visibleQuestions.isEmpty()) {
@@ -583,7 +740,10 @@ fun LearningHubPanel(
                         }
                     }
                     items(shownSignals, key = { "review:" + it.outcome.id }) { alert ->
-                        DashboardPanel(Modifier.fillMaxWidth()) {
+                        DashboardPanel(Modifier.fillMaxWidth().clickable {
+                            focusedReviewId = alert.outcome.id
+                            actionFeedback = null
+                        }) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("${alert.outcome.examType} · ${alert.outcome.subject} · ${alert.outcome.topic}",
                                     color = c.secondary,
@@ -595,10 +755,14 @@ fun LearningHubPanel(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold)
                             }
-                            Text(alert.outcome.title, color = c.onSurface,
-                                fontWeight = FontWeight.SemiBold)
-                            Text(alert.explanation, color = c.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall)
+                            SelectionContainer {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(alert.outcome.title, color = c.onSurface,
+                                        fontWeight = FontWeight.SemiBold)
+                                    Text(alert.explanation, color = c.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                             TextButton(onClick = {
                                 focusedReviewId = alert.outcome.id
                                 actionFeedback = null
@@ -666,6 +830,7 @@ fun LearningHubPanel(
         var title by remember { mutableStateOf("") }
         var notes by remember { mutableStateOf("") }
         var status by remember { mutableStateOf(QuestionStatus.COZULEMEDI) }
+        var errorReason by remember { mutableStateOf("Bilgi eksiği") }
         val options = courseOutcomes
         // Never silently attach a question to the first outcome in a subject.
         val selectedOutcome = options.find { it.id == selection }
@@ -719,8 +884,20 @@ fun LearningHubPanel(
                     }
                     OutlinedTextField(title, { title = it }, label = { Text("Soru adı / kaynak (isteğe bağlı)") },
                         singleLine = true)
+                    Text("Yanlış nedeni", style = MaterialTheme.typography.labelMedium,
+                        color = c.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Bilgi eksiği", "Dikkat", "Süre", "İşlem hatası").chunked(2).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { reason ->
+                                    FilterChip(selected = errorReason == reason,
+                                        onClick = { errorReason = reason }, label = { Text(reason) })
+                                }
+                            }
+                        }
+                    }
                     OutlinedTextField(notes, { notes = it },
-                        label = { Text("Neden çözemedim? / not") }, minLines = 2)
+                        label = { Text("Ek not (isteğe bağlı)") }, minLines = 2)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(QuestionStatus.COZULEMEDI to "Çözemediğim",
                             QuestionStatus.GERI_DON to "Geri dön").forEach { (value,label) ->
@@ -735,16 +912,16 @@ fun LearningHubPanel(
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         OutlinedButton(enabled = selectedOutcome != null, onClick = {
                             selectedOutcome?.let {
-                                val id = onCreateQuestion(it.id, title, notes, status)
+                                val id = onCreateQuestion(it.id, title, notes, status, errorReason)
                                 createQuestion = false
                                 pane = "questions"
                                 actionFeedback = "Soru oluşturuldu. Fotoğraf çekimini iptal etsen de soru defterinde kalacak."
                                 onCapture(id)
                             }
-                        }) { Text("📷 Çekerek ekle", style = MaterialTheme.typography.labelSmall) }
+                        }) { Text(" Çekerek ekle", style = MaterialTheme.typography.labelSmall) }
                         OutlinedButton(enabled = selectedOutcome != null, onClick = {
                             selectedOutcome?.let {
-                                val id = onCreateQuestion(it.id, title, notes, status)
+                                val id = onCreateQuestion(it.id, title, notes, status, errorReason)
                                 createQuestion = false
                                 pane = "questions"
                                 actionFeedback = "Soru oluşturuldu. Galeriden fotoğraf seçmezsen daha sonra ekleyebilirsin."
@@ -754,7 +931,7 @@ fun LearningHubPanel(
                     }
                     TextButton(enabled = selectedOutcome != null, onClick = {
                         selectedOutcome?.let {
-                            onCreateQuestion(it.id, title, notes, status)
+                            onCreateQuestion(it.id, title, notes, status, errorReason)
                             createQuestion = false
                             pane = "questions"
                             actionFeedback = "Soru defterine eklendi; istersen sonra fotoğraf iliştirebilirsin."
@@ -943,7 +1120,7 @@ private fun QuestionJournalCard(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             OutlinedButton(onClick = { onCapture(card.id) },
                 contentPadding = PaddingValues(horizontal = 9.dp),
-                modifier = Modifier.weight(1f)) { Text("📷 Kamera", maxLines = 1,
+                modifier = Modifier.weight(1f)) { Text(" Kamera", maxLines = 1,
                     style = MaterialTheme.typography.labelMedium) }
             OutlinedButton(onClick = { onGallery(card.id) },
                 contentPadding = PaddingValues(horizontal = 9.dp),

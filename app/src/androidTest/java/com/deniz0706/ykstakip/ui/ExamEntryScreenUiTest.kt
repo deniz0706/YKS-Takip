@@ -2,6 +2,7 @@ package com.deniz0706.ykstakip.ui
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,4 +48,44 @@ class ExamEntryScreenUiTest {
             assertEquals(120, exam.totalQuestions)
         }
     }
+    @Test
+    fun subject_net_updates_live_and_answer_values_are_bounded() {
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(onBack = {}, onSave = {})
+            }
+        }
+
+        composeRule.onAllNodesWithText("Doğru").onFirst().performTextInput("99")
+        composeRule.onAllNodesWithText("Yanlış").onFirst().performTextInput("8")
+
+        // Each answer field is capped at the subject's 40-question limit; the combined total remains invalid until corrected.
+        composeRule.onNodeWithText("Net: 38,00").assertExists()
+    }
+
+    @Test
+    fun subject_time_input_is_capped_at_99_minutes() {
+        val saved = AtomicReference<Exam?>(null)
+
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(
+                    onBack = {},
+                    onSave = { saved.set(it) }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Deneme adı *").performTextInput("Süre Sınırı")
+        composeRule.onAllNodesWithText("Süre (dakika, isteğe bağlı)").onFirst()
+            .performTextInput("999")
+        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+
+        composeRule.runOnIdle {
+            val exam = saved.get()
+            assertNotNull(exam)
+            assertEquals(99, exam!!.subjects.first().timeMinutes)
+        }
+    }
+
 }

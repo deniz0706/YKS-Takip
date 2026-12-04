@@ -2,6 +2,7 @@ package com.deniz0706.ykstakip.ui.ai
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -127,7 +128,7 @@ fun NewAiCoachScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "⚠️ $error",
+                            text = "Uyarı $error",
                             style = MaterialTheme.typography.bodySmall,
                             color = c.onErrorContainer
                         )
@@ -159,7 +160,7 @@ fun NewAiCoachScreen(
                     horizontalArrangement = Arrangement.Start
                 ) {
                     Text(
-                        text = "🤖",
+                        text = "AI",
                         style = MaterialTheme.typography.titleMedium,
                         color = c.primary
                     )
@@ -200,7 +201,7 @@ fun NewAiCoachScreen(
                 enabled = uiState.hasApiKey && !uiState.isSending && draft.isNotBlank()
             ) {
                 androidx.compose.material3.Text(
-                    text = "📤",
+                    text = "Gönder",
                     style = MaterialTheme.typography.labelMedium
                 )
             }
@@ -234,7 +235,7 @@ private fun MessageBubble(
     ) {
         if (!isUser) {
             Text(
-                text = "🤖",
+                text = "AI",
                 style = MaterialTheme.typography.titleMedium,
                 color = c.primary
             )
@@ -247,16 +248,18 @@ private fun MessageBubble(
                 .padding(horizontal = 12.dp, vertical = 10.dp)
                 .widthIn(max = if (isUser) 260.dp else Dp.Unspecified)
         ) {
-            Text(
-                text = text + (if (isStreaming) "…" else ""),
-                style = MaterialTheme.typography.bodyMedium,
-                color = fg
-            )
+            SelectionContainer {
+                Text(
+                    text = text + (if (isStreaming) "…" else ""),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = fg
+                )
+            }
         }
         if (isUser) {
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "👤",
+                text = "Sen",
                 style = MaterialTheme.typography.titleMedium,
                 color = c.primary
             )

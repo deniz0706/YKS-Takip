@@ -57,6 +57,7 @@ fun QuestionCard.toJson(): JSONObject = JSONObject().apply {
     put("dueDate", dueDate)
     put("reviewCount", reviewCount)
     put("photos", JSONArray(photos))
+    put("errorReason", errorReason)
 }
 
 fun QuestionCard.Companion.fromJson(json: JSONObject): QuestionCard {
@@ -71,7 +72,8 @@ fun QuestionCard.Companion.fromJson(json: JSONObject): QuestionCard {
         createdAt = json.optString("createdAt", ""),
         dueDate = json.optString("dueDate", ""),
         reviewCount = json.optInt("reviewCount"),
-        photos = (0 until p.length()).map { p.getString(it) }
+        photos = (0 until p.length()).map { p.getString(it) },
+        errorReason = json.optString("errorReason", "")
     )
 }
 

@@ -30,6 +30,7 @@ class SettingsBackupManagerTest {
         AppSettings.setTargetNet(context, ExamType.AYT, null)
         AppSettings.setExamDateMillis(context, null)
         AppSettings.setDailyGoal(context, null)
+        AppSettings.setDailyStudyGoalHours(context, 16)
         AppSettings.setLearningField(context, AytField.SAYISAL)
         AppSettings.setAiBaseUrl(context, "https://integrate.api.nvidia.com/v1")
         AppSettings.setAiModel(context, "mistralai/mistral-large-4-1t-a52b")
@@ -41,7 +42,9 @@ class SettingsBackupManagerTest {
         AppSettings.setTargetNet(context, ExamType.AYT, 300.0f)
         AppSettings.setExamDateMillis(context, 1780000000000L)
         AppSettings.setDailyGoal(context, 40)
+        AppSettings.setDailyStudyGoalHours(context, 11)
         AppSettings.setLearningField(context, AytField.SOZEL)
+        // AI provider/model are fixed product defaults, not user-configurable values.
         AppSettings.setAiBaseUrl(context, "https://custom.api/v1")
         AppSettings.setAiModel(context, "custom-model-v1")
 
@@ -52,9 +55,10 @@ class SettingsBackupManagerTest {
             targetNetAyt = 300.0f,
             examDateMillis = 1780000000000L,
             dailyGoal = 40,
+            dailyStudyGoalHours = 11,
             learningField = AytField.SOZEL,
-            aiBaseUrl = "https://custom.api/v1",
-            aiModel = "custom-model-v1"
+            aiBaseUrl = "https://integrate.api.nvidia.com/v1",
+            aiModel = "mistralai/mistral-large-4-1t-a52b"
         )
 
         val reparsed = SettingsBackupManager.importJson(context, json)
@@ -63,6 +67,7 @@ class SettingsBackupManagerTest {
         assertEquals(parsed.targetNetAyt, reparsed.targetNetAyt)
         assertEquals(parsed.examDateMillis, reparsed.examDateMillis)
         assertEquals(parsed.dailyGoal, reparsed.dailyGoal)
+        assertEquals(parsed.dailyStudyGoalHours, reparsed.dailyStudyGoalHours)
         assertEquals(parsed.learningField, reparsed.learningField)
         assertEquals(parsed.aiBaseUrl, reparsed.aiBaseUrl)
         assertEquals(parsed.aiModel, reparsed.aiModel)
@@ -78,6 +83,11 @@ class SettingsBackupManagerTest {
 
         assertEquals(88.0f, AppSettings.getObp(context)!!, 0.001f)
         assertEquals(30, AppSettings.getDailyGoal(context))
+        AppSettings.setDailyStudyGoalHours(context, 10)
+        val timeJson = SettingsBackupManager.exportJson(context)
+        AppSettings.setDailyStudyGoalHours(context, 6)
+        SettingsBackupManager.importJson(context, timeJson)
+        assertEquals(10, AppSettings.getDailyStudyGoalHours(context))
         assertEquals(1790000000000L, AppSettings.getExamDateMillis(context))
     }
 
@@ -101,6 +111,7 @@ class SettingsBackupManagerTest {
         assertNull(parsed.targetNetAyt)
         assertNull(parsed.examDateMillis)
         assertNull(parsed.dailyGoal)
+        assertEquals(16, parsed.dailyStudyGoalHours)
         assertEquals(AytField.SAYISAL, parsed.learningField)
         assertFalse(parsed.aiBaseUrl?.startsWith("https://custom") ?: false)
     }

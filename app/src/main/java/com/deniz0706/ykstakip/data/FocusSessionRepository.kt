@@ -10,6 +10,7 @@ import java.util.Locale
 class FocusSessionRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
     private val studyRepository = StudyRepository(context.applicationContext)
+    private val productivityLogRepository = ProductivityLogRepository(context.applicationContext)
 
     data class Snapshot(
         val durationMinutes: Int,
@@ -64,18 +65,40 @@ class FocusSessionRepository(context: Context) {
         return snapshot()
     }
 
+    private fun currentDateKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    private fun questionsFor(date: String): Int =
+        studyRepository.get(date)?.questionCount?.coerceAtLeast(0) ?: 0
+
     fun start(): Snapshot {
         val state = snapshot()
         if (!state.running && !state.completed && !state.limitReached) {
-            prefs.edit().putLong("started_at", System.currentTimeMillis()).apply()
+            val now = System.currentTimeMillis()
+            val date = currentDateKey()
+            prefs.edit()
+                .putLong("started_at", now)
+                .putString("segment_date", date)
+                .putInt("questions_at_start", questionsFor(date))
+                .apply()
         }
         return snapshot()
     }
 
     fun pause(): Snapshot {
         val state = snapshot()
+        val startedAt = startTime()
+        val now = System.currentTimeMillis()
+        if (startedAt > 0L && now > startedAt) {
+            val date = prefs.getString("segment_date", currentDateKey()) ?: currentDateKey()
+            val before = prefs.getInt("questions_at_start", questionsFor(date))
+            val solvedDuringSession = (questionsFor(date) - before).coerceAtLeast(0)
+            productivityLogRepository.add(startedAt, now - startedAt, solvedDuringSession)
+        }
         prefs.edit().putLong("accumulated", state.elapsedMs)
-            .remove("started_at").apply()
+            .remove("started_at")
+            .remove("segment_date")
+            .remove("questions_at_start")
+            .apply()
         return snapshot()
     }
 
@@ -93,8 +116,16 @@ class FocusSessionRepository(context: Context) {
             .putLong("accumulated", safeElapsed)
             .apply {
                 if (running && (stopwatch || safeElapsed < durationMinutes * 60_000L)) {
-                    putLong("started_at", System.currentTimeMillis())
-                } else remove("started_at")
+                    val now = System.currentTimeMillis()
+                    val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
+                    putLong("started_at", now)
+                    putString("segment_date", date)
+                    putInt("questions_at_start", questionsFor(date))
+                } else {
+                    remove("started_at")
+                    remove("segment_date")
+                    remove("questions_at_start")
+                }
             }.commit()
         return snapshot()
     }

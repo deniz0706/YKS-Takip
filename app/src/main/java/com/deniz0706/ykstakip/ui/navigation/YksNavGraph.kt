@@ -2,6 +2,13 @@ package com.deniz0706.ykstakip.ui.navigation
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +42,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.deniz0706.ykstakip.ui.theme.clayRaised
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -58,6 +69,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.deniz0706.ykstakip.data.AppSettings
+import com.deniz0706.ykstakip.data.ReviewXpRepository
 import com.deniz0706.ykstakip.data.AiMemoryRepository
 import com.deniz0706.ykstakip.data.LegacyLearningRepositoryAdapter
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
@@ -69,6 +81,7 @@ import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.LearningOutcome
 import com.deniz0706.ykstakip.domain.model.QuestionCard
 import com.deniz0706.ykstakip.domain.repository.LearningRepository
+import com.deniz0706.ykstakip.util.ReviewAdvisor
 
 import com.deniz0706.ykstakip.ui.ai.PremiumAiCoachScreen
 import com.deniz0706.ykstakip.ui.history.PremiumExamDetailScreen
@@ -162,30 +175,28 @@ private fun YksPhoneShell(
     context: Context,
     onDestinationChange: ((YksNavDestination) -> Unit)?
 ) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        bottomBar = {
-            YksBottomNavigation(
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Full-bleed content remains behind the dock instead of being pushed above it.
+        YksNavHost(
+            navController = navController,
+            onDestinationChange = onDestinationChange,
+            context = context
+        )
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+            ClayBottomBar(
                 currentDestination = currentDestination,
-                navController = navController,
-                onDestinationSelected = onDestinationSelected
-            )
-        }
-    ) { innerPadding ->
-        Surface(
-            modifier = Modifier.fillMaxSize().padding(bottom = innerPadding.calculateBottomPadding()),
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            YksNavHost(
-                navController = navController,
-                onDestinationChange = onDestinationChange,
-                context = context
+                onDestinationSelected = onDestinationSelected,
+                onQuickAdd = { navController.navigate("exams/new") }
             )
         }
     }
 }
 
 /** Tablet shell with left NavigationRail and content area. */
+/** Tablet shell: content first, floating dock at the bottom on every orientation. */
 @Composable
 private fun YksTabletShell(
     navController: NavHostController,
@@ -194,112 +205,31 @@ private fun YksTabletShell(
     context: Context,
     onDestinationChange: ((YksNavDestination) -> Unit)?
 ) {
-    val c = MaterialTheme.colorScheme
-    val configuration = LocalConfiguration.current
-    val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-
-    Scaffold(
+    Box(
         modifier = Modifier.fillMaxSize()
-    ) { innerPadding ->
-        // Two-pane layout for tablets: rail + content
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Keep the app canvas edge-to-edge; individual screens own their internal spacing.
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            // NavigationRail with adaptive width (icon-only on compact, labels when wide enough)
-            Column(
-                modifier = Modifier
-                    .width(if (isLandscape) 96.dp else 80.dp)
-                    .fillMaxHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Box(
+                modifier = Modifier.fillMaxSize()
+                    .widthIn(max = YksTokens.Space.maxContentWidth)
             ) {
-                YksTabletRail(
-                    currentDestination = currentDestination,
-                    onDestinationSelected = onDestinationSelected,
-                    showLabels = isLandscape
+                YksNavHost(
+                    navController = navController,
+                    onDestinationChange = onDestinationChange,
+                    context = context
                 )
             }
-
-            // Divider
-            androidx.compose.foundation.layout.Spacer(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-
-            // Content area with max-width constraint for readability
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(bottom = innerPadding.calculateBottomPadding()),
-                color = c.surface
-            ) {
-                // Constrain content width on very wide tablets for comfortable reading
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(
-                            horizontal = if (isLandscape) YksTokens.Space.pageHorizontal else 0.dp,
-                            vertical = YksTokens.Space.pageVertical
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .width(if (isLandscape) YksTokens.Space.maxContentWidth else YksTokens.Space.maxContentWidth)
-                            .fillMaxHeight(),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        YksNavHost(
-                            navController = navController,
-                            onDestinationChange = onDestinationChange,
-                            context = context
-                        )
-                    }
-                }
-            }
         }
-    }
-}
-
-/** Tablet navigation rail with adaptive label support. */
-@Composable
-fun YksTabletRail(
-    currentDestination: YksNavDestination,
-    onDestinationSelected: (YksNavDestination) -> Unit,
-    showLabels: Boolean = false
-) {
-    val c = MaterialTheme.colorScheme
-
-    NavigationRail(
-        modifier = Modifier.fillMaxHeight()
-    ) {
-        BOTTOM_NAV_DESTINATIONS.forEach { destination ->
-            val selected = currentDestination == destination ||
-                (currentDestination is YksNavDestination.ExamDetail && destination == YksNavDestination.Exams)
-            NavigationRailItem(
-                icon = {
-                    Text(
-                        text = destinationIcon(destination),
-                        fontSize = 24.sp,
-                        color = if (selected) c.primary else c.onSurfaceVariant
-                    )
-                },
-                label = {
-                    if (showLabels) {
-                        Text(
-                            text = destinationLabel(destination),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) c.primary else c.onSurfaceVariant
-                        )
-                    }
-                },
-                selected = selected,
-                onClick = { onDestinationSelected(destination) }
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+            ClayBottomBar(
+                currentDestination = currentDestination,
+                onDestinationSelected = onDestinationSelected,
+                onQuickAdd = { navController.navigate("exams/new") }
             )
         }
     }
@@ -339,12 +269,12 @@ fun YksNavHost(
     val statisticsViewModel: StatisticsViewModel = viewModel(
         factory = StatisticsViewModelFactory(appContext as android.app.Application)
     )
-    val statsExams by statisticsViewModel.exams.asFlow().collectAsState(initial = emptyList())
 
     // Study screen: real plan data from StudyPlanRepository
     val studyPlanRepository = remember(appContext) { StudyPlanRepository(appContext) }
     var studyPlan by remember { mutableStateOf(studyPlanRepository.getAll()) }
     var studyGoal by remember { mutableStateOf(AppSettings.getDailyGoal(appContext)) }
+    var studyTimeGoalHours by remember { mutableStateOf(AppSettings.getDailyStudyGoalHours(appContext)) }
 
     val learningRepository = remember(appContext) { com.deniz0706.ykstakip.data.LearningRepository.getInstance(appContext) }
     var learningOutcomes by remember { mutableStateOf(learningRepository.outcomes()) }
@@ -377,6 +307,9 @@ fun YksNavHost(
     var lastStudyImportJson by remember { mutableStateOf<String?>(null) }
     var fullBackupBusy by remember { mutableStateOf(false) }
     var learningZipBusy by remember { mutableStateOf(false) }
+    var reviewXpRevision by remember { mutableStateOf(0) }
+    val reviewXpRepository = remember(appContext) { ReviewXpRepository(appContext) }
+    val reviewXpByDate = remember(reviewXpRevision) { reviewXpRepository.getAll() }
 
     // Activity Result launchers for file operations
     val exportFullLauncher = rememberLauncherForActivityResult(
@@ -404,7 +337,7 @@ fun YksNavHost(
             coroutineScope.launch {
                 fullBackupBusy = true
                 try {
-                    withContext(Dispatchers.IO) {
+                    val imported = withContext(Dispatchers.IO) {
                         val prepared = com.deniz0706.ykstakip.data.FullBackupManager.prepareImport(appContext, source)
                         com.deniz0706.ykstakip.data.FullBackupManager.merge(appContext, prepared)
                     }
@@ -412,10 +345,105 @@ fun YksNavHost(
                     studyViewModel.refresh()
                     refreshLearningData()
                     refreshStudyPlan()
-                } catch (_: Exception) {
-                    // The screen presents a non-destructive error state.
+                    reviewXpRevision++
+                    studyGoal = AppSettings.getDailyGoal(appContext)
+                    studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
+                    android.widget.Toast.makeText(
+                        appContext,
+                        "Yedek içe aktarıldı: +${imported.examsAdded} deneme, +${imported.studyDaysAdded} çalışma günü, +${imported.learning.questionsAdded} soru.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(
+                        appContext,
+                        "Yedek içe aktarılamadı: ${e.message ?: "Bilinmeyen hata"}",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
                 } finally {
                     fullBackupBusy = false
+                }
+            }
+        }
+    }
+    val exportExamJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri?.let { destination ->
+            coroutineScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        com.deniz0706.ykstakip.data.BackupManager.writeToUri(
+                            appContext.contentResolver, destination, homeUiState.exams
+                        )
+                    }
+                }.onFailure {
+                    android.widget.Toast.makeText(appContext, "Deneme yedeği oluşturulamadı.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    val importExamJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { source ->
+            coroutineScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    com.deniz0706.ykstakip.data.BackupManager.readFromUri(appContext.contentResolver, source)
+                }
+                when (result) {
+                    is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Success -> {
+                        result.exams.forEach { examViewModel.saveExam(it) }
+                        examViewModel.refresh()
+                        android.widget.Toast.makeText(appContext, "${result.exams.size} deneme içe aktarıldı.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                    is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Error -> {
+                        android.widget.Toast.makeText(appContext, result.message, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+    val exportSettingsJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri?.let { destination ->
+            coroutineScope.launch {
+                runCatching {
+                    val json = withContext(Dispatchers.IO) {
+                        com.deniz0706.ykstakip.data.SettingsBackupManager.exportJson(appContext)
+                    }
+                    withContext(Dispatchers.IO) {
+                        appContext.contentResolver.openOutputStream(destination)?.use { it.write(json.toByteArray()) }
+                    }
+                }.onFailure {
+                    android.widget.Toast.makeText(appContext, "Ayar yedeği oluşturulamadı.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+    val importSettingsJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { source ->
+            coroutineScope.launch {
+                runCatching {
+                    val raw = withContext(Dispatchers.IO) {
+                        appContext.contentResolver.openInputStream(source)?.use {
+                            java.io.BufferedReader(java.io.InputStreamReader(it)).readText()
+                        } ?: throw java.io.IOException("Dosya okunamadı.")
+                    }
+                    withContext(Dispatchers.IO) {
+                        com.deniz0706.ykstakip.data.SettingsBackupManager.importJson(appContext, raw)
+                    }
+                    studyGoal = AppSettings.getDailyGoal(appContext)
+                    studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
+                    navController.navigate("settings") {
+                        popUpTo("settings") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                    android.widget.Toast.makeText(appContext, "Ayarlar geri yüklendi.", android.widget.Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    android.widget.Toast.makeText(appContext, it.message ?: "Ayar yedeği okunamadı.", android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -497,7 +525,27 @@ fun YksNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = YksNavDestination.Home.route
+        startDestination = YksNavDestination.Home.route,
+        enterTransition = {
+            fadeIn(animationSpec = tween(260)) +
+                slideInHorizontally(animationSpec = tween(340), initialOffsetX = { it / 12 }) +
+                scaleIn(initialScale = 0.975f, animationSpec = tween(340))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(150)) +
+                slideOutHorizontally(animationSpec = tween(180), targetOffsetX = { -it / 24 }) +
+                scaleOut(targetScale = 0.985f, animationSpec = tween(180))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(260)) +
+                slideInHorizontally(animationSpec = tween(340), initialOffsetX = { -it / 12 }) +
+                scaleIn(initialScale = 0.975f, animationSpec = tween(340))
+        },
+        popExitTransition = {
+            fadeOut(animationSpec = tween(150)) +
+                slideOutHorizontally(animationSpec = tween(180), targetOffsetX = { it / 24 }) +
+                scaleOut(targetScale = 0.985f, animationSpec = tween(180))
+        }
     ) {
         composable(
             route = "home",
@@ -511,24 +559,53 @@ fun YksNavHost(
 
             PremiumHomeDashboard(
                 exams = homeUiState.exams,
-                onNewExam = { examType ->
-                    navController.navigate("exams")
+                onOpenNewExam = { navController.navigate("exams/new?type=TYT") },
+                onOpenLearning = { subject, topic ->
+                    if (subject.isNotBlank() && topic.isNotBlank()) {
+                        val matching = learningOutcomes.firstOrNull {
+                            it.subject.equals(subject, ignoreCase = true) &&
+                                it.topic.equals(topic, ignoreCase = true)
+                        }
+                        val examType = homeUiState.exams.lastOrNull { exam ->
+                            exam.subjects.any { result ->
+                                result.subject.equals(subject, ignoreCase = true) &&
+                                    result.weakTopics.any { it.equals(topic, ignoreCase = true) }
+                            }
+                        }?.type?.name ?: "TYT"
+                        val outcome = matching ?: learningRepository.addOutcome(
+                            examType, subject, topic, topic
+                        )
+                        learningRepository.requestReview(outcome.id)
+                        refreshLearningData()
+                    }
+                    navController.navigate("study?section=learning")
                 },
-                onOpenStudy = { navController.navigate("study") },
-                onOpenAiCoach = { navController.navigate("ai-coach") },
-                onOpenLearning = { _, _ -> navController.navigate("study") },
                 aiCoachAdvice = aiCoachAdvice,
                 aiCoachDate = aiCoachDate,
-                reviewAlertCount = 0,
-                learningDoneCount = homeUiState.learningDoneCount,
-                learningTotalCount = homeUiState.learningTotalCount,
-                hasFocusSession = false,
-                daysLeft = homeUiState.daysLeft,
-                todayQuestions = homeUiState.todayQuestions,
-                dailyGoal = homeUiState.dailyGoal,
-                targetTyt = homeUiState.targetTyt,
-                targetAyt = homeUiState.targetAyt,
-                daysLeftAyt = null
+                reviewAlertCount = remember(learningOutcomes, learningQuestions, homeUiState.exams) {
+                    ReviewAdvisor.recommendations(
+                        outcomes = learningOutcomes,
+                        questions = learningQuestions,
+                        exams = homeUiState.exams
+                    ).count { it.urgent }
+                },
+                learningDoneCount = learningOutcomes.count { it.completed },
+                learningTotalCount = learningOutcomes.size,
+                 daysLeft = homeUiState.daysLeft,
+                todayQuestions = studyDays.firstOrNull {
+                    it.date == java.time.LocalDate.now().toString()
+                }?.questionCount ?: 0,
+                dailyGoal = studyGoal,
+                dailyStudyGoalMinutes = studyTimeGoalHours * 60,
+                studyDays = studyDays,
+                obp = AppSettings.getObp(appContext)?.toDouble(),
+                targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
+                targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
+                daysLeftAyt = null,
+                reviewXpByDate = reviewXpByDate,
+                dailyTaggedErrorQuestDone = learningQuestions.any {
+                    it.errorReason.isNotBlank() && it.createdAt == java.time.LocalDate.now().toString()
+                }
             )
             onDestinationChange?.invoke(YksNavDestination.Home)
         }
@@ -554,10 +631,17 @@ fun YksNavHost(
         }
 
         composable(
-            route = "exams/new",
-            arguments = emptyList()
-        ) {
+            route = "exams/new?type={type}",
+            arguments = listOf(navArgument("type") {
+                type = NavType.StringType
+                defaultValue = "TYT"
+            })
+        ) { backStackEntry ->
+            val initialType = runCatching {
+                ExamType.valueOf(backStackEntry.arguments?.getString("type") ?: "TYT")
+            }.getOrDefault(ExamType.TYT)
             ExamEntryScreen(
+                initialType = initialType,
                 onBack = { navController.popBackStack() },
                 onSave = { exam ->
                     coroutineScope.launch {
@@ -573,6 +657,35 @@ fun YksNavHost(
                     }
                 }
             )
+        }
+
+        composable(
+            route = "exams/{examId}/edit",
+            arguments = listOf(navArgument("examId") { type = androidx.navigation.NavType.LongType })
+        ) { backStackEntry ->
+            val examId = backStackEntry.arguments?.getLong("examId") ?: -1L
+            val editingExam = exams.firstOrNull { it.id == examId }
+            if (editingExam == null) {
+                navController.popBackStack()
+            } else {
+                ExamEntryScreen(
+                    initialExam = editingExam,
+                    onBack = { navController.popBackStack() },
+                    onSave = { updated ->
+                        coroutineScope.launch {
+                            runCatching { examViewModel.saveExam(updated) }
+                                .onSuccess { navController.popBackStack() }
+                                .onFailure { error ->
+                                    android.widget.Toast.makeText(
+                                        appContext,
+                                        error.message ?: "Deneme güncellenemedi.",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                        }
+                    }
+                )
+            }
         }
 
         composable(
@@ -601,10 +714,11 @@ fun YksNavHost(
                 onDelete = {
                     coroutineScope.launch {
                         examViewModel.deleteExam(exam.id)
+                        navController.popBackStack()
                     }
                 },
-                onOpenLearning = { subject, topic, title ->
-                    navController.navigate("study?learning=$subject/$topic/$title")
+                onOpenLearning = { _, _, _ ->
+                    navController.navigate("study?section=learning")
                 },
                 colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
             )
@@ -612,8 +726,11 @@ fun YksNavHost(
         }
 
         composable(
-            route = "study",
-            arguments = emptyList(),
+            route = "study?section={section}",
+            arguments = listOf(navArgument("section") {
+                type = androidx.navigation.NavType.StringType
+                defaultValue = "today"
+            }),
             deepLinks = listOf(
                 navDeepLink { uriPattern = "yks://study" }
             )
@@ -621,8 +738,28 @@ fun YksNavHost(
             PremiumStudyScreen(
                 days = studyDays,
                 plan = studyPlan,
+                initialSection = backStackEntry.arguments?.getString("section") ?: "today",
                 goal = studyGoal,
-                exams = statsExams,
+                onStudyRefresh = { studyViewModel.refresh() },
+                onImportErrorSuggestion = { suggestion ->
+                    val outcomeId = suggestion.linkedOutcomeId ?: learningRepository.addOutcome(
+                        suggestion.examType,
+                        suggestion.examSubject,
+                        suggestion.topic,
+                        suggestion.topic
+                    ).id
+                    learningRepository.addQuestion(
+                        outcomeId = outcomeId,
+                        title = suggestion.topic,
+                        notes = "[deneme-kaynak:${suggestion.sourceKey}]\n" +
+                            "Deneme: ${suggestion.examTitle} · ${suggestion.examDate}\n" +
+                            "Yanlış: ${suggestion.wrongCount} · Boş: ${suggestion.blankCount}",
+                        status = com.deniz0706.ykstakip.domain.model.QuestionStatus.GERI_DON
+                    )
+                    learningRepository.requestReview(outcomeId)
+                    refreshLearningData()
+                },
+                exams = homeUiState.exams,
                 learningOutcomes = learningOutcomes,
                 learningQuestions = learningQuestions,
                 learningField = AppSettings.getLearningField(appContext),
@@ -663,14 +800,14 @@ fun YksNavHost(
                         refreshLearningData()
                     }
                 },
-                onQuestionCreate = { title, notes, photos, status ->
+                onQuestionCreate = { title, notes, photos, status, errorReason ->
                     // Use an existing outcome or create a default one for standalone questions
                     val outcomeId = learningOutcomes.firstOrNull()?.id
                         ?: run {
                             val defaultId = "genel-sorular"
                             learningRepository.addOutcome("TYT", "Genel", "Sorular", "Genel Sorular").id
                         }
-                    val card = learningRepository.addQuestion(outcomeId, title, notes, status)
+                    val card = learningRepository.addQuestion(outcomeId, title, notes, status, errorReason)
                     refreshLearningData()
                     card.id
                 },
@@ -680,6 +817,14 @@ fun YksNavHost(
                 },
                 onQuestionReview = { id, solved ->
                     learningRepository.reviewQuestion(id, solved)
+                    refreshLearningData()
+                },
+                onQuestionQuizReview = { id, solved, intervalDays ->
+                    learningRepository.reviewQuestion(id, solved, intervalDays)
+                    if (solved) {
+                        reviewXpRepository.awardSuccessfulReview()
+                        reviewXpRevision++
+                    }
                     refreshLearningData()
                 },
                 onQuestionUnsolved = { id ->
@@ -708,61 +853,32 @@ fun YksNavHost(
                 onRequestReviewNotifications = {
                     com.deniz0706.ykstakip.data.ReviewReminderScheduler.rescheduleAll(appContext, learningOutcomes)
                 },
-                onEditToday = {
-                    val date = java.time.LocalDate.now().toString()
+                onSaveDay = { date, questions, minutes ->
                     coroutineScope.launch {
                         withContext(Dispatchers.IO) {
-                            val studyRepo = com.deniz0706.ykstakip.data.StudyRepository(appContext)
-                            if (studyRepo.get(date) == null) {
-                                studyRepo.save(com.deniz0706.ykstakip.domain.model.StudyDay(
+                            com.deniz0706.ykstakip.data.StudyRepository(appContext).save(
+                                com.deniz0706.ykstakip.domain.model.StudyDay(
                                     date = date,
-                                    questionCount = 0,
-                                    studyMinutes = 0
-                                ))
-                            }
+                                    questionCount = questions,
+                                    studyMinutes = minutes
+                                )
+                            )
                         }
                         studyViewModel.refresh()
                     }
-                    navController.navigate("study")
                 },
-                onFocusSaved = {
-                    val focusRepo = com.deniz0706.ykstakip.data.FocusSessionRepository(appContext)
-                    focusRepo.saveToToday()
-                },
-                onEditDay = { date ->
-                    coroutineScope.launch {
-                        withContext(Dispatchers.IO) {
-                            com.deniz0706.ykstakip.data.StudyRepository(appContext).get(date)
-                        }
-                    }
-                },
-                onPickDay = {
-                    navController.navigate("study")
-                },
-                onAddPlan = { dayOfWeek ->
+                onAddPlan = { dayOfWeek, start, end, subject, topic ->
                     val newId = (studyPlan.maxByOrNull { it.id }?.id ?: 0L) + 1
-                    val item = com.deniz0706.ykstakip.domain.model.StudyPlanItem(
-                        id = newId,
-                        dayOfWeek = dayOfWeek,
-                        startTime = "09:00",
-                        endTime = "10:00",
-                        subject = "",
-                        topic = ""
+                    studyPlanRepository.save(
+                        com.deniz0706.ykstakip.domain.model.StudyPlanItem(
+                            id = newId,
+                            dayOfWeek = dayOfWeek,
+                            startTime = start,
+                            endTime = end,
+                            subject = subject,
+                            topic = topic
+                        )
                     )
-                    studyPlanRepository.save(item)
-                    refreshStudyPlan()
-                },
-                onAddSuggestedPlan = { dayOfWeek, start, end ->
-                    val newId = (studyPlan.maxByOrNull { it.id }?.id ?: 0L) + 1
-                    val item = com.deniz0706.ykstakip.domain.model.StudyPlanItem(
-                        id = newId,
-                        dayOfWeek = dayOfWeek,
-                        startTime = start,
-                        endTime = end,
-                        subject = "Genel Tekrar",
-                        topic = "Önerilen Çalışma"
-                    )
-                    studyPlanRepository.save(item)
                     refreshStudyPlan()
                 },
                 onEditPlan = { item ->
@@ -774,7 +890,7 @@ fun YksNavHost(
                     refreshStudyPlan()
                 },
                 onOpenLearningFromPlan = { item ->
-                    navController.navigate("study?learning=${item.subject}/${item.topic}/${item.subject}")
+                    navController.navigate("study?section=learning")
                 },
                 onDeletePlan = { item ->
                     studyPlanRepository.delete(item.id)
@@ -792,7 +908,7 @@ fun YksNavHost(
             )
         ) { backStackEntry ->
             PremiumStatisticsScreen(
-                exams = statsExams,
+                exams = homeUiState.exams,
                 obp = AppSettings.getObp(appContext)?.toDouble(),
                 targetTyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT)
@@ -826,6 +942,7 @@ fun YksNavHost(
         ) { backStackEntry ->
             PremiumSettingsScreen(
                 selectedTheme = theme,
+                themeXp = studyDays.sumOf { it.studyMinutes.coerceAtLeast(0) + it.questionCount.coerceAtLeast(0) },
                 onThemeChange = { mode ->
                     settingsViewModel.setTheme(mode)
                 },
@@ -833,31 +950,38 @@ fun YksNavHost(
                 ayt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT)?.toString() ?: "",
                 obp = AppSettings.getObp(appContext)?.toString() ?: "",
                 daily = AppSettings.getDailyGoal(appContext)?.toString() ?: "",
-                onSave = { tytVal, aytVal, obpVal, dailyVal ->
+                studyHours = studyTimeGoalHours.toString(),
+                onSave = { tytVal, aytVal, obpVal, dailyVal, studyHoursVal ->
                     val tytFloat = if (tytVal.isNotBlank()) tytVal.toFloatOrNull() else null
                     val aytFloat = if (aytVal.isNotBlank()) aytVal.toFloatOrNull() else null
                     val obpFloat = if (obpVal.isNotBlank()) obpVal.toFloatOrNull() else null
                     val dailyInt = if (dailyVal.isNotBlank()) dailyVal.toIntOrNull() else null
+                    val studyHoursInt = studyHoursVal.toIntOrNull() ?: studyTimeGoalHours
                     AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT, tytFloat)
                     AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT, aytFloat)
                     AppSettings.setObp(appContext, obpFloat)
                     AppSettings.setDailyGoal(appContext, dailyInt)
+                    AppSettings.setDailyStudyGoalHours(appContext, studyHoursInt)
                     studyGoal = AppSettings.getDailyGoal(appContext)
+                    studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     null
                 },
                 aiBaseUrl = AppSettings.getAiBaseUrl(appContext),
                 aiModel = AppSettings.getAiModel(appContext),
                 hasAiKey = hasAiKey,
-                onSaveAi = { key, baseUrl, model ->
-                    val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
+                onSaveAi = { key, _, _ ->
                     when {
-                        !normalizedBaseUrl.startsWith("https://") -> "Base URL https:// ile başlamalı."
-                        model.isBlank() -> "Model adı boş olamaz."
-                        key.isNotBlank() && key.trim().length < 12 -> "API anahtarı çok kısa görünüyor."
+                        key.isBlank() && !AiSecretStoreHasApiKey(appContext) ->
+                            "Önce NVIDIA'dan aldığın API anahtarını yukarıdaki alana yapıştır."
+                        key.isNotBlank() && key.trim().length < 12 ->
+                            "API anahtarı çok kısa görünüyor. NVIDIA panelinden tamamını yeniden kopyala."
                         else -> try {
-                            if (key.isNotBlank()) com.deniz0706.ykstakip.data.AiSecretStore.saveApiKey(appContext, key)
-                            AppSettings.setAiBaseUrl(appContext, normalizedBaseUrl)
-                            AppSettings.setAiModel(appContext, model.trim())
+                            if (key.isNotBlank()) {
+                                com.deniz0706.ykstakip.data.AiSecretStore.saveApiKey(appContext, key.trim())
+                            }
+                            // The app owns the provider endpoint and model configuration.
+                            AppSettings.setAiBaseUrl(appContext, "https://integrate.api.nvidia.com/v1")
+                            AppSettings.setAiModel(appContext, "mistralai/mistral-large-4-1t-a52b")
                             hasAiKey = AiSecretStoreHasApiKey(appContext)
                             null
                         } catch (error: Exception) {
@@ -877,16 +1001,17 @@ fun YksNavHost(
                         android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                     }
                 },
-                onExport = {
-                    val destination = android.net.Uri.fromFile(java.io.File(appContext.cacheDir, "yks-export.zip"))
-                    coroutineScope.launch {
-                        withContext(Dispatchers.IO) {
-                            com.deniz0706.ykstakip.data.FullBackupManager.exportTo(appContext, destination)
-                        }
-                    }
+                onImportExamJson = {
+                    importExamJsonLauncher.launch(arrayOf("application/json"))
                 },
-                onImport = {
-                    // No file-based exam import currently supported; exams are managed in-app.
+                onExportExamJson = {
+                    exportExamJsonLauncher.launch("yks-exams-backup.json")
+                },
+                onImportSettingsJson = {
+                    importSettingsJsonLauncher.launch(arrayOf("application/json"))
+                },
+                onExportSettingsJson = {
+                    exportSettingsJsonLauncher.launch("yks-settings-backup.json")
                 },
                 onImportStudy = {
                     importStudyLauncher.launch(arrayOf("application/json"))
@@ -914,7 +1039,7 @@ fun YksNavHost(
                     exportFullLauncher.launch("yks-full-backup.zip")
                 },
                 onImportFullBackup = {
-                    importFullLauncher.launch(arrayOf("application/zip"))
+                    importFullLauncher.launch(arrayOf("*/*"))
                 },
                 colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
             )

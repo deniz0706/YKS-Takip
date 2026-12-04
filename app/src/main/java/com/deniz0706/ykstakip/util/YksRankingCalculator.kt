@@ -23,7 +23,7 @@ object YksRankingCalculator {
         obp: Double
     ): List<TytRankingResult> {
         return exams
-            .filter { it.type == ExamType.TYT }
+            .filter { !it.isBranchExam && it.type == ExamType.TYT }
             .sortedBy { it.date }
             .mapNotNull { exam ->
                 val estimate = YksRankingEstimator.estimateTyt(
@@ -49,7 +49,7 @@ object YksRankingCalculator {
             .sortedBy { it.date }
 
         val allAytExams = exams
-            .filter { it.type == ExamType.AYT }
+            .filter { !it.isBranchExam && it.type == ExamType.AYT }
             .sortedBy { it.date }
 
         if (tytExams.isEmpty() || allAytExams.isEmpty()) {

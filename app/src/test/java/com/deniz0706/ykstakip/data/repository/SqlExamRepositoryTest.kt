@@ -4,8 +4,12 @@ import com.deniz0706.ykstakip.data.local.YksDatabase
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.SubjectResult
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -35,5 +39,61 @@ class SqlExamRepositoryTest {
         assert(saved!!.title == "TYT Test")
         assert(saved!!.type == ExamType.TYT)
         assert(saved!!.totalCorrect == 30)
+
+        val branch = Exam(
+            id = 43,
+            title = "TYT Matematik Branş",
+            date = LocalDate.now().toString(),
+            type = ExamType.TYT,
+            subjects = listOf(SubjectResult("Matematik", 28, 4, 8, 35)),
+            isBranchExam = true
+        )
+        repo.saveExam(branch)
+        val savedBranch = repo.getAllExams().first().first { it.id == 43L }
+        assert(savedBranch.isBranchExam)
+        assert(savedBranch.type == ExamType.TYT)
     }
+    @Test
+    fun branch_exam_flag_survives_database_reload() = runBlocking {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = SqlExamRepository.getInstance(context)
+        val branch = Exam(
+            id = 44,
+            title = "AYT Fizik Branş",
+            date = LocalDate.now().toString(),
+            type = ExamType.AYT,
+            subjects = listOf(SubjectResult("Fizik", 10, 2, 2, 20)),
+            isBranchExam = true
+        )
+        repo.saveExam(branch)
+        val restored = repo.getAllExams().first().first { it.id == 44L }
+        assert(restored.isBranchExam)
+        assert(restored.subjects.single().subject == "Fizik")
+    }
+
+    @Test
+    fun getAllExams_emits_again_when_a_new_exam_is_saved() = runBlocking {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val repo = SqlExamRepository.getInstance(context)
+        val nextEmission = async(start = CoroutineStart.UNDISPATCHED) {
+            repo.getAllExams().drop(1).first()
+        }
+
+        val exam = Exam(
+            id = System.currentTimeMillis(),
+            title = "Reactive update test",
+            date = LocalDate.now().toString(),
+            type = ExamType.TYT,
+            subjects = listOf(SubjectResult("Türkçe", 35, 2, 3, 35))
+        )
+
+        repo.saveExam(exam)
+
+        val updated = withTimeout(5_000) { nextEmission.await() }
+        val saved = updated.firstOrNull { it.id == exam.id }
+        assert(saved != null)
+        assert(saved!!.title == "Reactive update test")
+        assert(saved.totalCorrect == 35)
+    }
+
 }

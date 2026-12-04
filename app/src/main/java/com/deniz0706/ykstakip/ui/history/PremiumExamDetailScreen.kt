@@ -1,5 +1,8 @@
 package com.deniz0706.ykstakip.ui.history
 
+import com.deniz0706.ykstakip.ui.theme.clayCanvas
+import com.deniz0706.ykstakip.ui.theme.clayRaised
+import com.deniz0706.ykstakip.ui.theme.clayEnter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -32,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.ui.theme.YksTokens
+import com.deniz0706.ykstakip.ui.theme.YksText
 import com.deniz0706.ykstakip.util.Fmt
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -56,7 +61,7 @@ fun PremiumExamDetailScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        modifier = Modifier.clayCanvas().verticalScroll(rememberScrollState())
             .padding(horizontal = YksTokens.Space.pageHorizontal, vertical = YksTokens.Space.pageVertical),
         verticalArrangement = Arrangement.spacedBy(YksTokens.Space.md)
     ) {
@@ -81,7 +86,7 @@ fun PremiumExamDetailScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = exam.type.label.uppercase(),
+                text = if (exam.isBranchExam) "BRANŞ · ${exam.type.label.uppercase()}" else exam.type.label.uppercase(),
                 color = c.primary,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold
@@ -89,7 +94,7 @@ fun PremiumExamDetailScreen(
             Text(
                 text = exam.title,
                 color = c.onSurface,
-                style = MaterialTheme.typography.headlineMedium,
+                style = YksText.pageTitle,
                 fontWeight = FontWeight.Bold
             )
             Text(
@@ -178,9 +183,11 @@ private fun PremiumMetricCard(
 ) {
     val c = colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(YksTokens.Shape.panel),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.surfaceContainer)
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Column(
             modifier = Modifier.padding(YksTokens.Space.cardContent),
@@ -215,8 +222,10 @@ private fun PremiumNotesCard(
 ) {
     val c = colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(YksTokens.Shape.panel),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.surfaceContainer)
     ) {
         Column(
@@ -246,9 +255,11 @@ private fun PremiumSubjectRow(
 ) {
     val c = colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clayEnter().clayRaised(shape = RoundedCornerShape(YksTokens.Shape.panel), depth = 8.dp),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(YksTokens.Shape.card),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = c.surface)
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Column(
             modifier = Modifier.padding(YksTokens.Space.cardContent),
