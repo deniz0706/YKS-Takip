@@ -1082,10 +1082,10 @@ private fun ClayXpLeagueCard(
     // Rolling 7-day league window, oldest to newest.
     val currentWeek = (6L downTo 0L).map { today.minusDays(it) }
     val previousWeek = (13L downTo 7L).map { today.minusDays(it) }
-    val weekXp = currentWeek.map(::xpFor)
+    val weekXp = currentWeek.map { xpFor(it) }
     val currentTotal = weekXp.sum()
-    val previousTotal = previousWeek.sumOf(::xpFor)
-    val lifetimeXp = activity.keys.sumOf(::xpFor)
+    val previousTotal = previousWeek.sumOf { xpFor(it) }
+    val lifetimeXp = activity.keys.sumOf { xpFor(it) }
     val level = lifetimeXp / 1000 + 1
     val nextLevelProgress = (lifetimeXp % 1000) / 1000f
     val weekly = XpRules.weeklyTier(currentTotal)
