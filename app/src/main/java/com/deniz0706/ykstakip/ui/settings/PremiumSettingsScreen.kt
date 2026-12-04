@@ -569,21 +569,27 @@ private fun PremiumAiRow(
                     Text("Zaten NVIDIA hesabın varsa yeni hesap açma; mevcut hesabınla giriş yap.")
 
                     Text("3. E-posta adresini doğrula", fontWeight = FontWeight.Bold)
-                    Text("NVIDIA kayıt sırasında doğrulama e-postası veya tek kullanımlık kod gönderebilir. E-posta uygulamanı aç, NVIDIA'dan gelen iletiyi bul ve içindeki Verify email / Confirm email bağlantısına dokun ya da istenen kodu NVIDIA sayfasına gir. E-posta görünmüyorsa Gereksiz / Spam klasörünü de kontrol et. Doğrulama tamamlanınca tarayıcıya dön ve gerekirse hesabına tekrar giriş yap.")
+                    Text("NVIDIA kayıt sırasında e-posta adresine doğrulama bağlantısı veya tek kullanımlık kod gönderebilir. E-posta uygulamanı aç, NVIDIA'dan gelen iletiyi bul ve Verify email / Confirm email bağlantısına dokun ya da gelen kodu NVIDIA sayfasına gir. E-posta görünmüyorsa Gereksiz / Spam klasörünü kontrol et. Doğrulama tamamlanınca tarayıcıya dön ve istenirse hesabına yeniden giriş yap.")
 
-                    Text("4. API Keys bölümüne geç", fontWeight = FontWeight.Bold)
-                    Text("Giriş yaptıktan sonra API Keys / Personal API Keys sayfasında olmalısın. Açılmadıysa yukarıdaki API Keys bağlantısına yeniden dokun. Sayfada Generate API Key, Create API Key veya benzer isimli düğmeyi bul.")
+                    Text("4. Telefon numaranı SMS ile doğrula", fontWeight = FontWeight.Bold)
+                    Text("API anahtarı oluşturma izni için NVIDIA ayrıca telefon doğrulaması isteyebilir. Ülke listesinden Türkiye (+90) görünüyorsa seç. Telefon numaranı ülke kodunu tekrar etmeden gir; örneğin +90 seçiliyken numaranın başına yeniden +90 yazma. SMS kodu gönder düğmesine bas, telefonuna gelen tek kullanımlık kodu ekrandaki alana yaz ve doğrula. Kod gelmezse numarayı ve ülke kodunu kontrol et, kısa süre bekleyip yeniden dene. Çok sayıda art arda deneme yapma; numara geçici olarak sınırlandırılabilir.")
 
-                    Text("5. Anahtara bir isim ver", fontWeight = FontWeight.Bold)
+                    Text("Türkiye (+90) listede yoksa", fontWeight = FontWeight.Bold)
+                    Text("Bu durumda yanlış ülke seçerek veya başka birinin numarasını kullanarak doğrulamayı aşmaya çalışma. NVIDIA'nın telefon doğrulama ülke listesinde Türkiye görünmüyorsa bu hesapla SMS adımını tamamlayamayabilirsin. NVIDIA Build destek ekibine help@build.nvidia.com adresinden yaz. Kayıt e-posta adresini, denediğin telefon ülke kodunu/numaranı ve ekranda gördüğün hata mesajını ekle; hata ekranının görüntüsünü de ekleyebilirsin. Tam telefon numaranı herkese açık forum gönderisine yazma.")
+
+                    Text("5. API Keys bölümüne geç", fontWeight = FontWeight.Bold)
+                    Text("E-posta ve istenmişse telefon doğrulaması tamamlandıktan sonra API Keys / Personal API Keys sayfasına dön. Açılmadıysa yukarıdaki bağlantıya yeniden dokun. Generate API Key / Create API Key düğmesini bul. 'API Access Unavailable' veya 'Please contact support to verify your account' mesajı çıkarsa anahtar oluşturma izni henüz açılmamıştır; destek ekibine başvur.")
+
+                    Text("6. Anahtara bir isim ver", fontWeight = FontWeight.Bold)
                     Text("İsim alanı gösterilirse anahtarın nerede kullanılacağını anlatan bir ad yaz: YKS-Takip-Android. Bu yalnızca NVIDIA panelinde anahtarı tanımanı sağlayan etikettir; API anahtarının kendisi değildir. İsim alanı yoksa bu adımı atla.")
 
-                    Text("6. Anahtarı oluştur ve hemen kopyala", fontWeight = FontWeight.Bold)
+                    Text("7. Anahtarı oluştur ve hemen kopyala", fontWeight = FontWeight.Bold)
                     Text("Generate / Create düğmesine bas. NVIDIA kullanım koşulu veya onay ekranı gösterirse okuyup devam et. Oluşan uzun gizli anahtarı yanındaki Copy / kopyala simgesine dokunarak panoya kopyala. Anahtarın tamamı ekranda görünüyorsa metni seçip Copy de kullanabilirsin. Sayfayı kapatmadan ve başka yere geçmeden önce kopyalandığından emin ol; güvenlik nedeniyle anahtarın tamamı daha sonra yeniden gösterilmeyebilir.")
 
-                    Text("7. YKS Takip'e dön ve yapıştır", fontWeight = FontWeight.Bold)
+                    Text("8. YKS Takip'e dön ve yapıştır", fontWeight = FontWeight.Bold)
                     Text("YKS Takip uygulamasına dön. Ayarlar → AI Koç Ayarları bölümündeki NVIDIA API anahtarı alanına dokunup Yapıştır seçeneğini kullan. Anahtarın başında veya sonunda fazladan boşluk olmadığını kontrol et. Ardından API anahtarını kaydet düğmesine bas.")
 
-                    Text("8. Bağlantıyı kontrol et", fontWeight = FontWeight.Bold)
+                    Text("9. Bağlantıyı kontrol et", fontWeight = FontWeight.Bold)
                     Text("Kaydetme tamamlandıktan sonra Bağlantıyı test et düğmesine bas. Başarılı mesajı görürsen kurulum tamamdır. Bundan sonra AI Koç'u kullanmak için tekrar anahtar oluşturman gerekmez.")
 
                     Text("Bir sorun çıkarsa", fontWeight = FontWeight.Bold)
