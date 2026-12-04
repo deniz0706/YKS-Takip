@@ -44,6 +44,7 @@ class SettingsBackupManagerTest {
         AppSettings.setDailyGoal(context, 40)
         AppSettings.setDailyStudyGoalHours(context, 11)
         AppSettings.setLearningField(context, AytField.SOZEL)
+        // AI provider/model are fixed product defaults, not user-configurable values.
         AppSettings.setAiBaseUrl(context, "https://custom.api/v1")
         AppSettings.setAiModel(context, "custom-model-v1")
 
@@ -56,8 +57,8 @@ class SettingsBackupManagerTest {
             dailyGoal = 40,
             dailyStudyGoalHours = 11,
             learningField = AytField.SOZEL,
-            aiBaseUrl = "https://custom.api/v1",
-            aiModel = "custom-model-v1"
+            aiBaseUrl = "https://integrate.api.nvidia.com/v1",
+            aiModel = "mistralai/mistral-large-4-1t-a52b"
         )
 
         val reparsed = SettingsBackupManager.importJson(context, json)
