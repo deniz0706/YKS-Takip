@@ -201,7 +201,9 @@ fun PremiumHomeDashboard(
                 }
             }
             if (countdown == null || countdown > 30L) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                // Keep today's activity and the streak as two independent cards.
+                // On tablets the grid places them side by side; on phones they stack.
+                item {
                     ClayHeroCard(
                         todayQuestions = todayQuestions,
                         dailyGoal = dailyGoal,
@@ -209,6 +211,9 @@ fun PremiumHomeDashboard(
                         dailyStudyGoalMinutes = dailyStudyGoalMinutes,
                         modifier = Modifier.clayEnter(3)
                     )
+                }
+                item {
+                    ClayStreakCard(days = studyDays)
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -613,6 +618,75 @@ private fun ClayHeroCard(
                 color = c.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
+        }
+    }
+}
+
+@Composable
+private fun ClayStreakCard(days: List<StudyDay>) {
+    val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val freezeRepository = remember(context) {
+        com.deniz0706.ykstakip.data.StreakFreezeRepository(context)
+    }
+    val today = remember { java.time.LocalDate.now() }
+    val activeDates = remember(days) {
+        days.filter { it.studyMinutes > 0 || it.questionCount > 0 }
+            .mapNotNull { runCatching { java.time.LocalDate.parse(it.date) }.getOrNull() }
+            .toSet() + freezeRepository.frozenDates()
+    }
+    val currentStreak = remember(activeDates, today) {
+        var cursor = if (today in activeDates) today else today.minusDays(1)
+        var count = 0
+        while (cursor in activeDates) {
+            count++
+            cursor = cursor.minusDays(1)
+        }
+        count
+    }
+    val longestStreak = remember(activeDates) {
+        var best = 0
+        var run = 0
+        var previous: java.time.LocalDate? = null
+        activeDates.sorted().forEach { date ->
+            run = if (previous?.plusDays(1) == date) run + 1 else 1
+            best = maxOf(best, run)
+            previous = date
+        }
+        best
+    }
+    DashboardPanel(modifier = Modifier.fillMaxWidth(), accent = false) {
+        Text(
+            "Çalışma serisi",
+            style = MaterialTheme.typography.titleMedium,
+            color = c.onSurface,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(10.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            DashboardRing(
+                fraction = (currentStreak / 7f).coerceIn(0f, 1f),
+                center = currentStreak.toString(),
+                caption = "gün",
+                diameter = 200.dp
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            if (currentStreak == 0) "Yeni bir seri başlat." else "Serini korumaya devam et.",
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("7 günlük hedef", style = MaterialTheme.typography.labelSmall,
+                color = c.onSurfaceVariant)
+            Text("Rekor: $longestStreak gün", style = MaterialTheme.typography.labelSmall,
+                color = c.primary, fontWeight = FontWeight.SemiBold)
         }
     }
 }
