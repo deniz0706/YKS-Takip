@@ -343,7 +343,9 @@ private data class PremiumProgressData(
 @Composable
 private fun PremiumProgressGrid(tiles: List<PremiumProgressData>) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 840.dp) 3 else 2
+        // Use only as many columns as there are progress tiles. With TYT and AYT only,
+        // this keeps both rings balanced and avoids an empty third slot on tablets.
+        val columns = minOf(tiles.size.coerceAtLeast(1), if (maxWidth >= 840.dp) 3 else 2)
         Column(verticalArrangement = Arrangement.spacedBy(YksTokens.Space.md)) {
             tiles.chunked(columns).forEach { row ->
                 Row(
