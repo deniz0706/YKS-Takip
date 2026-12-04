@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -800,7 +801,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
         mutableStateOf(backupRepository.getAll())
     }
     val c = MaterialTheme.colorScheme
-    var selectedMode by remember(backupRepository) { mutableStateOf(backupRepository.selectedMode()) }
+    var selectedMode by rememberSaveable { mutableStateOf(backupRepository.selectedMode()) }
     var targetDepartment by remember(backupRepository, selectedMode) {
         mutableStateOf(backupRepository.primaryTarget(selectedMode)?.name.orEmpty())
     }
@@ -946,7 +947,33 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant
             )
-            Text("Hedef bölüm simülasyonu", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            Text("Puan türü", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "TYT" to "TYT",
+                    "SAY" to "Sayısal",
+                    "EA" to "Eşit Ağırlık",
+                    "SÖZ" to "Sözel",
+                    "DİL" to "Dil"
+                ).forEach { (mode, label) ->
+                    FilterChip(
+                        selected = selectedMode == mode,
+                        onClick = {
+                            if (selectedMode != mode) {
+                                selectedMode = mode
+                                backupRepository.setSelectedMode(mode)
+                            }
+                        },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            androidx.compose.material3.HorizontalDivider(color = c.outlineVariant.copy(alpha = 0.45f))
+            Text("Hedeflerin", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            Text("Hedef bölüm simülasyonu", style = MaterialTheme.typography.titleSmall, color = c.onSurface)
             TextButton(
                 onClick = { showYokAtlasPicker = true },
                 modifier = Modifier.fillMaxWidth()
@@ -993,7 +1020,9 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 Text("YÖK Atlas'tan bir program seçtiğinde hedef sırası otomatik gelir; mevcut tahmininle farkı hesaplarız.",
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
-            Text("Yedek hedef listesi · en fazla 3", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            androidx.compose.material3.HorizontalDivider(color = c.outlineVariant.copy(alpha = 0.45f))
+            Text("Yedek hedefler", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            Text("En fazla 3 alternatif programı karşılaştırma için sakla.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             TextButton(
                 enabled = backupTargets.size < com.deniz0706.ykstakip.data.BackupTargetRepository.MAX_TARGETS,
                 onClick = { showBackupYokAtlasPicker = true },
@@ -1035,7 +1064,9 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 }
             }
             if (oneNetImpacts.isNotEmpty()) {
-                Text("Ders bazında +1 net önceliği", style = MaterialTheme.typography.labelLarge, color = c.onSurface)
+                androidx.compose.material3.HorizontalDivider(color = c.outlineVariant.copy(alpha = 0.45f))
+                Text("Çalışma öncelikleri", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+                Text("Bir doğru cevabın tahmini sıralamaya etkisi · mevcut deneme dağılımına göre", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 oneNetImpacts.take(5).forEachIndexed { index, impact ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("${index + 1}. ${impact.first}", style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
@@ -1046,6 +1077,8 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     }
                 }
             }
+            androidx.compose.material3.HorizontalDivider(color = c.outlineVariant.copy(alpha = 0.45f))
+            Text("Sıralama analizi", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
             Text(
                 obp?.let { "Hesaplamada kullanılan OBP: ${Fmt.net(it)}" } ?: "OBP girilmedi · sıralama tahmini kapalı",
                 style = MaterialTheme.typography.labelMedium,
@@ -1095,27 +1128,6 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                         showBackupYokAtlasPicker = false
                     }
                 )
-            }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    "TYT" to "TYT",
-                    "SAY" to "Sayısal",
-                    "EA" to "Eşit Ağırlık",
-                    "SÖZ" to "Sözel",
-                    "DİL" to "Dil"
-                ).forEach { (mode, label) ->
-                    FilterChip(
-                        selected = selectedMode == mode,
-                        onClick = {
-                            selectedMode = mode
-                            backupRepository.setSelectedMode(mode)
-                        },
-                        label = { Text(label) }
-                    )
-                }
             }
             if (selectedMode in setOf("EA", "SÖZ", "DİL")) {
                 Text(
