@@ -210,7 +210,7 @@ fun PremiumStudyScreen(
                             day = days.firstOrNull { it.date == java.time.LocalDate.now().toString() },
                             taggedErrorCount = learningQuestions.count {
                                 !it.errorReason.isNullOrBlank() &&
-                                    it.createdAt == java.time.LocalDate.now().toString()
+                                    it.createdAt.take(10) == java.time.LocalDate.now().toString()
                             },
                             modifier = Modifier.fillMaxWidth()
                         )
