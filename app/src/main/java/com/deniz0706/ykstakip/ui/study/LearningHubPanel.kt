@@ -82,7 +82,6 @@ fun LearningHubPanel(
     var subjectFilter by remember(startingExamType, startingSubject) { mutableStateOf(startingSubject) }
     var topicFilter by remember(startingExamType, startingSubject, startingTopic) { mutableStateOf(startingTopic) }
     var subjectMenu by remember { mutableStateOf(false) }
-    var createOutcome by remember { mutableStateOf(false) }
     var createQuestion by remember { mutableStateOf(false) }
     var actionFeedback by remember { mutableStateOf<String?>(null) }
     var focusedReviewId by remember { mutableStateOf<String?>(null) }
@@ -539,10 +538,6 @@ fun LearningHubPanel(
                         }
                     }
                 }
-                item(key = "new-outcome") {
-                    Button(onClick = { createOutcome = true },
-                        modifier = Modifier.fillMaxWidth()) { Text("+ Kendi konunu ekle") }
-                }
             }
             "questions" -> {
                 item(key = "question-controls") {
@@ -800,27 +795,6 @@ fun LearningHubPanel(
                 }
             }
         }
-    }
-
-    if (createOutcome) {
-        var outcomeText by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { createOutcome = false },
-            title = { Text("Konu ekle") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("$examType · $subject", color = c.onSurfaceVariant)
-                    OutlinedTextField(value = outcomeText, onValueChange = { outcomeText = it },
-                        label = { Text("Ünite / konu başlığı") },
-                        singleLine = true)
-                }
-            },
-            confirmButton = { TextButton(onClick = {
-                if (subject.isNotBlank() && outcomeText.isNotBlank()) {
-                    onCreateOutcome(examType, subject, subject, outcomeText)
-                    createOutcome = false
-                }
-            }) { Text("Ekle") } },
-            dismissButton = { TextButton(onClick = { createOutcome = false }) { Text("Vazgeç") } })
     }
 
     if (createQuestion) {
