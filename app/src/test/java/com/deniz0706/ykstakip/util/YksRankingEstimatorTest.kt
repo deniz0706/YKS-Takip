@@ -20,10 +20,10 @@ class YksRankingEstimatorTest {
         type = ExamType.TYT, subjects = subjects.toList()
     )
 
-    private fun ayt(
-        field: AytField = AytField.SAYISAL,
-        vararg subjects: SubjectResult
-    ) = Exam(
+    private fun ayt(vararg subjects: SubjectResult): Exam =
+        ayt(AytField.SAYISAL, *subjects)
+
+    private fun ayt(field: AytField, vararg subjects: SubjectResult) = Exam(
         id = 2, title = "AYT", date = "2026-06-21",
         type = ExamType.AYT, aytField = field, subjects = subjects.toList()
     )
