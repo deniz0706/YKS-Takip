@@ -694,6 +694,13 @@ private fun PremiumTrendRow(exam: Exam, colorScheme: ColorScheme) {
 }
 
 
+private fun rankingFieldForMode(mode: String): AytField? = when (mode) {
+    "SAY" -> AytField.SAYISAL
+    "EA" -> AytField.ESIT_AGIRLIK
+    "SÖZ" -> AytField.SOZEL
+    else -> null
+}
+
 private data class RankingChartPoint(
     val date: String,
     val title: String,
@@ -718,11 +725,12 @@ private fun simulateAdditionalCorrectAnswerPlan(
     obp: Double
 ): List<RankSimulationStep>? {
     if (currentRank <= targetRank) return emptyList()
-    if (mode !in setOf("TYT", "SAY")) return null
+    val field = rankingFieldForMode(mode)
+    if (mode !in setOf("TYT", "SAY", "EA", "SÖZ")) return null
     var simulatedTyt = latestTyt
     var simulatedAyt = latestAyt
     if (mode == "TYT" && simulatedTyt == null) return null
-    if (mode == "SAY" && (simulatedTyt == null || simulatedAyt == null)) return null
+    if (mode != "TYT" && (simulatedTyt == null || simulatedAyt == null || field == null)) return null
     var rank = currentRank
     val steps = mutableListOf<RankSimulationStep>()
     data class Candidate(val isTyt: Boolean, val subjectIndex: Int, val rankAfter: Int)
@@ -730,7 +738,7 @@ private fun simulateAdditionalCorrectAnswerPlan(
         val candidates = mutableListOf<Candidate>()
         val candidateExams = buildList {
             simulatedTyt?.let { add(true to it) }
-            if (mode == "SAY") simulatedAyt?.let { add(false to it) }
+            if (mode != "TYT") simulatedAyt?.let { add(false to it) }
         }
         for ((isTyt, exam) in candidateExams) {
             for ((index, subject) in exam.subjects.withIndex()) {
@@ -743,14 +751,12 @@ private fun simulateAdditionalCorrectAnswerPlan(
                 } else if (isTyt) {
                     val ayt = simulatedAyt ?: continue
                     YksRankingEstimator.estimateAyt(
-                        changed.toRankingEngineExam(), ayt.toRankingEngineExam(), obp,
-                        com.deniz0706.ykstakip.domain.AytField.SAYISAL
+                        changed.toRankingEngineExam(), ayt.toRankingEngineExam(), obp, field ?: continue
                     )?.center
                 } else {
                     val tyt = simulatedTyt ?: continue
                     YksRankingEstimator.estimateAyt(
-                        tyt.toRankingEngineExam(), changed.toRankingEngineExam(), obp,
-                        com.deniz0706.ykstakip.domain.AytField.SAYISAL
+                        tyt.toRankingEngineExam(), changed.toRankingEngineExam(), obp, field ?: continue
                     )?.center
                 }
                 if (candidateRank != null && candidateRank < rank) {
@@ -773,7 +779,7 @@ private fun simulateAdditionalCorrectAnswerPlan(
             simulatedAyt = exam.copy(subjects = exam.subjects.mapIndexed { index, subject ->
                 if (index == best.subjectIndex) subject.copy(correct = subject.correct + 1) else subject
             })
-            steps.add(RankSimulationStep("AYT Sayısal", subjectName, rankBefore, best.rankAfter))
+            steps.add(RankSimulationStep("AYT ${field?.label ?: "Alan"}", subjectName, rankBefore, best.rankAfter))
         }
         rank = best.rankAfter
     }
@@ -811,20 +817,25 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     var showYokAtlasPicker by remember { mutableStateOf(false) }
     var showBackupYokAtlasPicker by remember { mutableStateOf(false) }
     val tytExams = remember(exams) { exams.filter { !it.isBranchExam && it.type == ExamType.TYT }.sortedBy { it.date } }
-    val sayExams = remember(exams) {
-        exams.filter { !it.isBranchExam && it.type == ExamType.AYT && it.aytField == AytField.SAYISAL }.sortedBy { it.date }
+    val selectedField = rankingFieldForMode(selectedMode)
+    val selectedAytExams = remember(exams, selectedField) {
+        exams.filter { !it.isBranchExam && it.type == ExamType.AYT &&
+            (selectedField == null || it.aytField == null || it.aytField == selectedField)
+        }.sortedBy { it.date }
     }
     val latestTyt = tytExams.lastOrNull()
-    val latestSay = sayExams.lastOrNull()
+    val latestAyt = selectedAytExams.lastOrNull()
     val tytEstimate = remember(latestTyt, obp) {
         if (latestTyt != null && obp != null) YksRankingEstimator.estimateTyt(latestTyt.toRankingEngineExam(), obp) else null
     }
-    val sayEstimate = remember(latestTyt, latestSay, obp) {
-        if (latestTyt != null && latestSay != null && obp != null) {
-            YksRankingEstimator.estimateAyt(latestTyt.toRankingEngineExam(), latestSay.toRankingEngineExam(), obp, com.deniz0706.ykstakip.domain.AytField.SAYISAL)
+    val aytEstimate = remember(latestTyt, latestAyt, obp, selectedField) {
+        if (latestTyt != null && latestAyt != null && obp != null && selectedField != null) {
+            YksRankingEstimator.estimateAyt(
+                latestTyt.toRankingEngineExam(), latestAyt.toRankingEngineExam(), obp, selectedField
+            )
         } else null
     }
-    val history = remember(tytExams, sayExams, obp, selectedMode) {
+    val history = remember(tytExams, selectedAytExams, obp, selectedMode, selectedField) {
         when {
             obp == null -> emptyList()
             selectedMode == "TYT" -> tytExams.mapNotNull { exam ->
@@ -832,24 +843,29 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     RankingChartPoint(exam.date, exam.title, it.center)
                 }
             }
-            selectedMode == "SAY" -> sayExams.mapNotNull { ayt ->
-                val pairedTyt = tytExams.lastOrNull { it.date <= ayt.date } ?: return@mapNotNull null
-                YksRankingEstimator.estimateAyt(pairedTyt.toRankingEngineExam(), ayt.toRankingEngineExam(), obp, com.deniz0706.ykstakip.domain.AytField.SAYISAL)?.let {
-                    RankingChartPoint(ayt.date, ayt.title, it.center)
-                }
+            selectedField != null -> selectedAytExams.mapNotNull { ayt ->
+                val pairedTyt = tytExams.lastOrNull { it.date <= ayt.date }
+                    ?: tytExams.minByOrNull { kotlin.math.abs(
+                        java.time.temporal.ChronoUnit.DAYS.between(
+                            java.time.LocalDate.parse(it.date), java.time.LocalDate.parse(ayt.date)
+                        )
+                    ) } ?: return@mapNotNull null
+                YksRankingEstimator.estimateAyt(
+                    pairedTyt.toRankingEngineExam(), ayt.toRankingEngineExam(), obp, selectedField
+                )?.let { RankingChartPoint(ayt.date, ayt.title, it.center) }
             }
             else -> emptyList()
         }
     }
     val currentEstimate = when (selectedMode) {
         "TYT" -> tytEstimate
-        "SAY" -> sayEstimate
+        "SAY", "EA", "SÖZ" -> aytEstimate
         else -> null
     }
     val targetRank = targetRankText.filter(Char::isDigit).toIntOrNull()?.takeIf { it > 0 }
-    val oneNetImpacts = remember(latestTyt, latestSay, obp, selectedMode) {
-        if (selectedMode !in setOf("TYT", "SAY")) return@remember emptyList()
-        val activeExam = if (selectedMode == "TYT") latestTyt else latestSay
+    val oneNetImpacts = remember(latestTyt, latestAyt, obp, selectedMode, selectedField, currentEstimate) {
+        if (selectedMode !in setOf("TYT", "SAY", "EA", "SÖZ")) return@remember emptyList()
+        val activeExam = if (selectedMode == "TYT") latestTyt else latestAyt
         if (activeExam == null || obp == null) emptyList() else activeExam.subjects.mapNotNull { subject ->
             if (subject.correct + subject.wrong >= subject.questionCount) return@mapNotNull null
             val changed = activeExam.copy(subjects = activeExam.subjects.map {
@@ -860,31 +876,40 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             } else if (latestTyt != null) {
                 YksRankingEstimator.estimateAyt(
                     latestTyt.toRankingEngineExam(), changed.toRankingEngineExam(), obp,
-                    com.deniz0706.ykstakip.domain.AytField.SAYISAL
+                    selectedField ?: return@mapNotNull null
                 )?.center
             } else null
             val before = currentEstimate?.center
             if (after != null && before != null) subject.subject to (before - after).coerceAtLeast(0) else null
         }.sortedByDescending { it.second }
     }
-    val simulatedPlan = remember(targetRank, currentEstimate, latestTyt, latestSay, obp, selectedMode) {
+    val simulatedPlan = remember(targetRank, currentEstimate, latestTyt, latestAyt, obp, selectedMode) {
         if (targetRank == null || currentEstimate == null || obp == null) null
         else simulateAdditionalCorrectAnswerPlan(
             targetRank = targetRank,
             mode = selectedMode,
             currentRank = currentEstimate.center,
             latestTyt = latestTyt,
-            latestAyt = latestSay,
+            latestAyt = latestAyt,
             obp = obp
         )
     }
     val simulatedExtraNets = simulatedPlan?.size
-    val backupGaps = remember(backupTargets, tytEstimate, sayEstimate, latestTyt, latestSay, obp) {
+    val backupGaps = remember(backupTargets, exams, tytEstimate, obp, latestTyt) {
         backupTargets.associate { target ->
+            val field = rankingFieldForMode(target.mode)
+            val targetAyt = field?.let { fieldValue -> exams
+                .filter { !it.isBranchExam && it.type == ExamType.AYT &&
+                    (it.aytField == null || it.aytField == fieldValue) }
+                .maxByOrNull { it.date }
+            }
             val estimate = when (target.mode) {
                 "TYT" -> tytEstimate
-                "SAY" -> sayEstimate
-                else -> null
+                else -> if (field != null && targetAyt != null && latestTyt != null && obp != null) {
+                    YksRankingEstimator.estimateAyt(
+                        latestTyt.toRankingEngineExam(), targetAyt.toRankingEngineExam(), obp, field
+                    )
+                } else null
             }
             target.id to if (estimate == null || obp == null) null else
                 simulateAdditionalCorrectAnswers(
@@ -892,13 +917,13 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     mode = target.mode,
                     currentRank = estimate.center,
                     latestTyt = latestTyt,
-                    latestAyt = latestSay,
+                    latestAyt = targetAyt,
                     obp = obp
                 )
         }
     }
-    val chartPoints = remember(history, currentEstimate, selectedMode, latestTyt, latestSay) {
-        val currentDate = if (selectedMode == "TYT") latestTyt?.date else latestSay?.date
+    val chartPoints = remember(history, currentEstimate, selectedMode, latestTyt, latestAyt) {
+        val currentDate = if (selectedMode == "TYT") latestTyt?.date else latestAyt?.date
         if (currentEstimate != null && currentDate != null &&
             (history.lastOrNull()?.date != currentDate || history.lastOrNull()?.rank != currentEstimate.center)
         ) {
@@ -1046,9 +1071,9 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                         val gap = backupGaps[target.id]
                         Text(
                             when {
-                                target.mode !in setOf("TYT", "SAY") ->
+                                target.mode !in setOf("TYT", "SAY", "EA", "SÖZ") ->
                                     "Bu puan türü için hedef kaydedildi; sıralama simülasyonu henüz desteklenmiyor."
-                                (if (target.mode == "TYT") tytEstimate else sayEstimate) == null ->
+                                backupGaps[target.id] == null ->
                                     "Bu hedef türü için gerekli deneme verisi eksik."
                                 gap == 0 -> "Bu hedef aralığındasın."
                                 gap != null -> "Yaklaşık $gap ek doğru cevap gerekiyor."
@@ -1129,12 +1154,9 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     }
                 )
             }
-            if (selectedMode in setOf("EA", "SÖZ", "DİL")) {
+            if (selectedMode == "DİL") {
                 Text(
-                    if (selectedMode == "DİL")
-                        "Dil programları YÖK Atlas'tan seçilebilir. YDT deneme kaydı olmadığı için sıralama simülasyonu henüz hesaplanmıyor."
-                    else
-                        "Bu puan türü için YÖK Atlas hedefi kaydedilebilir; mevcut sıralama motoru yalnızca TYT ve Sayısal için kalibre edildiğinden tahmin gösterilmiyor.",
+                    "Dil programları YÖK Atlas'tan seçilebilir. YDT deneme kaydı ve ayrı YDT veri modeli gerektiği için sıralama simülasyonu henüz hesaplanmıyor.",
                     style = MaterialTheme.typography.bodySmall,
                     color = c.tertiary
                 )
@@ -1147,8 +1169,8 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     when (selectedMode) {
                         "TYT" -> "TYT denemesi eklediğinde tahmini sıralaman burada görünecek."
                         "SAY" -> "Sayısal sıralama için hem TYT hem Sayısal AYT denemesi gerekli."
-                        "EA" -> "Eşit Ağırlık sıralama tahmini henüz kalibre edilmedi."
-                        "SÖZ" -> "Sözel sıralama tahmini henüz kalibre edilmedi."
+                        "EA" -> "Eşit Ağırlık sıralaması için hem TYT hem Eşit Ağırlık AYT denemesi gerekli."
+                        "SÖZ" -> "Sözel sıralaması için hem TYT hem Sözel AYT denemesi gerekli."
                         else -> "Dil sıralaması için YDT deneme kaydı ve ayrı bir tahmin modeli gerekli."
                     },
                     color = c.onSurfaceVariant,
@@ -1156,7 +1178,14 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(if (selectedMode == "TYT") "Tahmini TYT sırası" else "Tahmini Sayısal sırası",
+                    Text(
+                        when (selectedMode) {
+                            "TYT" -> "Tahmini TYT sırası"
+                            "SAY" -> "Tahmini Sayısal sırası"
+                            "EA" -> "Tahmini Eşit Ağırlık sırası"
+                            "SÖZ" -> "Tahmini Sözel sırası"
+                            else -> "Tahmini sıralama"
+                        },
                         style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
                     Text("%,d".format(java.util.Locale("tr", "TR"), currentEstimate.center),
                         style = MaterialTheme.typography.displaySmall, color = c.primary, fontWeight = FontWeight.ExtraBold)
