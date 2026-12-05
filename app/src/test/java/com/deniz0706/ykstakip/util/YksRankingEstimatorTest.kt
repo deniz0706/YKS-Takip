@@ -20,9 +20,12 @@ class YksRankingEstimatorTest {
         type = ExamType.TYT, subjects = subjects.toList()
     )
 
-    private fun ayt(vararg subjects: SubjectResult) = Exam(
+    private fun ayt(vararg subjects: SubjectResult): Exam =
+        ayt(AytField.SAYISAL, *subjects)
+
+    private fun ayt(field: AytField, vararg subjects: SubjectResult) = Exam(
         id = 2, title = "AYT", date = "2026-06-21",
-        type = ExamType.AYT, aytField = AytField.SAYISAL, subjects = subjects.toList()
+        type = ExamType.AYT, aytField = field, subjects = subjects.toList()
     )
 
     private val realTyt = tyt(
@@ -90,9 +93,35 @@ class YksRankingEstimatorTest {
         assertNull(YksRankingEstimator.estimateTyt(realTyt, -1.0))
     }
 
-    @Test fun uncalibratedFieldsReturnNull() {
-        assertNull(YksRankingEstimator.estimateAyt(realTyt, realAyt, diploma, AytField.ESIT_AGIRLIK))
-        assertNull(YksRankingEstimator.estimateAyt(realTyt, realAyt, diploma, AytField.SOZEL))
+    @Test fun equalWeightCalibrationReturnsRankEstimate() {
+        val ea = ayt(
+            AytField.ESIT_AGIRLIK,
+            subj("Matematik", 40, 28, 4),
+            subj("Edebiyat", 24, 18, 3),
+            subj("Tarih-1", 10, 7, 1),
+            subj("Coğrafya-1", 6, 4, 1)
+        )
+        val result = YksRankingEstimator.estimateAyt(realTyt, ea, diploma, AytField.ESIT_AGIRLIK)
+        assertNotNull(result)
+        assertTrue(result!!.center > 0)
+        assertTrue(result.lower < result.center && result.center < result.upper)
+    }
+
+    @Test fun verbalCalibrationReturnsRankEstimate() {
+        val soz = ayt(
+            AytField.SOZEL,
+            subj("Edebiyat", 24, 18, 3),
+            subj("Tarih-1", 10, 7, 1),
+            subj("Coğrafya-1", 6, 4, 1),
+            subj("Tarih-2", 11, 8, 1),
+            subj("Coğrafya-2", 11, 8, 1),
+            subj("Felsefe Grubu", 12, 9, 1),
+            subj("Din Kültürü / Ek Felsefe", 6, 4, 1)
+        )
+        val result = YksRankingEstimator.estimateAyt(realTyt, soz, diploma, AytField.SOZEL)
+        assertNotNull(result)
+        assertTrue(result!!.center > 0)
+        assertTrue(result.lower < result.center && result.center < result.upper)
     }
 
     @Test fun wrongExamTypeOrEmptyNetsReturnNull() {
