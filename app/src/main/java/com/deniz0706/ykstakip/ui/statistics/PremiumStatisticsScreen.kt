@@ -845,11 +845,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             }
             selectedField != null -> selectedAytExams.mapNotNull { ayt ->
                 val pairedTyt = tytExams.lastOrNull { it.date <= ayt.date }
-                    ?: tytExams.minByOrNull { kotlin.math.abs(
-                        java.time.temporal.ChronoUnit.DAYS.between(
-                            java.time.LocalDate.parse(it.date), java.time.LocalDate.parse(ayt.date)
-                        )
-                    ) } ?: return@mapNotNull null
+                    ?: return@mapNotNull null
                 YksRankingEstimator.estimateAyt(
                     pairedTyt.toRankingEngineExam(), ayt.toRankingEngineExam(), obp, selectedField
                 )?.let { RankingChartPoint(ayt.date, ayt.title, it.center) }
@@ -1038,7 +1034,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     Text("Diğer ${simulatedPlan!!.size - 5} adım, aynı sıralama etkisi hesabıyla devam ediyor.",
                         style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                 }
-            } else if (targetRank != null && selectedMode !in setOf("TYT", "SAY")) {
+            } else if (targetRank != null && selectedMode !in setOf("TYT", "SAY", "EA", "SÖZ")) {
                 Text("YÖK Atlas hedef sırası kaydedildi. Bu puan türü için sıralama tahmini henüz desteklenmediğinden fark hesabı gösterilmiyor.",
                     style = MaterialTheme.typography.bodySmall, color = c.tertiary)
             } else {
