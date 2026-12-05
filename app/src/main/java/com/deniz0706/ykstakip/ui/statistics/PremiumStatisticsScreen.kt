@@ -62,7 +62,7 @@ import com.deniz0706.ykstakip.ui.components.DashboardRing
 import com.deniz0706.ykstakip.ui.components.ExamComparisonPanel
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
-import com.deniz0706.ykstakip.domain.model.AytField
+import com.deniz0706.ykstakip.domain.AytField
 import com.deniz0706.ykstakip.util.YksRankingEstimator
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksText
@@ -779,7 +779,12 @@ private fun simulateAdditionalCorrectAnswerPlan(
             simulatedAyt = exam.copy(subjects = exam.subjects.mapIndexed { index, subject ->
                 if (index == best.subjectIndex) subject.copy(correct = subject.correct + 1) else subject
             })
-            steps.add(RankSimulationStep("AYT ${field?.label ?: "Alan"}", subjectName, rankBefore, best.rankAfter))
+            steps.add(RankSimulationStep("AYT ${when (mode) {
+                "SAY" -> "Sayısal"
+                "EA" -> "Eşit Ağırlık"
+                "SÖZ" -> "Sözel"
+                else -> "Alan"
+            }}", subjectName, rankBefore, best.rankAfter))
         }
         rank = best.rankAfter
     }
@@ -820,7 +825,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     val selectedField = rankingFieldForMode(selectedMode)
     val selectedAytExams = remember(exams, selectedField) {
         exams.filter { !it.isBranchExam && it.type == ExamType.AYT &&
-            (selectedField == null || it.aytField == null || it.aytField == selectedField)
+            (selectedField == null || it.aytField == null || it.aytField.name == selectedField.name)
         }.sortedBy { it.date }
     }
     val latestTyt = tytExams.lastOrNull()
@@ -896,7 +901,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             val field = rankingFieldForMode(target.mode)
             val targetAyt = field?.let { fieldValue -> exams
                 .filter { !it.isBranchExam && it.type == ExamType.AYT &&
-                    (it.aytField == null || it.aytField == fieldValue) }
+                    (it.aytField == null || it.aytField.name == fieldValue.name) }
                 .maxByOrNull { it.date }
             }
             val estimate = when (target.mode) {
