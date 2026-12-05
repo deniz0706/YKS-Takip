@@ -20,6 +20,7 @@ data class HomeUiState(
     val todayQuestions: Int = 0,
     val dailyGoal: Int? = null,
     val daysLeft: Long? = null,
+    val daysLeftAyt: Long? = null,
     val learningDoneCount: Int = 0,
     val learningTotalCount: Int = 0,
     val aiCoachAdvice: String = "",
@@ -61,9 +62,19 @@ class HomeViewModel(
                     val previous = filtered.getOrNull(filtered.lastIndex - 1)?.totalNet
                     val change = if (latest != null && previous != null) latest - previous else null
 
+                    val today = java.time.LocalDate.now()
+                    val daysUntilTyt = java.time.temporal.ChronoUnit.DAYS.between(
+                        today, java.time.LocalDate.of(2027, 6, 19)
+                    ).takeIf { it >= 0L }
+                    val daysUntilAyt = java.time.temporal.ChronoUnit.DAYS.between(
+                        today, java.time.LocalDate.of(2027, 6, 20)
+                    ).takeIf { it >= 0L }
+
                     _uiState.value = _uiState.value.copy(
                         exams = allExams.sortedBy { it.date },
                         selectedType = type,
+                        daysLeft = daysUntilTyt,
+                        daysLeftAyt = daysUntilAyt,
                         latestNet = latest,
                         netChange = change,
                         learningDoneCount = outcomes.count { it.completed },
