@@ -1034,9 +1034,12 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     Text("Diğer ${simulatedPlan!!.size - 5} adım, aynı sıralama etkisi hesabıyla devam ediyor.",
                         style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                 }
-            } else if (targetRank != null && selectedMode !in setOf("TYT", "SAY", "EA", "SÖZ")) {
-                Text("YÖK Atlas hedef sırası kaydedildi. Bu puan türü için sıralama tahmini henüz desteklenmediğinden fark hesabı gösterilmiyor.",
+            } else if (targetRank != null && selectedMode == "DİL") {
+                Text("YÖK Atlas hedefi kaydedildi. YDT deneme modeli henüz bulunmadığı için fark hesabı gösterilmiyor.",
                     style = MaterialTheme.typography.bodySmall, color = c.tertiary)
+            } else if (targetRank != null) {
+                Text("Hedef kaydedildi. Sıralama farkı için seçili puan türüne ait TYT ve AYT denemelerini ekle.",
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             } else {
                 Text("YÖK Atlas'tan bir program seçtiğinde hedef sırası otomatik gelir; mevcut tahmininle farkı hesaplarız.",
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
