@@ -825,7 +825,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     val selectedField = rankingFieldForMode(selectedMode)
     val selectedAytExams = remember(exams, selectedField) {
         exams.filter { !it.isBranchExam && it.type == ExamType.AYT &&
-            (selectedField == null || it.aytField == null || it.aytField.name == selectedField.name)
+            (selectedField == null || it.aytField?.name == selectedField.name)
         }.sortedBy { it.date }
     }
     val latestTyt = tytExams.lastOrNull()
@@ -901,7 +901,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             val field = rankingFieldForMode(target.mode)
             val targetAyt = field?.let { fieldValue -> exams
                 .filter { !it.isBranchExam && it.type == ExamType.AYT &&
-                    (it.aytField == null || it.aytField.name == fieldValue.name) }
+                    (it.aytField?.name == fieldValue.name) }
                 .maxByOrNull { it.date }
             }
             val estimate = when (target.mode) {
