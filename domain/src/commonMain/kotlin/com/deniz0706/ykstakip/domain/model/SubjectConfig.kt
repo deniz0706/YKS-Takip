@@ -6,6 +6,14 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SubjectConfig(val name: String, val questionCount: Int)
 
+/**
+ * Shared exam subject catalog.
+ *
+ * Exam sections (e.g. Fen Bilimleri) and their optional child subjects are both
+ * selectable. Results are stored against the selected subject name; identical
+ * canonical subjects (e.g. Fizik) therefore share one analytics series regardless
+ * of whether they came from a full mock or a branch mock.
+ */
 object SubjectConfigs {
 
     val TYT_SUBJECTS = listOf(
@@ -39,6 +47,21 @@ object SubjectConfigs {
         SubjectConfig("Din Kültürü / Ek Felsefe", 6)
     )
 
+    /** Optional detail rows for composite TYT sections. */
+    private val tytChildren = mapOf(
+        "Fen Bilimleri" to listOf(
+            SubjectConfig("Fizik", 7),
+            SubjectConfig("Kimya", 7),
+            SubjectConfig("Biyoloji", 6)
+        ),
+        "Sosyal Bilimler" to listOf(
+            SubjectConfig("Tarih", 5),
+            SubjectConfig("Coğrafya", 5),
+            SubjectConfig("Felsefe", 5),
+            SubjectConfig("Din Kültürü", 5)
+        )
+    )
+
     fun subjectsFor(type: ExamType): List<SubjectConfig> = when (type) {
         ExamType.TYT -> TYT_SUBJECTS
         ExamType.AYT -> allAytSubjects
@@ -48,6 +71,36 @@ object SubjectConfigs {
         AytField.SAYISAL -> AYT_SAYISAL
         AytField.ESIT_AGIRLIK -> AYT_ESIT_AGIRLIK
         AytField.SOZEL -> AYT_SOZEL
+    }
+
+    /** Subjects selectable in branch mode: full sections plus their available details. */
+    fun branchSubjectsFor(type: ExamType, field: AytField = AytField.SAYISAL): List<SubjectConfig> {
+        val parents = subjectsFor(type).toMutableList()
+        if (type == ExamType.TYT) {
+            return (parents + tytChildren.values.flatten()).distinctBy { it.name }
+        }
+        return parents
+    }
+
+    /** Child subjects for an optional breakdown of a composite section. */
+    fun childrenOf(parentName: String, type: ExamType, field: AytField = AytField.SAYISAL): List<SubjectConfig> {
+        if (type == ExamType.TYT) return tytChildren[parentName].orEmpty()
+        return emptyList()
+    }
+
+    /** Stable analytics key; aliases can be added here without changing stored exams. */
+    fun canonicalId(subjectName: String): String = when (subjectName.trim()) {
+        "Fizik" -> "physics"
+        "Kimya" -> "chemistry"
+        "Biyoloji" -> "biology"
+        "Matematik" -> "mathematics"
+        "Türkçe" -> "turkish"
+        "Fen Bilimleri" -> "science"
+        "Sosyal Bilimler" -> "social"
+        else -> subjectName.trim().lowercase()
+            .replace('ı', 'i').replace('ğ', 'g').replace('ü', 'u')
+            .replace('ş', 's').replace('ö', 'o').replace('ç', 'c')
+            .replace(Regex("[^a-z0-9]+"), "_").trim('_')
     }
 
     private val allAytSubjects: List<SubjectConfig> by lazy {
