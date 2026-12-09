@@ -17,6 +17,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
+import com.deniz0706.ykstakip.data.LearningRepository
+import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
@@ -48,7 +50,6 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var savedSuccessfully by remember { mutableStateOf(false) }
     var showBranchResultDialog by remember { mutableStateOf(false) }
     var branchResultHandled by remember { mutableStateOf(false) }
-    var branchQuestionCount by remember { mutableStateOf("40") }
     var branchCorrect by remember { mutableStateOf("") }
     var branchWrong by remember { mutableStateOf("") }
     var branchResultError by remember { mutableStateOf<String?>(null) }
@@ -86,7 +87,6 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 .getOrDefault(AytField.SAYISAL)
             val defaultCount = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
                 else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
-            branchQuestionCount = defaultCount.toString()
             branchCorrect = ""
             branchWrong = ""
             branchResultError = null
@@ -255,7 +255,6 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                             .getOrDefault(AytField.SAYISAL)
                         val defaultCount = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
                             else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
-                        branchQuestionCount = defaultCount.toString()
                         branchCorrect = ""
                         branchWrong = ""
                         branchResultError = null
@@ -329,7 +328,8 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
         val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
             .getOrDefault(AytField.SAYISAL)
-        val total = branchQuestionCount.toIntOrNull()
+        val total = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+            else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
         val correct = branchCorrect.toIntOrNull()
         val wrong = branchWrong.toIntOrNull()
         AlertDialog(
@@ -338,12 +338,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Süre tamamlandı. Deneme istatistiklerini gir.")
-                    OutlinedTextField(
-                        value = branchQuestionCount,
-                        onValueChange = { branchQuestionCount = it.filter(Char::isDigit).take(3); branchResultError = null },
-                        label = { Text("Toplam soru") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
+                    Text("Toplam soru: $total · Boş sayısı otomatik hesaplanır")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = branchCorrect,
@@ -390,7 +385,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         coroutineScope.launch {
                             runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
                                 .onSuccess {
-                                    val journalResult = examStore.saveToToday()
+                                    val journalResult = examStore.saveToToday(exam.totalQuestions)
                                     onSaved()
                                     savedSuccessfully = true
                                     message = if (journalResult is FocusSessionRepository.SaveResult.Saved)
