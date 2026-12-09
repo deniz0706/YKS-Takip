@@ -75,7 +75,7 @@ object SubjectConfigs {
 
     /** Subjects selectable in branch mode: full sections plus their available details. */
     fun branchSubjectsFor(type: ExamType, field: AytField = AytField.SAYISAL): List<SubjectConfig> {
-        val parents = subjectsFor(type).toMutableList()
+        val parents = if (type == ExamType.TYT) TYT_SUBJECTS else subjectsFor(field)
         if (type == ExamType.TYT) {
             return (parents + tytChildren.values.flatten()).distinctBy { it.name }
         }
