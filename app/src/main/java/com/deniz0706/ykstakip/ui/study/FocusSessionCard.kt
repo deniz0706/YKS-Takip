@@ -91,8 +91,6 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
             val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
                 .getOrDefault(AytField.SAYISAL)
-            val defaultCount = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-                else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
             branchCorrect = ""
             branchWrong = ""
             branchResultError = null
@@ -488,7 +486,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         correct < 0 || wrong < 0 || correct + wrong > total) {
                         branchResultError = "Soru sayısını ve doğru/yanlış sayılarını kontrol et."
                     } else {
-                        val minutesSpent = (state.elapsedMs / 60_000L).toInt().coerceIn(0, 600)
+                        val minutesSpent = (state.elapsedMs / 60_000L).toInt().coerceIn(0, if (type == ExamType.TYT) 165 else 180)
                         val exam = Exam(
                             id = System.currentTimeMillis(),
                             title = "$subject Branş Denemesi",
