@@ -1,6 +1,8 @@
 package com.deniz0706.ykstakip.ui.study
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -83,6 +85,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         if (!state.completed) {
             branchResultHandled = false
             showBranchResultDialog = false
+            if (state.elapsedMs == 0L) { fullCorrect.clear(); fullWrong.clear() }
         } else if (showExamTimer && examState.examType == "BRANŞ" && !branchResultHandled) {
             val scope = examStore.wrongOutcomeScope()
             val curriculum = scope.substringBefore("|")
@@ -379,7 +382,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             onDismissRequest = { },
             title = { Text("$curriculum denemesi · Sonuçlar") },
             text = {
-                Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Her dersin doğru ve yanlışını gir. Boşlar otomatik hesaplanır; süreler kronometreden alınır.")
                     configs.forEach { config ->
                         val correct = fullCorrect[config.name].orEmpty()
@@ -475,18 +478,31 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Text("Boş: ${if (total != null && correct != null && wrong != null) (total - correct - wrong).coerceAtLeast(0) else "—"}",
+                    Text("Boş: ${if (correct != null && wrong != null) (total - correct - wrong).coerceAtLeast(0) else "—"}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (branchResultError != null) Text(branchResultError.orEmpty(), color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (total == null || total !in 1..200 || correct == null || wrong == null ||
+                    if (correct == null || wrong == null ||
                         correct < 0 || wrong < 0 || correct + wrong > total) {
                         branchResultError = "Soru sayısını ve doğru/yanlış sayılarını kontrol et."
                     } else {
-                        val minutesSpent = (state.elapsedMs / 60_000L).toInt().coerceIn(0, if (type == ExamType.TYT) 165 else 180)
+                        var branchElapsedMs = 0L
+                        var activeBranch: String? = null
+                        var branchCursor = 0L
+                        examState.splits.sortedBy { it.elapsedMs }.forEach { split ->
+                            if (activeBranch == subject && split.elapsedMs > branchCursor) {
+                                branchElapsedMs += split.elapsedMs - branchCursor
+                            }
+                            activeBranch = split.label.substringBefore(" · ")
+                            branchCursor = split.elapsedMs
+                        }
+                        if (activeBranch == subject && state.elapsedMs > branchCursor) {
+                            branchElapsedMs += state.elapsedMs - branchCursor
+                        }
+                        val minutesSpent = (branchElapsedMs / 60_000L).toInt().coerceIn(0, if (type == ExamType.TYT) 165 else 180)
                         val exam = Exam(
                             id = System.currentTimeMillis(),
                             title = "$subject Branş Denemesi",
