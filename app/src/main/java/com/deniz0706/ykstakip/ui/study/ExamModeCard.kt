@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -44,6 +46,7 @@ fun ExamModeCard(
     val studyLogs = remember(context) { StudySessionLogRepository(context) }
     var state by remember(repository) { mutableStateOf(repository.snapshot()) }
     var showDurationDialog by remember { mutableStateOf(false) }
+    var subjectMenuExpanded by remember { mutableStateOf(false) }
     var hours by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes / 60).toString()) }
     var minutes by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes % 60).toString()) }
     var durationError by remember { mutableStateOf<String?>(null) }
@@ -69,6 +72,17 @@ fun ExamModeCard(
     val outcomeStorageKey = selectedSubject?.let { "${curriculumType}|${aytField.name}|$it" }
     LaunchedEffect(curriculumType, aytField) {
         repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
+    }
+    LaunchedEffect(curriculumType, subjects) {
+        val active = selectedSubject?.takeIf { it in subjects } ?: subjects.firstOrNull()
+        if (active != null && selectedSubject != active) {
+            selectedSubject = active
+            if (timerElapsedMs == 0L || timerRunning) {
+                state = repository.recordSplit(active)
+                paceTarget = studyLogs.targetMinutes(active)
+                onTimerChanged()
+            }
+        }
     }
     val colors = MaterialTheme.colorScheme
     val subjects = when (curriculumType) {
@@ -140,24 +154,32 @@ fun ExamModeCard(
 
         Text("BRANŞ SEÇ", color = colors.secondary,
             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            subjects.forEach { subject ->
-                FilterChip(
-                    selected = selectedSubject == subject,
-                    onClick = {
-                        repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
-                        selectedSubject = subject
-                        state = repository.recordSplit(subject)
-                        paceTarget = studyLogs.targetMinutes(subject)
-                        onTimerChanged()
-                    },
-                    enabled = timerElapsedMs == 0L || timerRunning,
-                    label = { Text(subject) }, colors = chipColors
-                )
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
+            FilterChip(
+                selected = true,
+                onClick = { subjectMenuExpanded = true },
+                enabled = timerElapsedMs == 0L || timerRunning,
+                label = { Text(selectedSubject ?: subjects.firstOrNull() ?: "Ders seç") },
+                colors = chipColors,
+                modifier = Modifier.fillMaxWidth()
+            )
+            DropdownMenu(
+                expanded = subjectMenuExpanded,
+                onDismissRequest = { subjectMenuExpanded = false }
+            ) {
+                subjects.forEach { subject ->
+                    DropdownMenuItem(
+                        text = { Text(subject) },
+                        onClick = {
+                            repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
+                            selectedSubject = subject
+                            state = repository.recordSplit(subject)
+                            paceTarget = studyLogs.targetMinutes(subject)
+                            subjectMenuExpanded = false
+                            onTimerChanged()
+                        }
+                    )
+                }
             }
         }
 
