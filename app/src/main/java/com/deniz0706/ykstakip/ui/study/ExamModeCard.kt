@@ -77,11 +77,9 @@ fun ExamModeCard(
         val active = selectedSubject?.takeIf { it in subjects } ?: subjects.firstOrNull()
         if (active != null && selectedSubject != active) {
             selectedSubject = active
-            if (timerElapsedMs == 0L || timerRunning) {
-                state = repository.recordSplit(active)
-                paceTarget = studyLogs.targetMinutes(active)
-                onTimerChanged()
-            }
+            state = repository.recordSplit(active)
+            paceTarget = studyLogs.targetMinutes(active)
+            onTimerChanged()
         }
     }
     val colors = MaterialTheme.colorScheme
