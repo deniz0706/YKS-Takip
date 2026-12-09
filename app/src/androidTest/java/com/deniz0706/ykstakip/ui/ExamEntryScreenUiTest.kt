@@ -64,7 +64,7 @@ class ExamEntryScreenUiTest {
     }
 
     @Test
-    fun subject_time_input_is_capped_at_99_minutes() {
+    fun subject_time_input_is_capped_at_tyt_exam_limit() {
         val saved = AtomicReference<Exam?>(null)
 
         composeRule.setContent {
@@ -77,14 +77,14 @@ class ExamEntryScreenUiTest {
         }
 
         composeRule.onNodeWithText("Deneme adı *").performTextInput("Süre Sınırı")
-        composeRule.onAllNodesWithText("Süre (dakika, isteğe bağlı)").onFirst()
+        composeRule.onAllNodesWithText("Süre (dakika, en fazla 165)").onFirst()
             .performTextInput("999")
         composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
 
         composeRule.runOnIdle {
             val exam = saved.get()
             assertNotNull(exam)
-            assertEquals(99, exam!!.subjects.first().timeMinutes)
+            assertEquals(165, exam!!.subjects.first().timeMinutes)
         }
     }
 
