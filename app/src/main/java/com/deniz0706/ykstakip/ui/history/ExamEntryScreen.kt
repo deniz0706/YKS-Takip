@@ -106,16 +106,23 @@ fun ExamEntryScreen(
             }
         }
     }
+    val expandedBreakdowns = remember(initialExam) {
+        mutableStateMapOf<String, Boolean>()
+    }
 
-    val branchSubjects = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-        else SubjectConfigs.subjectsFor(aytField)
+    val branchSubjects = SubjectConfigs.branchSubjectsFor(type, aytField)
     val totalTimeLimit = if (type == ExamType.TYT) 165 else 180
-    val configs = if (isBranchExam) {
-        val available = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-            else SubjectConfigs.subjectsFor(aytField)
-        listOf(available.firstOrNull { it.name == branchSubject } ?: available.first())
-    } else if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+    val baseConfigs = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
         else SubjectConfigs.subjectsFor(aytField)
+    val configs = if (isBranchExam) {
+        listOf(branchSubjects.firstOrNull { it.name == branchSubject } ?: branchSubjects.first())
+    } else {
+        baseConfigs.flatMap { parent ->
+            if (expandedBreakdowns[parent.name] == true) {
+                SubjectConfigs.childrenOf(parent.name, type, aytField).ifEmpty { listOf(parent) }
+            } else listOf(parent)
+        }
+    }
     val results = configs.map { config ->
         val correct = answers["${config.name}:correct"]?.toIntOrNull() ?: 0
         val wrong = answers["${config.name}:wrong"]?.toIntOrNull() ?: 0
@@ -244,6 +251,18 @@ fun ExamEntryScreen(
         }
 
         Text("Ders sonuçları", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+        if (!isBranchExam) {
+            baseConfigs.filter { SubjectConfigs.childrenOf(it.name, type, aytField).isNotEmpty() }
+                .forEach { parent ->
+                    val expanded = expandedBreakdowns[parent.name] == true
+                    FilterChip(
+                        selected = expanded,
+                        onClick = { expandedBreakdowns[parent.name] = !expanded },
+                        label = { Text(if (expanded) "${parent.name}: alt dersler açık" else "${parent.name}: alt derslere ayır") },
+                        colors = choiceColors
+                    )
+                }
+        }
         Text(
             "Doğru ve yanlış sayılarını gir. Boş sayısı soru sayısından otomatik hesaplanır.",
             style = MaterialTheme.typography.bodySmall,
