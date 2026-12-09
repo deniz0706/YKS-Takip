@@ -19,8 +19,6 @@ import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
 import com.deniz0706.ykstakip.data.LearningRepository
 import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
-import com.deniz0706.ykstakip.data.LearningRepository
-import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
@@ -53,6 +51,10 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var message by remember { mutableStateOf<String?>(null) }
     var savedSuccessfully by remember { mutableStateOf(false) }
     var showBranchResultDialog by remember { mutableStateOf(false) }
+    var showFullExamResultDialog by remember { mutableStateOf(false) }
+    var fullResultError by remember { mutableStateOf<String?>(null) }
+    val fullCorrect = remember { mutableStateMapOf<String, String>() }
+    val fullWrong = remember { mutableStateMapOf<String, String>() }
     var branchResultHandled by remember { mutableStateOf(false) }
     var branchCorrect by remember { mutableStateOf("") }
     var branchWrong by remember { mutableStateOf("") }
@@ -96,6 +98,9 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             branchResultError = null
             branchResultHandled = true
             showBranchResultDialog = true
+        } else if (showExamTimer && examState.examType != "BRANŞ" && !showFullExamResultDialog) {
+            fullResultError = null
+            showFullExamResultDialog = true
         }
     }
 
@@ -249,6 +254,11 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 onClick = {
                     // A branch session must collect its result before the session is
                     // written to the daily log, whether it ended naturally or early.
+                    if (showExamTimer && examState.examType != "BRANŞ") {
+                        fullResultError = null
+                        showFullExamResultDialog = true
+                        return@YksOutlineButton
+                    }
                     if (showExamTimer && examState.examType == "BRANŞ") {
                         val scope = examStore.wrongOutcomeScope()
                         val curriculum = scope.substringBefore("|")
@@ -290,6 +300,13 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 },
                 enabled = !state.running && state.elapsedMs > 0L,
                 modifier = Modifier.weight(1f)
+            )
+        }
+        if (showExamTimer && examState.examType != "BRANŞ" && state.completed && !showFullExamResultDialog) {
+            YksOutlineButton(
+                text = "Sınav sonucunu gir",
+                onClick = { fullResultError = null; showFullExamResultDialog = true },
+                modifier = Modifier.fillMaxWidth()
             )
         }
         if (showExamTimer && examState.examType == "BRANŞ" && state.completed && !showBranchResultDialog) {
