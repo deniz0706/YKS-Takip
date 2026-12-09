@@ -49,6 +49,28 @@ class ExamEntryScreenUiTest {
         }
     }
     @Test
+    fun composite_subject_can_be_split_into_child_subject_results() {
+        val saved = AtomicReference<Exam?>(null)
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(onBack = {}, onSave = { saved.set(it) })
+            }
+        }
+
+        composeRule.onNodeWithText("Fen Bilimleri: alt derslere ayır").performClick()
+        composeRule.onNodeWithText("Deneme adı *").performTextInput("Fen Detay")
+        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+
+        composeRule.runOnIdle {
+            val exam = saved.get()
+            assertNotNull(exam)
+            assertEquals(6, exam!!.subjects.size)
+            assertEquals(listOf("Fizik", "Kimya", "Biyoloji"), exam.subjects.takeLast(3).map { it.subject })
+            assertEquals(120, exam.totalQuestions)
+        }
+    }
+
+    @Test
     fun subject_net_updates_live_and_answer_values_are_bounded() {
         composeRule.setContent {
             YksTheme {
