@@ -166,6 +166,10 @@ fun ExamEntryScreen(
                             selected = type == option,
                             onClick = {
                                 type = option
+                                val newLimit = if (option == ExamType.TYT) 165 else 180
+                                times.keys.toList().forEach { key ->
+                                    times[key] = (times[key]?.toIntOrNull() ?: 0).coerceAtMost(newLimit).toString()
+                                }
                                 if (isBranchExam) branchSubject = SubjectConfigs.branchSubjectsFor(option, aytField).first().name
                             },
                             label = { Text(option.label) },
