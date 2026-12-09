@@ -16,7 +16,7 @@ import java.util.Locale
 
 @Composable
 fun PerformanceInsightsPanel(exams:List<Exam>,type:ExamType,field:AytField,targetNet:Float?){
- val report=remember(exams,type,field){PerformanceIntelligence.analyze(exams.filterNot { it.isBranchExam },type,if(type==ExamType.AYT)field else null)}
+ val report=remember(exams,type,field){PerformanceIntelligence.analyze(exams,type,if(type==ExamType.AYT)field else null)}
  val colors=MaterialTheme.colorScheme
  DashboardPanel(Modifier.fillMaxWidth(),accent=true){
   Text("GELİŞİM RADARI",color=colors.secondary,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
