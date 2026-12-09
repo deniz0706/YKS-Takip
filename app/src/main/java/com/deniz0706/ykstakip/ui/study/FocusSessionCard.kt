@@ -57,6 +57,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var fullResultError by remember { mutableStateOf<String?>(null) }
     val fullCorrect = remember { mutableStateMapOf<String, String>() }
     val fullWrong = remember { mutableStateMapOf<String, String>() }
+    val fullExpandedBreakdowns = remember { mutableStateMapOf<String, Boolean>() }
     var branchResultHandled by remember { mutableStateOf(false) }
     var branchCorrect by remember { mutableStateOf("") }
     var branchWrong by remember { mutableStateOf("") }
@@ -345,7 +346,12 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         val curriculum = if (examState.examType == "AYT") "AYT" else "TYT"
         val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }.getOrDefault(AytField.SAYISAL)
         val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
-        val configs = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT) else SubjectConfigs.subjectsFor(field)
+        val baseConfigs = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT) else SubjectConfigs.subjectsFor(field)
+        val configs = baseConfigs.flatMap { parent ->
+            if (fullExpandedBreakdowns[parent.name] == true) {
+                SubjectConfigs.childrenOf(parent.name, type, field).ifEmpty { listOf(parent) }
+            } else listOf(parent)
+        }
         val subjectTimes = mutableMapOf<String, Long>()
         var activeSubject: String? = null
         var cursor = 0L
@@ -382,6 +388,15 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             text = {
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Her dersin doğru ve yanlışını gir. Boşlar otomatik hesaplanır; süreler kronometreden alınır.")
+                    baseConfigs.filter { SubjectConfigs.childrenOf(it.name, type, field).isNotEmpty() }
+                        .forEach { parent ->
+                            val expanded = fullExpandedBreakdowns[parent.name] == true
+                            FilterChip(
+                                selected = expanded,
+                                onClick = { fullExpandedBreakdowns[parent.name] = !expanded },
+                                label = { Text(if (expanded) "${parent.name}: alt dersler açık" else "${parent.name}: alt derslere ayır") }
+                            )
+                        }
                     configs.forEach { config ->
                         val correct = fullCorrect[config.name].orEmpty()
                         val wrong = fullWrong[config.name].orEmpty()
