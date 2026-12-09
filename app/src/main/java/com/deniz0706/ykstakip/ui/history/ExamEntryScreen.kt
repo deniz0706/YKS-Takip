@@ -85,7 +85,6 @@ fun ExamEntryScreen(
     var type by remember(initialExam, initialType) { mutableStateOf(initialExam?.type ?: initialType) }
     var isBranchExam by remember(initialExam) { mutableStateOf(initialExam?.isBranchExam ?: false) }
     var branchSubject by remember(initialExam) { mutableStateOf(initialExam?.subjects?.firstOrNull()?.subject ?: "Matematik") }
-    var branchQuestionCount by remember(initialExam) { mutableStateOf(initialExam?.totalQuestions?.takeIf { it > 0 }?.toString() ?: "20") }
     var aytField by remember(initialExam) { mutableStateOf(initialExam?.aytField ?: AytField.SAYISAL) }
     var title by remember(initialExam) { mutableStateOf(initialExam?.title.orEmpty()) }
     var publisher by remember(initialExam) { mutableStateOf(initialExam?.publisher.orEmpty()) }
@@ -110,9 +109,12 @@ fun ExamEntryScreen(
 
     val branchSubjects = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
         else SubjectConfigs.subjectsFor(aytField)
-    val branchCount = branchQuestionCount.toIntOrNull()?.coerceIn(1, 200) ?: 20
-    val configs = if (isBranchExam) listOf(SubjectConfig(branchSubject, branchCount))
-        else if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+    val totalTimeLimit = if (type == ExamType.TYT) 165 else 180
+    val configs = if (isBranchExam) {
+        val available = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+            else SubjectConfigs.subjectsFor(aytField)
+        listOf(available.firstOrNull { it.name == branchSubject } ?: available.first())
+    } else if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
         else SubjectConfigs.subjectsFor(aytField)
     val results = configs.map { config ->
         val correct = answers["${config.name}:correct"]?.toIntOrNull() ?: 0
@@ -134,8 +136,8 @@ fun ExamEntryScreen(
         correct >= 0 && wrong >= 0 && correct + wrong <= config.questionCount
     }
     val validDate = runCatching { LocalDate.parse(date); true }.getOrDefault(false)
-    val validBranchCount = !isBranchExam || (branchQuestionCount.toIntOrNull()?.let { it in 1..200 } == true)
-    val canSave = title.isNotBlank() && validDate && validScores && validBranchCount
+    val validTimes = results.sumOf { it.timeMinutes } <= totalTimeLimit
+    val canSave = title.isNotBlank() && validDate && validScores && validTimes
 
     Column(
         modifier = Modifier.clayCanvas()
@@ -191,13 +193,6 @@ fun ExamEntryScreen(
                             )
                         }
                     }
-                    OutlinedTextField(
-                        value = branchQuestionCount,
-                        onValueChange = { branchQuestionCount = it.filter(Char::isDigit).take(3) },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        label = { Text("Branş denemesi soru sayısı (1–200)") }
-                    )
                 }
                 if (type == ExamType.AYT) {
                     Text("Alan", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
@@ -264,7 +259,7 @@ fun ExamEntryScreen(
                 onCorrectChange = { answers["${config.name}:correct"] = it },
                 onWrongChange = { answers["${config.name}:wrong"] = it },
                 onTimeChange = { times[config.name] = it },
-                maxTime = 600
+                maxTime = totalTimeLimit
             )
             if ((answers["${config.name}:wrong"]?.toIntOrNull() ?: 0) > 0) {
                 val selectionKey = "${type.name}|${aytField.name}|${config.name}"
@@ -391,7 +386,7 @@ private fun SubjectEntryCard(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                label = { Text("Süre (dakika, en fazla 600)") }
+                label = { Text("Süre (dakika, en fazla $maxTime)") }
             )
             if (correctValue + wrongValue > config.questionCount) {
                 Text("Doğru + yanlış ${config.questionCount} soruyu aşamaz.", color = colors.error, style = MaterialTheme.typography.labelSmall)
