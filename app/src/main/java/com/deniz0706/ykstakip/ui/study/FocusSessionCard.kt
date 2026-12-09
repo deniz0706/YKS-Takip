@@ -243,6 +243,26 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             YksOutlineButton(
                 text = "✓ Kaydet",
                 onClick = {
+                    // A branch session must collect its result before the session is
+                    // written to the daily log, whether it ended naturally or early.
+                    if (showExamTimer && examState.examType == "BRANŞ") {
+                        val scope = examStore.wrongOutcomeScope()
+                        val curriculum = scope.substringBefore("|")
+                        val subject = examState.splits.lastOrNull()?.label?.substringBefore(" · ")
+                            ?.takeIf { it.isNotBlank() && it != "Genel Çalışma" } ?: "Matematik"
+                        val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
+                        val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
+                            .getOrDefault(AytField.SAYISAL)
+                        val defaultCount = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+                            else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
+                        branchQuestionCount = defaultCount.toString()
+                        branchCorrect = ""
+                        branchWrong = ""
+                        branchResultError = null
+                        branchResultHandled = true
+                        showBranchResultDialog = true
+                        return@YksOutlineButton
+                    }
                     val result = examStore.saveToToday()
                     examState = examStore.snapshot()
                     state = store.snapshot()
