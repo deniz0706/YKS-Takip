@@ -119,7 +119,7 @@ fun ExamEntryScreen(
     val results = configs.map { config ->
         val correct = answers["${config.name}:correct"]?.toIntOrNull() ?: 0
         val wrong = answers["${config.name}:wrong"]?.toIntOrNull() ?: 0
-        val time = times[config.name]?.toIntOrNull() ?: 0
+        val time = (times[config.name]?.toIntOrNull() ?: 0).coerceIn(0, totalTimeLimit)
         val selectionKey = "${type.name}|${aytField.name}|${config.name}"
         SubjectResult(
             subject = config.name,
@@ -273,6 +273,11 @@ fun ExamEntryScreen(
                     showReasons = false
                 )
             }
+        }
+
+        if (!validTimes) {
+            Text("Ders sürelerinin toplamı $totalTimeLimit dakikayı aşamaz.", color = colors.error,
+                style = MaterialTheme.typography.bodySmall)
         }
 
         YksCard(modifier = Modifier.fillMaxWidth()) {
