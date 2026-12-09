@@ -268,8 +268,6 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
                         val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
                             .getOrDefault(AytField.SAYISAL)
-                        val defaultCount = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-                            else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
                         branchCorrect = ""
                         branchWrong = ""
                         branchResultError = null
@@ -303,14 +301,14 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f)
             )
         }
-        if (showExamTimer && examState.examType != "BRANŞ" && state.completed && !showFullExamResultDialog) {
+        if (showExamTimer && examState.examType != "BRANŞ" && state.elapsedMs > 0L && !showFullExamResultDialog) {
             YksOutlineButton(
                 text = "Sınav sonucunu gir",
                 onClick = { fullResultError = null; showFullExamResultDialog = true },
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        if (showExamTimer && examState.examType == "BRANŞ" && state.completed && !showBranchResultDialog) {
+        if (showExamTimer && examState.examType == "BRANŞ" && state.elapsedMs > 0L && !showBranchResultDialog) {
             YksOutlineButton(
                 text = "Branş sonucunu gir",
                 onClick = { showBranchResultDialog = true; branchResultHandled = true },
