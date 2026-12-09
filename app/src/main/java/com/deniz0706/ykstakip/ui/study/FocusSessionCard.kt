@@ -347,11 +347,6 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }.getOrDefault(AytField.SAYISAL)
         val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
         val baseConfigs = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT) else SubjectConfigs.subjectsFor(field)
-        val configs = baseConfigs.flatMap { parent ->
-            if (fullExpandedBreakdowns[parent.name] == true) {
-                SubjectConfigs.childrenOf(parent.name, type, field).ifEmpty { listOf(parent) }
-            } else listOf(parent)
-        }
         val subjectTimes = mutableMapOf<String, Long>()
         var activeSubject: String? = null
         var cursor = 0L
@@ -366,6 +361,13 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         if (activeSubject != null && state.elapsedMs > cursor) {
             val key = activeSubject!!
             subjectTimes[key] = (subjectTimes[key] ?: 0L) + state.elapsedMs - cursor
+        }
+        val timedSubjects = examState.splits.map { it.label.substringBefore(" · ") }.toSet()
+        val configs = baseConfigs.flatMap { parent ->
+            val children = SubjectConfigs.childrenOf(parent.name, type, field)
+            if (fullExpandedBreakdowns[parent.name] == true || children.any { it.name in timedSubjects }) {
+                children.ifEmpty { listOf(parent) }
+            } else listOf(parent)
         }
         val results = configs.map { config ->
             val correct = fullCorrect[config.name]?.toIntOrNull() ?: 0
@@ -390,7 +392,10 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     Text("Her dersin doğru ve yanlışını gir. Boşlar otomatik hesaplanır; süreler kronometreden alınır.")
                     baseConfigs.filter { SubjectConfigs.childrenOf(it.name, type, field).isNotEmpty() }
                         .forEach { parent ->
-                            val expanded = fullExpandedBreakdowns[parent.name] == true
+                            val expanded = fullExpandedBreakdowns[parent.name] == true ||
+                                SubjectConfigs.childrenOf(parent.name, type, field).any { child ->
+                                    examState.splits.any { it.label.substringBefore(" · ") == child.name }
+                                }
                             FilterChip(
                                 selected = expanded,
                                 onClick = { fullExpandedBreakdowns[parent.name] = !expanded },
