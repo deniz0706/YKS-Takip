@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.data.ExamSessionRepository
 import com.deniz0706.ykstakip.data.StudySessionLogRepository
 import com.deniz0706.ykstakip.domain.model.AytField
+import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.SubjectConfigs
 import com.deniz0706.ykstakip.ui.components.YksCard
 import com.deniz0706.ykstakip.ui.components.YksOutlineButton
@@ -74,10 +75,10 @@ fun ExamModeCard(
         repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
     }
     val colors = MaterialTheme.colorScheme
-    val subjects = when (curriculumType) {
-        "TYT" -> listOf("Türkçe", "Sosyal Bilimler", "Matematik", "Fen Bilimleri")
-        else -> SubjectConfigs.subjectsFor(aytField).map { it.name }
-    }
+    val subjects = SubjectConfigs.branchSubjectsFor(
+        if (curriculumType == "TYT") ExamType.TYT else ExamType.AYT,
+        aytField
+    ).map { it.name }
     LaunchedEffect(curriculumType, subjects) {
         val active = selectedSubject?.takeIf { it in subjects } ?: subjects.firstOrNull()
         if (active != null && selectedSubject != active) {
