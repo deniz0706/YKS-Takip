@@ -85,7 +85,6 @@ fun ExamEntryScreen(
     var type by remember(initialExam, initialType) { mutableStateOf(initialExam?.type ?: initialType) }
     var isBranchExam by remember(initialExam) { mutableStateOf(initialExam?.isBranchExam ?: false) }
     var branchSubject by remember(initialExam) { mutableStateOf(initialExam?.subjects?.firstOrNull()?.subject ?: "Matematik") }
-    var branchQuestionCount by remember(initialExam) { mutableStateOf(initialExam?.totalQuestions?.takeIf { it > 0 }?.toString() ?: "20") }
     var aytField by remember(initialExam) { mutableStateOf(initialExam?.aytField ?: AytField.SAYISAL) }
     var title by remember(initialExam) { mutableStateOf(initialExam?.title.orEmpty()) }
     var publisher by remember(initialExam) { mutableStateOf(initialExam?.publisher.orEmpty()) }
@@ -103,21 +102,31 @@ fun ExamEntryScreen(
     val times = remember(initialExam) {
         mutableStateMapOf<String, String>().apply {
             initialExam?.subjects?.forEach { subject ->
-                put(subject.subject, subject.timeMinutes.coerceIn(0, 600).toString())
+                put(subject.subject, subject.timeMinutes.coerceIn(0, if (initialExam?.type == ExamType.TYT) 165 else 180).toString())
             }
         }
     }
+    val expandedBreakdowns = remember(initialExam) {
+        mutableStateMapOf<String, Boolean>()
+    }
 
-    val branchSubjects = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
+    val branchSubjects = SubjectConfigs.branchSubjectsFor(type, aytField)
+    val totalTimeLimit = if (type == ExamType.TYT) 165 else 180
+    val baseConfigs = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
         else SubjectConfigs.subjectsFor(aytField)
-    val branchCount = branchQuestionCount.toIntOrNull()?.coerceIn(1, 200) ?: 20
-    val configs = if (isBranchExam) listOf(SubjectConfig(branchSubject, branchCount))
-        else if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-        else SubjectConfigs.subjectsFor(aytField)
+    val configs = if (isBranchExam) {
+        listOf(branchSubjects.firstOrNull { it.name == branchSubject } ?: branchSubjects.first())
+    } else {
+        baseConfigs.flatMap { parent ->
+            if (expandedBreakdowns[parent.name] == true) {
+                SubjectConfigs.childrenOf(parent.name, type, aytField).ifEmpty { listOf(parent) }
+            } else listOf(parent)
+        }
+    }
     val results = configs.map { config ->
         val correct = answers["${config.name}:correct"]?.toIntOrNull() ?: 0
         val wrong = answers["${config.name}:wrong"]?.toIntOrNull() ?: 0
-        val time = times[config.name]?.toIntOrNull() ?: 0
+        val time = (times[config.name]?.toIntOrNull() ?: 0).coerceIn(0, totalTimeLimit)
         val selectionKey = "${type.name}|${aytField.name}|${config.name}"
         SubjectResult(
             subject = config.name,
@@ -134,8 +143,8 @@ fun ExamEntryScreen(
         correct >= 0 && wrong >= 0 && correct + wrong <= config.questionCount
     }
     val validDate = runCatching { LocalDate.parse(date); true }.getOrDefault(false)
-    val validBranchCount = !isBranchExam || (branchQuestionCount.toIntOrNull()?.let { it in 1..200 } == true)
-    val canSave = title.isNotBlank() && validDate && validScores && validBranchCount
+    val validTimes = results.sumOf { it.timeMinutes } <= totalTimeLimit
+    val canSave = title.isNotBlank() && validDate && validScores && validTimes
 
     Column(
         modifier = Modifier.clayCanvas()
@@ -157,8 +166,11 @@ fun ExamEntryScreen(
                             selected = type == option,
                             onClick = {
                                 type = option
-                                if (isBranchExam) branchSubject = (if (option == ExamType.TYT)
-                                    SubjectConfigs.subjectsFor(ExamType.TYT) else SubjectConfigs.subjectsFor(aytField)).first().name
+                                val newLimit = if (option == ExamType.TYT) 165 else 180
+                                times.keys.toList().forEach { key ->
+                                    times[key] = (times[key]?.toIntOrNull() ?: 0).coerceAtMost(newLimit).toString()
+                                }
+                                if (isBranchExam) branchSubject = SubjectConfigs.branchSubjectsFor(option, aytField).first().name
                             },
                             label = { Text(option.label) },
                             colors = choiceColors
@@ -170,8 +182,7 @@ fun ExamEntryScreen(
                             val enabling = !isBranchExam
                             isBranchExam = enabling
                             if (enabling) {
-                                val available = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-                                    else SubjectConfigs.subjectsFor(aytField)
+                                val available = SubjectConfigs.branchSubjectsFor(type, aytField)
                                 if (available.none { it.name == branchSubject }) branchSubject = available.first().name
                             }
                         },
@@ -191,13 +202,6 @@ fun ExamEntryScreen(
                             )
                         }
                     }
-                    OutlinedTextField(
-                        value = branchQuestionCount,
-                        onValueChange = { branchQuestionCount = it.filter(Char::isDigit).take(3) },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        label = { Text("Branş denemesi soru sayısı (1–200)") }
-                    )
                 }
                 if (type == ExamType.AYT) {
                     Text("Alan", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
@@ -207,7 +211,7 @@ fun ExamEntryScreen(
                                 selected = aytField == field,
                                 onClick = {
                                     aytField = field
-                                    if (isBranchExam) branchSubject = SubjectConfigs.subjectsFor(field).first().name
+                                    if (isBranchExam) branchSubject = SubjectConfigs.branchSubjectsFor(type, field).first().name
                                 },
                                 label = { Text(field.label) },
                                 colors = choiceColors
@@ -249,6 +253,18 @@ fun ExamEntryScreen(
         }
 
         Text("Ders sonuçları", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+        if (!isBranchExam) {
+            baseConfigs.filter { SubjectConfigs.childrenOf(it.name, type, aytField).isNotEmpty() }
+                .forEach { parent ->
+                    val expanded = expandedBreakdowns[parent.name] == true
+                    FilterChip(
+                        selected = expanded,
+                        onClick = { expandedBreakdowns[parent.name] = !expanded },
+                        label = { Text(if (expanded) "${parent.name}: alt dersler açık" else "${parent.name}: alt derslere ayır") },
+                        colors = choiceColors
+                    )
+                }
+        }
         Text(
             "Doğru ve yanlış sayılarını gir. Boş sayısı soru sayısından otomatik hesaplanır.",
             style = MaterialTheme.typography.bodySmall,
@@ -264,7 +280,7 @@ fun ExamEntryScreen(
                 onCorrectChange = { answers["${config.name}:correct"] = it },
                 onWrongChange = { answers["${config.name}:wrong"] = it },
                 onTimeChange = { times[config.name] = it },
-                maxTime = 600
+                maxTime = totalTimeLimit
             )
             if ((answers["${config.name}:wrong"]?.toIntOrNull() ?: 0) > 0) {
                 val selectionKey = "${type.name}|${aytField.name}|${config.name}"
@@ -278,6 +294,11 @@ fun ExamEntryScreen(
                     showReasons = false
                 )
             }
+        }
+
+        if (!validTimes) {
+            Text("Ders sürelerinin toplamı $totalTimeLimit dakikayı aşamaz.", color = colors.error,
+                style = MaterialTheme.typography.bodySmall)
         }
 
         YksCard(modifier = Modifier.fillMaxWidth()) {
@@ -391,7 +412,7 @@ private fun SubjectEntryCard(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                label = { Text("Süre (dakika, en fazla 600)") }
+                label = { Text("Süre (dakika, en fazla $maxTime)") }
             )
             if (correctValue + wrongValue > config.questionCount) {
                 Text("Doğru + yanlış ${config.questionCount} soruyu aşamaz.", color = colors.error, style = MaterialTheme.typography.labelSmall)

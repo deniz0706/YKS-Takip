@@ -1,6 +1,8 @@
 package com.deniz0706.ykstakip.ui.study
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,6 +19,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
+import com.deniz0706.ykstakip.data.LearningRepository
+import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
@@ -41,14 +45,20 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     val coroutineScope = rememberCoroutineScope()
     val store = remember(context) { FocusSessionRepository(context) }
     val examStore = remember(context) { ExamSessionRepository(context) }
+    val learningRepository = remember(context) { LearningRepository(context) }
+    val learningOutcomes = remember(learningRepository) { learningRepository.outcomes() }
     val breakStore = remember(context) { com.deniz0706.ykstakip.data.PomodoroBreakRepository(context) }
     var examState by remember(examStore) { mutableStateOf(examStore.snapshot()) }
     var state by remember(store) { mutableStateOf(store.snapshot()) }
     var message by remember { mutableStateOf<String?>(null) }
     var savedSuccessfully by remember { mutableStateOf(false) }
     var showBranchResultDialog by remember { mutableStateOf(false) }
+    var showFullExamResultDialog by remember { mutableStateOf(false) }
+    var fullResultError by remember { mutableStateOf<String?>(null) }
+    val fullCorrect = remember { mutableStateMapOf<String, String>() }
+    val fullWrong = remember { mutableStateMapOf<String, String>() }
+    val fullExpandedBreakdowns = remember { mutableStateMapOf<String, Boolean>() }
     var branchResultHandled by remember { mutableStateOf(false) }
-    var branchQuestionCount by remember { mutableStateOf("40") }
     var branchCorrect by remember { mutableStateOf("") }
     var branchWrong by remember { mutableStateOf("") }
     var branchResultError by remember { mutableStateOf<String?>(null) }
@@ -76,6 +86,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         if (!state.completed) {
             branchResultHandled = false
             showBranchResultDialog = false
+            if (state.elapsedMs == 0L) { fullCorrect.clear(); fullWrong.clear() }
         } else if (showExamTimer && examState.examType == "BRANŞ" && !branchResultHandled) {
             val scope = examStore.wrongOutcomeScope()
             val curriculum = scope.substringBefore("|")
@@ -84,14 +95,14 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
             val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
                 .getOrDefault(AytField.SAYISAL)
-            val defaultCount = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-                else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
-            branchQuestionCount = defaultCount.toString()
             branchCorrect = ""
             branchWrong = ""
             branchResultError = null
             branchResultHandled = true
             showBranchResultDialog = true
+        } else if (showExamTimer && examState.examType != "BRANŞ" && !showFullExamResultDialog) {
+            fullResultError = null
+            showFullExamResultDialog = true
         }
     }
 
@@ -245,6 +256,11 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 onClick = {
                     // A branch session must collect its result before the session is
                     // written to the daily log, whether it ended naturally or early.
+                    if (showExamTimer && examState.examType != "BRANŞ") {
+                        fullResultError = null
+                        showFullExamResultDialog = true
+                        return@YksOutlineButton
+                    }
                     if (showExamTimer && examState.examType == "BRANŞ") {
                         val scope = examStore.wrongOutcomeScope()
                         val curriculum = scope.substringBefore("|")
@@ -253,9 +269,6 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
                         val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
                             .getOrDefault(AytField.SAYISAL)
-                        val defaultCount = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-                            else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
-                        branchQuestionCount = defaultCount.toString()
                         branchCorrect = ""
                         branchWrong = ""
                         branchResultError = null
@@ -289,7 +302,14 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f)
             )
         }
-        if (showExamTimer && examState.examType == "BRANŞ" && state.completed && !showBranchResultDialog) {
+        if (showExamTimer && examState.examType != "BRANŞ" && state.elapsedMs > 0L && !showFullExamResultDialog) {
+            YksOutlineButton(
+                text = "Sınav sonucunu gir",
+                onClick = { fullResultError = null; showFullExamResultDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (showExamTimer && examState.examType == "BRANŞ" && state.elapsedMs > 0L && !showBranchResultDialog) {
             YksOutlineButton(
                 text = "Branş sonucunu gir",
                 onClick = { showBranchResultDialog = true; branchResultHandled = true },
@@ -321,6 +341,117 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
+    if (showFullExamResultDialog) {
+        val scope = examStore.wrongOutcomeScope()
+        val curriculum = if (examState.examType == "AYT") "AYT" else "TYT"
+        val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }.getOrDefault(AytField.SAYISAL)
+        val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
+        val baseConfigs = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT) else SubjectConfigs.subjectsFor(field)
+        val subjectTimes = mutableMapOf<String, Long>()
+        var activeSubject: String? = null
+        var cursor = 0L
+        examState.splits.sortedBy { it.elapsedMs }.forEach { split ->
+            if (activeSubject != null && split.elapsedMs > cursor) {
+                val key = activeSubject!!
+                subjectTimes[key] = (subjectTimes[key] ?: 0L) + split.elapsedMs - cursor
+            }
+            activeSubject = split.label.substringBefore(" · ").takeIf { it != "Genel Çalışma" }
+            cursor = split.elapsedMs
+        }
+        if (activeSubject != null && state.elapsedMs > cursor) {
+            val key = activeSubject!!
+            subjectTimes[key] = (subjectTimes[key] ?: 0L) + state.elapsedMs - cursor
+        }
+        val timedSubjects = examState.splits.map { it.label.substringBefore(" · ") }.toSet()
+        val configs = baseConfigs.flatMap { parent ->
+            val children = SubjectConfigs.childrenOf(parent.name, type, field)
+            if (fullExpandedBreakdowns[parent.name] == true || children.any { it.name in timedSubjects }) {
+                children.ifEmpty { listOf(parent) }
+            } else listOf(parent)
+        }
+        val results = configs.map { config ->
+            val correct = fullCorrect[config.name]?.toIntOrNull() ?: 0
+            val wrong = fullWrong[config.name]?.toIntOrNull() ?: 0
+            SubjectResult(
+                subject = config.name, correct = correct, wrong = wrong,
+                blank = config.questionCount - correct - wrong,
+                timeMinutes = ((subjectTimes[config.name] ?: 0L) / 60_000L).toInt(),
+                weakTopics = examStore.wrongOutcomeIds(scope + "|" + config.name).toList()
+            )
+        }
+        val valid = configs.all { config ->
+            val correct = fullCorrect[config.name]?.toIntOrNull() ?: 0
+            val wrong = fullWrong[config.name]?.toIntOrNull() ?: 0
+            correct >= 0 && wrong >= 0 && correct + wrong <= config.questionCount
+        }
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("$curriculum denemesi · Sonuçlar") },
+            text = {
+                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Her dersin doğru ve yanlışını gir. Boşlar otomatik hesaplanır; süreler kronometreden alınır.")
+                    baseConfigs.filter { SubjectConfigs.childrenOf(it.name, type, field).isNotEmpty() }
+                        .forEach { parent ->
+                            val expanded = fullExpandedBreakdowns[parent.name] == true ||
+                                SubjectConfigs.childrenOf(parent.name, type, field).any { child ->
+                                    examState.splits.any { it.label.substringBefore(" · ") == child.name }
+                                }
+                            FilterChip(
+                                selected = expanded,
+                                onClick = { fullExpandedBreakdowns[parent.name] = !expanded },
+                                label = { Text(if (expanded) "${parent.name}: alt dersler açık" else "${parent.name}: alt derslere ayır") }
+                            )
+                        }
+                    configs.forEach { config ->
+                        val correct = fullCorrect[config.name].orEmpty()
+                        val wrong = fullWrong[config.name].orEmpty()
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("${config.name} · ${config.questionCount} soru", fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(correct, { fullCorrect[config.name] = it.filter(Char::isDigit).take(3); fullResultError = null },
+                                    label = { Text("Doğru") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                                OutlinedTextField(wrong, { fullWrong[config.name] = it.filter(Char::isDigit).take(3); fullResultError = null },
+                                    label = { Text("Yanlış") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                            }
+                            val blank = (config.questionCount - (correct.toIntOrNull() ?: 0) - (wrong.toIntOrNull() ?: 0)).coerceAtLeast(0)
+                            Text("Boş: $blank · Süre: ${((subjectTimes[config.name] ?: 0L) / 60_000L)} dk", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            if ((wrong.toIntOrNull() ?: 0) > 0) {
+                                val outcomeKey = scope + "|" + config.name
+                                WrongOutcomePicker(subject = config.name, examType = type.name, aytField = field, outcomes = learningOutcomes,
+                                    selectedIds = examStore.wrongOutcomeIds(outcomeKey), selectedReasons = examStore.wrongOutcomeReasons(outcomeKey),
+                                    onSelectionChanged = { examStore.setWrongOutcomeIds(outcomeKey, it) },
+                                    onReasonChanged = { id, reason -> examStore.setWrongOutcomeReason(outcomeKey, id, reason) })
+                            }
+                        }
+                    }
+                    if (fullResultError != null) Text(fullResultError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    if (!valid) Text("Doğru + yanlış, ilgili dersin soru sayısını aşamaz.", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (!valid) fullResultError = "Doğru ve yanlış sayılarını kontrol et."
+                    else {
+                        val exam = Exam(id = System.currentTimeMillis(), title = "$curriculum Denemesi", date = java.time.LocalDate.now().toString(),
+                            type = type, aytField = if (type == ExamType.AYT) field else null, subjects = results, isBranchExam = false)
+                        coroutineScope.launch {
+                            runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
+                                .onSuccess {
+                                    val journalResult = examStore.saveToToday(exam.totalQuestions)
+                                    onSaved(); savedSuccessfully = true
+                                    message = if (journalResult is FocusSessionRepository.SaveResult.Saved)
+                                        "$curriculum sonucu kaydedildi · ${exam.totalNet} net · ${exam.totalQuestions} soru"
+                                    else "$curriculum sonucu kaydedildi; günlük çalışma kaydı tamamlanamadı."
+                                    state = store.snapshot(); examState = examStore.snapshot(); showFullExamResultDialog = false
+                                }
+                                .onFailure { fullResultError = "Sınav sonucu kaydedilemedi. Tekrar dene." }
+                        }
+                    }
+                }) { Text("Sonucu kaydet") }
+            },
+            dismissButton = { TextButton(onClick = { showFullExamResultDialog = false }) { Text("Daha sonra") } }
+        )
+    }
     if (showBranchResultDialog) {
         val scope = examStore.wrongOutcomeScope()
         val curriculum = scope.substringBefore("|")
@@ -329,7 +460,8 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
         val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
             .getOrDefault(AytField.SAYISAL)
-        val total = branchQuestionCount.toIntOrNull()
+        val total = SubjectConfigs.branchSubjectsFor(type, field)
+            .firstOrNull { it.name == subject }?.questionCount ?: 40
         val correct = branchCorrect.toIntOrNull()
         val wrong = branchWrong.toIntOrNull()
         AlertDialog(
@@ -338,12 +470,18 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Süre tamamlandı. Deneme istatistiklerini gir.")
-                    OutlinedTextField(
-                        value = branchQuestionCount,
-                        onValueChange = { branchQuestionCount = it.filter(Char::isDigit).take(3); branchResultError = null },
-                        label = { Text("Toplam soru") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    )
+                    Text("Toplam soru: $total · Boş sayısı otomatik hesaplanır")
+                    if ((branchWrong.toIntOrNull() ?: 0) > 0) {
+                        val outcomeKey = scope + "|" + subject
+                        WrongOutcomePicker(
+                            subject = subject, examType = type.name, aytField = field,
+                            outcomes = learningOutcomes,
+                            selectedIds = examStore.wrongOutcomeIds(outcomeKey),
+                            selectedReasons = examStore.wrongOutcomeReasons(outcomeKey),
+                            onSelectionChanged = { examStore.setWrongOutcomeIds(outcomeKey, it) },
+                            onReasonChanged = { id, reason -> examStore.setWrongOutcomeReason(outcomeKey, id, reason) }
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = branchCorrect,
@@ -360,18 +498,31 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Text("Boş: ${if (total != null && correct != null && wrong != null) (total - correct - wrong).coerceAtLeast(0) else "—"}",
+                    Text("Boş: ${if (correct != null && wrong != null) (total - correct - wrong).coerceAtLeast(0) else "—"}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (branchResultError != null) Text(branchResultError.orEmpty(), color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (total == null || total !in 1..200 || correct == null || wrong == null ||
+                    if (correct == null || wrong == null ||
                         correct < 0 || wrong < 0 || correct + wrong > total) {
                         branchResultError = "Soru sayısını ve doğru/yanlış sayılarını kontrol et."
                     } else {
-                        val minutesSpent = (state.elapsedMs / 60_000L).toInt().coerceIn(0, 600)
+                        var branchElapsedMs = 0L
+                        var activeBranch: String? = null
+                        var branchCursor = 0L
+                        examState.splits.sortedBy { it.elapsedMs }.forEach { split ->
+                            if (activeBranch == subject && split.elapsedMs > branchCursor) {
+                                branchElapsedMs += split.elapsedMs - branchCursor
+                            }
+                            activeBranch = split.label.substringBefore(" · ")
+                            branchCursor = split.elapsedMs
+                        }
+                        if (activeBranch == subject && state.elapsedMs > branchCursor) {
+                            branchElapsedMs += state.elapsedMs - branchCursor
+                        }
+                        val minutesSpent = (branchElapsedMs / 60_000L).toInt().coerceIn(0, if (type == ExamType.TYT) 165 else 180)
                         val exam = Exam(
                             id = System.currentTimeMillis(),
                             title = "$subject Branş Denemesi",
@@ -383,14 +534,15 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                                 correct = correct,
                                 wrong = wrong,
                                 blank = total - correct - wrong,
-                                timeMinutes = minutesSpent
+                                timeMinutes = minutesSpent,
+                                weakTopics = if (wrong > 0) examStore.wrongOutcomeIds(scope + "|" + subject).toList() else emptyList()
                             )),
                             isBranchExam = true
                         )
                         coroutineScope.launch {
                             runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
                                 .onSuccess {
-                                    val journalResult = examStore.saveToToday()
+                                    val journalResult = examStore.saveToToday(exam.totalQuestions)
                                     onSaved()
                                     savedSuccessfully = true
                                     message = if (journalResult is FocusSessionRepository.SaveResult.Saved)

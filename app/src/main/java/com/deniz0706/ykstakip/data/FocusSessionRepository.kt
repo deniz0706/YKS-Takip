@@ -152,7 +152,7 @@ class FocusSessionRepository(context: Context) {
      * the next session saved on the SAME day rather than rounded away or inflated.
      * A successful save clears the session; failed saves leave its time intact.
      */
-    fun saveToToday(): SaveResult {
+    fun saveToToday(questionCount: Int = 0): SaveResult {
         val session = pause()
         if (session.elapsedMs <= 0L) return SaveResult.NoTime
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -166,8 +166,9 @@ class FocusSessionRepository(context: Context) {
         if (!FocusSessionSaveMath.fitsDailyLimit(previous.studyMinutes, wholeMinutes)) {
             return SaveResult.DailyLimit
         }
-        if (wholeMinutes > 0) {
+        if (wholeMinutes > 0 || questionCount > 0) {
             studyRepository.save(previous.copy(
+                questionCount = previous.questionCount + questionCount.coerceAtLeast(0),
                 studyMinutes = previous.studyMinutes + wholeMinutes
             ))
         }
