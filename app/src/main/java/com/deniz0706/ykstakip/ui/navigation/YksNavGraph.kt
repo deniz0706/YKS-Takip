@@ -682,7 +682,27 @@ fun YksNavHost(
                     onSave = { updated ->
                         coroutineScope.launch {
                             runCatching { examViewModel.saveExam(updated) }
-                                .onSuccess { navController.popBackStack() }
+                                .onSuccess {
+                                    val studyRepository = com.deniz0706.ykstakip.data.StudyRepository(appContext)
+                                    if (editingExam.date == updated.date) {
+                                        val day = studyRepository.get(updated.date)
+                                            ?: com.deniz0706.ykstakip.domain.model.StudyDay(updated.date, 0, 0)
+                                        studyRepository.save(day.copy(
+                                            questionCount = (day.questionCount + updated.totalQuestions - editingExam.totalQuestions).coerceAtLeast(0)
+                                        ))
+                                    } else {
+                                        val oldDay = studyRepository.get(editingExam.date)
+                                        if (oldDay != null) studyRepository.save(oldDay.copy(
+                                            questionCount = (oldDay.questionCount - editingExam.totalQuestions).coerceAtLeast(0)
+                                        ))
+                                        val newDay = studyRepository.get(updated.date)
+                                            ?: com.deniz0706.ykstakip.domain.model.StudyDay(updated.date, 0, 0)
+                                        studyRepository.save(newDay.copy(
+                                            questionCount = newDay.questionCount + updated.totalQuestions
+                                        ))
+                                    }
+                                    navController.popBackStack()
+                                }
                                 .onFailure { error ->
                                     android.widget.Toast.makeText(
                                         appContext,
