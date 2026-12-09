@@ -341,6 +341,98 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 
+    if (showFullExamResultDialog) {
+        val scope = examStore.wrongOutcomeScope()
+        val curriculum = if (examState.examType == "AYT") "AYT" else "TYT"
+        val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }.getOrDefault(AytField.SAYISAL)
+        val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
+        val configs = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT) else SubjectConfigs.subjectsFor(field)
+        val subjectTimes = mutableMapOf<String, Long>()
+        var activeSubject: String? = null
+        var cursor = 0L
+        examState.splits.sortedBy { it.elapsedMs }.forEach { split ->
+            if (activeSubject != null && split.elapsedMs > cursor) {
+                val key = activeSubject!!
+                subjectTimes[key] = (subjectTimes[key] ?: 0L) + split.elapsedMs - cursor
+            }
+            activeSubject = split.label.substringBefore(" · ").takeIf { it != "Genel Çalışma" }
+            cursor = split.elapsedMs
+        }
+        if (activeSubject != null && state.elapsedMs > cursor) {
+            val key = activeSubject!!
+            subjectTimes[key] = (subjectTimes[key] ?: 0L) + state.elapsedMs - cursor
+        }
+        val results = configs.map { config ->
+            val correct = fullCorrect[config.name]?.toIntOrNull() ?: 0
+            val wrong = fullWrong[config.name]?.toIntOrNull() ?: 0
+            SubjectResult(
+                subject = config.name, correct = correct, wrong = wrong,
+                blank = config.questionCount - correct - wrong,
+                timeMinutes = ((subjectTimes[config.name] ?: 0L) / 60_000L).toInt(),
+                weakTopics = examStore.wrongOutcomeIds(scope + "|" + config.name).toList()
+            )
+        }
+        val valid = configs.all { config ->
+            val correct = fullCorrect[config.name]?.toIntOrNull() ?: 0
+            val wrong = fullWrong[config.name]?.toIntOrNull() ?: 0
+            correct >= 0 && wrong >= 0 && correct + wrong <= config.questionCount
+        }
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("$curriculum denemesi · Sonuçlar") },
+            text = {
+                Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Her dersin doğru ve yanlışını gir. Boşlar otomatik hesaplanır; süreler kronometreden alınır.")
+                    configs.forEach { config ->
+                        val correct = fullCorrect[config.name].orEmpty()
+                        val wrong = fullWrong[config.name].orEmpty()
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("${config.name} · ${config.questionCount} soru", fontWeight = FontWeight.SemiBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(correct, { fullCorrect[config.name] = it.filter(Char::isDigit).take(3); fullResultError = null },
+                                    label = { Text("Doğru") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                                OutlinedTextField(wrong, { fullWrong[config.name] = it.filter(Char::isDigit).take(3); fullResultError = null },
+                                    label = { Text("Yanlış") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                            }
+                            val blank = (config.questionCount - (correct.toIntOrNull() ?: 0) - (wrong.toIntOrNull() ?: 0)).coerceAtLeast(0)
+                            Text("Boş: $blank · Süre: ${((subjectTimes[config.name] ?: 0L) / 60_000L)} dk", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+                            if ((wrong.toIntOrNull() ?: 0) > 0) {
+                                val outcomeKey = scope + "|" + config.name
+                                WrongOutcomePicker(subject = config.name, examType = type.name, aytField = field, outcomes = learningOutcomes,
+                                    selectedIds = examStore.wrongOutcomeIds(outcomeKey), selectedReasons = examStore.wrongOutcomeReasons(outcomeKey),
+                                    onSelectionChanged = { examStore.setWrongOutcomeIds(outcomeKey, it) },
+                                    onReasonChanged = { id, reason -> examStore.setWrongOutcomeReason(outcomeKey, id, reason) })
+                            }
+                        }
+                    }
+                    if (fullResultError != null) Text(fullResultError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                    if (!valid) Text("Doğru + yanlış, ilgili dersin soru sayısını aşamaz.", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (!valid) fullResultError = "Doğru ve yanlış sayılarını kontrol et."
+                    else {
+                        val exam = Exam(id = System.currentTimeMillis(), title = "$curriculum Denemesi", date = java.time.LocalDate.now().toString(),
+                            type = type, aytField = if (type == ExamType.AYT) field else null, subjects = results, isBranchExam = false)
+                        coroutineScope.launch {
+                            runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
+                                .onSuccess {
+                                    val journalResult = examStore.saveToToday(exam.totalQuestions)
+                                    onSaved(); savedSuccessfully = true
+                                    message = if (journalResult is FocusSessionRepository.SaveResult.Saved)
+                                        "$curriculum sonucu kaydedildi · ${exam.totalNet} net · ${exam.totalQuestions} soru"
+                                    else "$curriculum sonucu kaydedildi; günlük çalışma kaydı tamamlanamadı."
+                                    state = store.snapshot(); examState = examStore.snapshot(); showFullExamResultDialog = false
+                                }
+                                .onFailure { fullResultError = "Sınav sonucu kaydedilemedi. Tekrar dene." }
+                        }
+                    }
+                }) { Text("Sonucu kaydet") }
+            },
+            dismissButton = { TextButton(onClick = { showFullExamResultDialog = false }) { Text("Daha sonra") } }
+        )
+    }
     if (showBranchResultDialog) {
         val scope = examStore.wrongOutcomeScope()
         val curriculum = scope.substringBefore("|")
