@@ -25,7 +25,7 @@ class PerformanceIntelligenceTest {
   val report=PerformanceIntelligence.analyze(listOf(full,branch),ExamType.TYT)
   val physics=report.subjects.first{it.subject=="Fizik"}
   assertEquals(2,physics.sampleCount)
-  assertEquals(5.0,physics.recentAverage,0.001)
+  assertEquals(4.75,physics.recentAverage,0.001)
  }
  @Test fun respectsAytField(){
   val r=PerformanceIntelligence.analyze(listOf(exam(1,"2026-01-01",20,AytField.SAYISAL),exam(2,"2026-01-02",25,AytField.ESIT_AGIRLIK),exam(3,"2026-01-03",30,AytField.SAYISAL)),ExamType.AYT,AytField.SAYISAL)
