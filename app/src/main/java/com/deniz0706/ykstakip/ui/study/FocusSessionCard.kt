@@ -512,7 +512,8 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                                 correct = correct,
                                 wrong = wrong,
                                 blank = total - correct - wrong,
-                                timeMinutes = minutesSpent
+                                timeMinutes = minutesSpent,
+                                weakTopics = examStore.wrongOutcomeIds(scope + "|" + subject).toList()
                             )),
                             isBranchExam = true
                         )
