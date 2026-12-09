@@ -19,6 +19,8 @@ import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
 import com.deniz0706.ykstakip.data.LearningRepository
 import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
+import com.deniz0706.ykstakip.data.LearningRepository
+import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
@@ -43,6 +45,8 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     val coroutineScope = rememberCoroutineScope()
     val store = remember(context) { FocusSessionRepository(context) }
     val examStore = remember(context) { ExamSessionRepository(context) }
+    val learningRepository = remember(context) { LearningRepository(context) }
+    val learningOutcomes = remember(learningRepository) { learningRepository.outcomes() }
     val breakStore = remember(context) { com.deniz0706.ykstakip.data.PomodoroBreakRepository(context) }
     var examState by remember(examStore) { mutableStateOf(examStore.snapshot()) }
     var state by remember(store) { mutableStateOf(store.snapshot()) }
@@ -339,6 +343,15 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Süre tamamlandı. Deneme istatistiklerini gir.")
                     Text("Toplam soru: $total · Boş sayısı otomatik hesaplanır")
+                    val outcomeKey = scope + "|" + subject
+                    WrongOutcomePicker(
+                        subject = subject, examType = type.name, aytField = field,
+                        outcomes = learningOutcomes,
+                        selectedIds = examStore.wrongOutcomeIds(outcomeKey),
+                        selectedReasons = examStore.wrongOutcomeReasons(outcomeKey),
+                        onSelectionChanged = { examStore.setWrongOutcomeIds(outcomeKey, it) },
+                        onReasonChanged = { id, reason -> examStore.setWrongOutcomeReason(outcomeKey, id, reason) }
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = branchCorrect,
