@@ -73,6 +73,11 @@ fun ExamModeCard(
     LaunchedEffect(curriculumType, aytField) {
         repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
     }
+    val colors = MaterialTheme.colorScheme
+    val subjects = when (curriculumType) {
+        "TYT" -> listOf("Türkçe", "Sosyal Bilimler", "Matematik", "Fen Bilimleri")
+        else -> SubjectConfigs.subjectsFor(aytField).map { it.name }
+    }
     LaunchedEffect(curriculumType, subjects) {
         val active = selectedSubject?.takeIf { it in subjects } ?: subjects.firstOrNull()
         if (active != null && selectedSubject != active) {
@@ -81,11 +86,6 @@ fun ExamModeCard(
             paceTarget = studyLogs.targetMinutes(active)
             onTimerChanged()
         }
-    }
-    val colors = MaterialTheme.colorScheme
-    val subjects = when (curriculumType) {
-        "TYT" -> listOf("Türkçe", "Sosyal Bilimler", "Matematik", "Fen Bilimleri")
-        else -> SubjectConfigs.subjectsFor(aytField).map { it.name }
     }
     val chipColors = FilterChipDefaults.filterChipColors(
         containerColor = colors.surfaceContainerHighest,
