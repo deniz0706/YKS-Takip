@@ -71,6 +71,50 @@ class ExamEntryScreenUiTest {
     }
 
     @Test
+    fun tyt_physics_branch_uses_seven_question_catalog_entry() {
+        val saved = AtomicReference<Exam?>(null)
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(onBack = {}, onSave = { saved.set(it) })
+            }
+        }
+
+        composeRule.onNodeWithText("Branş denemesi").performClick()
+        composeRule.onNodeWithText("Fizik").performClick()
+        composeRule.onNodeWithText("Deneme adı *").performTextInput("TYT Fizik")
+        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+
+        composeRule.runOnIdle {
+            val exam = saved.get()
+            assertNotNull(exam)
+            assertEquals(true, exam!!.isBranchExam)
+            assertEquals(7, exam.totalQuestions)
+            assertEquals("Fizik", exam.subjects.single().subject)
+        }
+    }
+
+    @Test
+    fun ayt_branch_time_is_capped_at_180_minutes() {
+        val saved = AtomicReference<Exam?>(null)
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(onBack = {}, onSave = { saved.set(it) }, initialType = ExamType.AYT)
+            }
+        }
+
+        composeRule.onNodeWithText("Deneme adı *").performTextInput("AYT Süre Sınırı")
+        composeRule.onAllNodesWithText("Süre (dakika, en fazla 180)").onFirst()
+            .performTextInput("999")
+        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+
+        composeRule.runOnIdle {
+            val exam = saved.get()
+            assertNotNull(exam)
+            assertEquals(180, exam!!.subjects.first().timeMinutes)
+        }
+    }
+
+    @Test
     fun subject_net_updates_live_and_answer_values_are_bounded() {
         composeRule.setContent {
             YksTheme {
