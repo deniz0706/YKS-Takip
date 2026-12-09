@@ -646,7 +646,15 @@ fun YksNavHost(
                 onSave = { exam ->
                     coroutineScope.launch {
                         runCatching { examViewModel.saveExam(exam) }
-                            .onSuccess { navController.popBackStack() }
+                            .onSuccess {
+                                val studyRepository = com.deniz0706.ykstakip.data.StudyRepository(appContext)
+                                val previous = studyRepository.get(exam.date)
+                                    ?: com.deniz0706.ykstakip.domain.model.StudyDay(exam.date, 0, 0)
+                                studyRepository.save(previous.copy(
+                                    questionCount = previous.questionCount + exam.totalQuestions
+                                ))
+                                navController.popBackStack()
+                            }
                             .onFailure { error ->
                                 android.widget.Toast.makeText(
                                     appContext,
