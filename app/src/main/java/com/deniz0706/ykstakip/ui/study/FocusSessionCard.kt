@@ -451,15 +451,17 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Süre tamamlandı. Deneme istatistiklerini gir.")
                     Text("Toplam soru: $total · Boş sayısı otomatik hesaplanır")
-                    val outcomeKey = scope + "|" + subject
-                    WrongOutcomePicker(
-                        subject = subject, examType = type.name, aytField = field,
-                        outcomes = learningOutcomes,
-                        selectedIds = examStore.wrongOutcomeIds(outcomeKey),
-                        selectedReasons = examStore.wrongOutcomeReasons(outcomeKey),
-                        onSelectionChanged = { examStore.setWrongOutcomeIds(outcomeKey, it) },
-                        onReasonChanged = { id, reason -> examStore.setWrongOutcomeReason(outcomeKey, id, reason) }
-                    )
+                    if ((branchWrong.toIntOrNull() ?: 0) > 0) {
+                        val outcomeKey = scope + "|" + subject
+                        WrongOutcomePicker(
+                            subject = subject, examType = type.name, aytField = field,
+                            outcomes = learningOutcomes,
+                            selectedIds = examStore.wrongOutcomeIds(outcomeKey),
+                            selectedReasons = examStore.wrongOutcomeReasons(outcomeKey),
+                            onSelectionChanged = { examStore.setWrongOutcomeIds(outcomeKey, it) },
+                            onReasonChanged = { id, reason -> examStore.setWrongOutcomeReason(outcomeKey, id, reason) }
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = branchCorrect,
@@ -513,7 +515,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                                 wrong = wrong,
                                 blank = total - correct - wrong,
                                 timeMinutes = minutesSpent,
-                                weakTopics = examStore.wrongOutcomeIds(scope + "|" + subject).toList()
+                                weakTopics = if (wrong > 0) examStore.wrongOutcomeIds(scope + "|" + subject).toList() else emptyList()
                             )),
                             isBranchExam = true
                         )
