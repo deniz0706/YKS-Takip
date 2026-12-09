@@ -102,7 +102,7 @@ fun ExamEntryScreen(
     val times = remember(initialExam) {
         mutableStateMapOf<String, String>().apply {
             initialExam?.subjects?.forEach { subject ->
-                put(subject.subject, subject.timeMinutes.coerceIn(0, 600).toString())
+                put(subject.subject, subject.timeMinutes.coerceIn(0, if (initialExam?.type == ExamType.TYT) 165 else 180).toString())
             }
         }
     }
@@ -166,8 +166,7 @@ fun ExamEntryScreen(
                             selected = type == option,
                             onClick = {
                                 type = option
-                                if (isBranchExam) branchSubject = (if (option == ExamType.TYT)
-                                    SubjectConfigs.subjectsFor(ExamType.TYT) else SubjectConfigs.subjectsFor(aytField)).first().name
+                                if (isBranchExam) branchSubject = SubjectConfigs.branchSubjectsFor(option, aytField).first().name
                             },
                             label = { Text(option.label) },
                             colors = choiceColors
@@ -179,8 +178,7 @@ fun ExamEntryScreen(
                             val enabling = !isBranchExam
                             isBranchExam = enabling
                             if (enabling) {
-                                val available = if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-                                    else SubjectConfigs.subjectsFor(aytField)
+                                val available = SubjectConfigs.branchSubjectsFor(type, aytField)
                                 if (available.none { it.name == branchSubject }) branchSubject = available.first().name
                             }
                         },
@@ -209,7 +207,7 @@ fun ExamEntryScreen(
                                 selected = aytField == field,
                                 onClick = {
                                     aytField = field
-                                    if (isBranchExam) branchSubject = SubjectConfigs.subjectsFor(field).first().name
+                                    if (isBranchExam) branchSubject = SubjectConfigs.branchSubjectsFor(type, field).first().name
                                 },
                                 label = { Text(field.label) },
                                 colors = choiceColors
