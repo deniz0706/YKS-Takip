@@ -440,8 +440,8 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         val type = if (curriculum == "AYT") ExamType.AYT else ExamType.TYT
         val field = runCatching { AytField.valueOf(scope.substringAfter("|", "SAYISAL")) }
             .getOrDefault(AytField.SAYISAL)
-        val total = (if (type == ExamType.TYT) SubjectConfigs.subjectsFor(ExamType.TYT)
-            else SubjectConfigs.subjectsFor(field)).firstOrNull { it.name == subject }?.questionCount ?: 40
+        val total = SubjectConfigs.branchSubjectsFor(type, field)
+            .firstOrNull { it.name == subject }?.questionCount ?: 40
         val correct = branchCorrect.toIntOrNull()
         val wrong = branchWrong.toIntOrNull()
         AlertDialog(
