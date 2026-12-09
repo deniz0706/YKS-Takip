@@ -97,7 +97,7 @@ class ExamSessionRepository(context: Context) {
         return snapshot()
     }
 
-    fun saveToToday(): FocusSessionRepository.SaveResult {
+    fun saveToToday(questionCount: Int = 0): FocusSessionRepository.SaveResult {
         val elapsedBeforeSave = timer.snapshot().elapsedMs
         val markers = readSplits().sortedBy { it.elapsedMs }
         val segments = mutableListOf<Pair<String, Long>>()
@@ -117,7 +117,7 @@ class ExamSessionRepository(context: Context) {
             segments.add(activeLabel!! to (elapsedBeforeSave - cursor))
         }
 
-        val result = timer.saveToToday()
+        val result = timer.saveToToday(questionCount)
         if (result is FocusSessionRepository.SaveResult.Saved) {
             val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
             studyLogs.addAll(segments.mapNotNull { (label, durationMs) ->
