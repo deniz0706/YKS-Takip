@@ -81,8 +81,19 @@ class ProductivityLogRepositoryTest {
         val result = FocusSessionRepository(context).saveToToday()
 
         assertTrue(result === FocusSessionRepository.SaveResult.JournalError)
-        assertEquals(now - 120_000L, context.getSharedPreferences(
-            "yks_focus_session", Context.MODE_PRIVATE
-        ).getLong("started_at", 0L))
+        val timerPrefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+        assertEquals(0L, timerPrefs.getLong("started_at", 0L))
+        assertTrue(timerPrefs.getString("pending_productivity_segment_id", null) != null)
+        assertEquals(120_000L, timerPrefs.getLong("accumulated", 0L))
+
+        // Repair the ledger and retry after the original active timer has been paused.
+        context.getSharedPreferences("yks_productivity_sessions", Context.MODE_PRIVATE)
+            .edit().putString("sessions", "[]").commit()
+        val retried = FocusSessionRepository(context).saveToToday()
+
+        assertTrue(retried is FocusSessionRepository.SaveResult.Saved)
+        assertEquals(1, ProductivityLogRepository(context).recent().size)
+        assertEquals(0L, timerPrefs.getLong("pending_productivity_duration", 0L))
+        assertEquals(0L, timerPrefs.getLong("accumulated", 0L))
     }
 }
