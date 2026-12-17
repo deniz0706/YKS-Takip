@@ -30,7 +30,8 @@ class StudySessionLogRepositoryTest {
         val entry = StudySessionLogRepository.Entry("2026-12-17", "Matematik", "Limit", 240_000L)
 
         assertTrue(repository.addAll(listOf(entry), "exam-save:stable"))
-        assertTrue(repository.addAll(listOf(entry), "exam-save:stable"))
+        // A fresh repository instance simulates a process restart before retry.
+        assertTrue(StudySessionLogRepository(context).addAll(listOf(entry), "exam-save:stable"))
 
         assertEquals(1, repository.recent().size)
         assertEquals(240_000L, repository.recent().single().durationMs)
@@ -63,6 +64,20 @@ class StudySessionLogRepositoryTest {
         assertEquals(2, repository.recent().size)
         assertEquals("Matematik", repository.recent().last().subject)
         assertEquals(3, repository.targetMinutes("Fizik"))
+    }
+
+    @Test
+    fun malformedOperationLedgerBlocksWritesWithoutChangingEntries() {
+        val original = """[{"date":"2026-12-16","subject":"Biyoloji","topic":"Sistemler","durationMs":60000}]"""
+        prefs.edit().putString("entries", original).putString("applied_operations", "{broken").commit()
+        val repository = StudySessionLogRepository(context)
+
+        assertFalse(repository.addAll(
+            listOf(StudySessionLogRepository.Entry("2026-12-17", "Kimya", "Organik", 90_000L)),
+            "exam-save:ledger-corrupt"
+        ))
+        assertEquals(original, prefs.getString("entries", null))
+        assertEquals("{broken", prefs.getString("applied_operations", null))
     }
 
     @Test
