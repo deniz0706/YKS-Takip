@@ -256,6 +256,31 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             YksOutlineButton(
                 text = "✓ Kaydet",
                 onClick = {
+                    if (showExamTimer && examStore.hasPendingSave()) {
+                        val retryResult = examStore.saveToToday()
+                        examState = examStore.snapshot()
+                        state = store.snapshot()
+                        when (retryResult) {
+                            is FocusSessionRepository.SaveResult.Saved -> {
+                                onSaved()
+                                savedSuccessfully = true
+                                message = "Bekleyen sınav kaydı tamamlandı."
+                            }
+                            FocusSessionRepository.SaveResult.DailyLimit -> {
+                                savedSuccessfully = false
+                                message = "Sorular kaydedildi; süre günlük sınıra takıldı. Yarın tekrar deneyebilirsin."
+                            }
+                            FocusSessionRepository.SaveResult.NoTime -> {
+                                savedSuccessfully = false
+                                message = "Bekleyen kayıt için süre bulunamadı."
+                            }
+                            FocusSessionRepository.SaveResult.JournalError -> {
+                                savedSuccessfully = false
+                                message = "Bekleyen kayıt tamamlanamadı. Veriler korunuyor, tekrar deneyebilirsin."
+                            }
+                        }
+                        return@YksOutlineButton
+                    }
                     // A branch session must collect its result before the session is
                     // written to the daily log, whether it ended naturally or early.
                     if (showExamTimer && examState.examType != "BRANŞ") {
@@ -303,7 +328,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         }
                     }
                 },
-                enabled = !state.running && state.elapsedMs > 0L,
+                enabled = !state.running && (state.elapsedMs > 0L || (showExamTimer && examStore.hasPendingSave())),
                 modifier = Modifier.weight(1f)
             )
         }
