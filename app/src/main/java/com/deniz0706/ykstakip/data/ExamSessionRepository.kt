@@ -74,6 +74,7 @@ class ExamSessionRepository(context: Context) {
     }
 
     fun configure(type: String, customMinutes: Int? = null): State {
+        check(!hasPendingSave()) { "Önce bekleyen sınav kaydını tamamla." }
         require(type in setOf("TYT", "AYT", "BRANŞ"))
         val minutes = customMinutes ?: if (type == "BRANŞ") 60 else ExamSessionMath.defaultDurationMinutes(type)
         require(minutes in ExamSessionMath.MIN_DURATION_MINUTES..ExamSessionMath.MAX_DURATION_MINUTES)
@@ -86,6 +87,7 @@ class ExamSessionRepository(context: Context) {
     }
 
     fun start(): State {
+        check(!hasPendingSave()) { "Önce bekleyen sınav kaydını tamamla." }
         if (readSplits().isEmpty()) recordSplit("Genel Çalışma")
         timer.start()
         return snapshot()
