@@ -29,6 +29,10 @@ class FocusSessionRepository(context: Context) {
     companion object {
         const val MAX_MINUTES = 1440
         const val MAX_STOPWATCH_MS = MAX_MINUTES * 60_000L
+        private const val KEY_PENDING_SEGMENT_ID = "pending_productivity_segment_id"
+        private const val KEY_PENDING_STARTED_AT = "pending_productivity_started_at"
+        private const val KEY_PENDING_DURATION = "pending_productivity_duration"
+        private const val KEY_PENDING_QUESTIONS = "pending_productivity_questions"
     }
 
     private fun targetMinutes(): Int = prefs.getInt("duration", 25).coerceIn(1, MAX_MINUTES)
@@ -73,7 +77,9 @@ class FocusSessionRepository(context: Context) {
 
     fun start(): Snapshot {
         val state = snapshot()
-        if (!state.running && !state.completed && !state.limitReached) {
+        // Do not start a new segment while a previous productivity write is pending.
+        if (prefs.getString(KEY_PENDING_SEGMENT_ID, null) == null &&
+            !state.running && !state.completed && !state.limitReached) {
             val now = System.currentTimeMillis()
             val date = currentDateKey()
             prefs.edit()
@@ -88,30 +94,55 @@ class FocusSessionRepository(context: Context) {
 
     fun pause(): Snapshot {
         val state = snapshot()
-        val startedAt = startTime()
-        val now = System.currentTimeMillis()
-        if (startedAt > 0L && now > startedAt) {
-            val date = prefs.getString("segment_date", currentDateKey()) ?: currentDateKey()
-            val before = prefs.getInt("questions_at_start", questionsFor(date))
-            val solvedDuringSession = (questionsFor(date) - before).coerceAtLeast(0)
-            val duration = now - startedAt
-            if (!productivityLogRepository.add(
-                    startedAtMillis = startedAt,
-                    durationMillis = duration,
-                    questionCount = solvedDuringSession,
-                    sessionId = prefs.getString("segment_id", null) ?: "focus:$startedAt"
-                )) {
-                // Keep the active segment intact. A later retry uses the same ID.
-                return snapshot()
+        if (prefs.getString(KEY_PENDING_SEGMENT_ID, null) == null) {
+            val startedAt = startTime()
+            val now = System.currentTimeMillis()
+            if (startedAt > 0L && now > startedAt) {
+                val date = prefs.getString("segment_date", currentDateKey()) ?: currentDateKey()
+                val before = prefs.getInt("questions_at_start", questionsFor(date))
+                val solvedDuringSession = (questionsFor(date) - before).coerceAtLeast(0)
+                val duration = now - startedAt
+                val pendingSaved = prefs.edit()
+                    .putLong(KEY_PENDING_STARTED_AT, startedAt)
+                    .putLong(KEY_PENDING_DURATION, duration)
+                    .putInt(KEY_PENDING_QUESTIONS, solvedDuringSession)
+                    .putString(KEY_PENDING_SEGMENT_ID,
+                        prefs.getString("segment_id", null) ?: "focus:$startedAt")
+                    .putLong("accumulated", state.elapsedMs)
+                    .remove("started_at")
+                    .remove("segment_id")
+                    .remove("segment_date")
+                    .remove("questions_at_start")
+                    .commit()
+                if (!pendingSaved) return snapshot()
+            } else {
+                prefs.edit().putLong("accumulated", state.elapsedMs)
+                    .remove("started_at").remove("segment_id")
+                    .remove("segment_date").remove("questions_at_start").commit()
             }
         }
-        prefs.edit().putLong("accumulated", state.elapsedMs)
-            .remove("started_at")
-            .remove("segment_id")
-            .remove("segment_date")
-            .remove("questions_at_start")
-            .commit()
+        flushPendingProductivitySegment()
         return snapshot()
+    }
+
+    private fun flushPendingProductivitySegment(): Boolean {
+        val sessionId = prefs.getString(KEY_PENDING_SEGMENT_ID, null) ?: return true
+        val startedAt = prefs.getLong(KEY_PENDING_STARTED_AT, 0L)
+        val duration = prefs.getLong(KEY_PENDING_DURATION, 0L)
+        val questions = prefs.getInt(KEY_PENDING_QUESTIONS, 0)
+        val saved = productivityLogRepository.add(
+            startedAtMillis = startedAt,
+            durationMillis = duration,
+            questionCount = questions,
+            sessionId = sessionId
+        )
+        if (!saved) return false
+        return prefs.edit()
+            .remove(KEY_PENDING_SEGMENT_ID)
+            .remove(KEY_PENDING_STARTED_AT)
+            .remove(KEY_PENDING_DURATION)
+            .remove(KEY_PENDING_QUESTIONS)
+            .commit()
     }
 
     fun discard(): Snapshot {
@@ -169,7 +200,9 @@ class FocusSessionRepository(context: Context) {
      */
     fun saveToToday(): SaveResult {
         val session = pause()
-        if (startTime() > 0L) return SaveResult.JournalError
+        if (startTime() > 0L || prefs.getString(KEY_PENDING_SEGMENT_ID, null) != null) {
+            return SaveResult.JournalError
+        }
         if (session.elapsedMs <= 0L) return SaveResult.NoTime
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val remainder = if (prefs.getString("carry_date", null) == date) {
