@@ -306,6 +306,17 @@ class LearningRepository(context: Context) {
     /** Idempotent wrong-outcome update used by replayable exam-save operations. */
     fun markWrong(id: String, operationId: String): Boolean {
         require(id.isNotBlank() && operationId.isNotBlank())
+        // Validate the source before calling outcomes(), whose legacy read
+        // behavior intentionally falls back to the seeded catalog.
+        try {
+            val raw = prefs.getString("outcomes", "[]") ?: "[]"
+            val array = JSONArray(raw)
+            for (index in 0 until array.length()) {
+                LearningOutcome.fromJson(array.getJSONObject(index))
+            }
+        } catch (_: Exception) {
+            return false
+        }
         val key = "$operationId:$id"
         val applied = try {
             val array = JSONArray(prefs.getString("applied_wrong_operations", "[]") ?: "[]")
