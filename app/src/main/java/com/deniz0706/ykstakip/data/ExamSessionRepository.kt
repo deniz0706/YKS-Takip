@@ -220,7 +220,7 @@ class ExamSessionRepository(context: Context) {
                 .getOrElse { return FocusSessionRepository.SaveResult.JournalError }
         }
 
-        val result = timer.saveToToday(pending.questionCount, pending.operationId)
+        val result = timer.saveToToday(pending.questionCount, pending.operationId, pending.date)
         if (result is FocusSessionRepository.SaveResult.Saved) {
             if (!studyLogs.addAll(pending.segments, pending.operationId)) {
                 return FocusSessionRepository.SaveResult.JournalError
