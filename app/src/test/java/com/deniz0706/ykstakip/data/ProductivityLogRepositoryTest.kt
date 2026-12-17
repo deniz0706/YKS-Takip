@@ -96,4 +96,25 @@ class ProductivityLogRepositoryTest {
         assertEquals(0L, timerPrefs.getLong("pending_productivity_duration", 0L))
         assertEquals(0L, timerPrefs.getLong("accumulated", 0L))
     }
+    @Test
+    fun explicitDiscardClearsPendingProductivityRecordAndAllowsNewSession() {
+        val prefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putLong("accumulated", 180_000L)
+            .putString("pending_productivity_segment_id", "focus:pending")
+            .putLong("pending_productivity_started_at", System.currentTimeMillis() - 180_000L)
+            .putLong("pending_productivity_duration", 180_000L)
+            .putInt("pending_productivity_questions", 4)
+            .commit()
+
+        val repository = FocusSessionRepository(context)
+        repository.discard()
+
+        assertEquals(null, prefs.getString("pending_productivity_segment_id", null))
+        assertEquals(0L, prefs.getLong("pending_productivity_duration", 0L))
+        assertEquals(0L, prefs.getLong("accumulated", 0L))
+        repository.start()
+        assertTrue(prefs.getLong("started_at", 0L) > 0L)
+    }
+
 }
