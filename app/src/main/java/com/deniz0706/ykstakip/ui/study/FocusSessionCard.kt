@@ -249,7 +249,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     examState = examStore.snapshot()
                     message = null; savedSuccessfully = false
                 },
-                enabled = !state.completed && !state.limitReached,
+                enabled = !state.completed && !state.limitReached && !(showExamTimer && examStore.hasPendingSave()),
                 modifier = Modifier.weight(1f),
                 fullWidth = false
             )
