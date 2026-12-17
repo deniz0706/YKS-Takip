@@ -662,29 +662,8 @@ fun YksNavHost(
                 onBack = { navController.popBackStack() },
                 onSave = { exam ->
                     coroutineScope.launch {
-                        val studyRepository = com.deniz0706.ykstakip.data.StudyRepository(appContext)
-                        val previousDay = studyRepository.get(exam.date)
-                        if (studyRepository.hasUnreadableLegacyData()) {
-                            android.widget.Toast.makeText(
-                                appContext,
-                                "Günlük soru geçmişi okunamadığı için deneme güvenli biçimde kaydedilemedi.",
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                            return@launch
-                        }
-                        runCatching {
-                            try {
-                                examViewModel.saveExam(exam)
-                                val day = previousDay
-                                    ?: com.deniz0706.ykstakip.domain.model.StudyDay(exam.date, 0, 0)
-                                studyRepository.save(day.copy(
-                                    questionCount = day.questionCount + exam.totalQuestions
-                                ))
-                            } catch (error: Exception) {
-                                runCatching { examViewModel.deleteExam(exam.id) }
-                                throw error
-                            }
-                        }.onSuccess {
+                        runCatching { examViewModel.deleteExam(exam.id) }
+                        .onSuccess {
                             navController.popBackStack()
                         }.onFailure { error ->
                             android.widget.Toast.makeText(
@@ -712,55 +691,8 @@ fun YksNavHost(
                     onBack = { navController.popBackStack() },
                     onSave = { updated ->
                         coroutineScope.launch {
-                            val studyRepository = com.deniz0706.ykstakip.data.StudyRepository(appContext)
-                            val previousOldDay = studyRepository.get(editingExam.date)
-                            val previousNewDay = if (editingExam.date == updated.date) {
-                                previousOldDay
-                            } else {
-                                studyRepository.get(updated.date)
-                            }
-                            if (studyRepository.hasUnreadableLegacyData()) {
-                                android.widget.Toast.makeText(
-                                    appContext,
-                                    "Günlük soru geçmişi okunamadığı için deneme güvenli biçimde güncellenemedi.",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
-                                return@launch
-                            }
-                            runCatching {
-                                try {
-                                    examViewModel.saveExam(updated)
-                                    if (editingExam.date == updated.date) {
-                                        val day = previousOldDay
-                                            ?: com.deniz0706.ykstakip.domain.model.StudyDay(updated.date, 0, 0)
-                                        studyRepository.save(day.copy(
-                                            questionCount = (day.questionCount + updated.totalQuestions - editingExam.totalQuestions).coerceAtLeast(0)
-                                        ))
-                                    } else {
-                                        if (previousOldDay != null) {
-                                            studyRepository.save(previousOldDay.copy(
-                                                questionCount = (previousOldDay.questionCount - editingExam.totalQuestions).coerceAtLeast(0)
-                                            ))
-                                        }
-                                        val newDay = previousNewDay
-                                            ?: com.deniz0706.ykstakip.domain.model.StudyDay(updated.date, 0, 0)
-                                        studyRepository.save(newDay.copy(
-                                            questionCount = newDay.questionCount + updated.totalQuestions
-                                        ))
-                                    }
-                                } catch (error: Exception) {
-                                    runCatching { examViewModel.saveExam(editingExam) }
-                                    runCatching {
-                                        if (previousOldDay != null) studyRepository.save(previousOldDay)
-                                        else studyRepository.delete(editingExam.date)
-                                        if (updated.date != editingExam.date) {
-                                            if (previousNewDay != null) studyRepository.save(previousNewDay)
-                                            else studyRepository.delete(updated.date)
-                                        }
-                                    }
-                                    throw error
-                                }
-                            }.onSuccess {
+                            runCatching { examViewModel.saveExam(updated) }
+                            .onSuccess {
                                 navController.popBackStack()
                             }.onFailure { error ->
                                 android.widget.Toast.makeText(
