@@ -46,6 +46,88 @@ class StudyRepository(context: Context) {
 
     fun hasUnreadableLegacyData(): Boolean = writeGuard.isBlocked
 
+    /**
+     * Applies one focus/exam save exactly once. Question and time stages are
+     * committed with the daily row, so a retry after process death cannot add
+     * questions twice. A daily-limit result keeps the time stage pending while
+     * preserving the already-applied question stage.
+     */
+    fun applySession(
+        date: String,
+        questionCount: Int,
+        studyMinutes: Int,
+        operationId: String
+    ): SessionApplyResult {
+        require(date.isNotBlank() && operationId.isNotBlank())
+        require(questionCount >= 0 && studyMinutes >= 0)
+        val current = getAll().toMutableList()
+        if (writeGuard.isBlocked) return SessionApplyResult.JournalError
+        val operationStages = try {
+            val raw = prefs.getString(KEY_SESSION_OPERATIONS, "[]") ?: "[]"
+            val array = JSONArray(raw)
+            buildMap {
+                for (index in 0 until array.length()) {
+                    val item = array.getJSONObject(index)
+                    put(item.getString("id"), item.optBoolean("questionsApplied") to item.optBoolean("minutesApplied"))
+                }
+            }
+        } catch (_: Exception) {
+            writeGuard.markUnreadable()
+            return SessionApplyResult.JournalError
+        }
+        val stage = operationStages[operationId] ?: (false to false)
+        if (stage.second) return SessionApplyResult.AlreadyApplied
+
+        val index = current.indexOfFirst { it.date == date }
+        val previous = if (index >= 0) current[index] else StudyDay(date, 0, 0)
+        val questionsToAdd = if (stage.first) 0 else questionCount
+        val fits = StudyTimeAddition.fitsDailyLimit(previous.studyMinutes, studyMinutes)
+        val minutesToAdd = if (fits && !stage.second) studyMinutes else 0
+        if (index >= 0) {
+            current[index] = previous.copy(
+                questionCount = previous.questionCount + questionsToAdd,
+                studyMinutes = previous.studyMinutes + minutesToAdd
+            )
+        } else {
+            current.add(previous.copy(
+                questionCount = questionsToAdd,
+                studyMinutes = minutesToAdd
+            ))
+        }
+
+        val nextStages = operationStages.toMutableMap()
+        nextStages[operationId] = (stage.first || questionCount > 0) to (stage.second || fits)
+        val operationsJson = JSONArray().apply {
+            nextStages.forEach { (id, flags) ->
+                put(JSONObject().put("id", id)
+                    .put("questionsApplied", flags.first)
+                    .put("minutesApplied", flags.second))
+            }
+        }.toString()
+        val daysJson = JSONArray().apply {
+            current.sortedBy { it.date }.forEach { day ->
+                put(JSONObject().apply {
+                    put("date", day.date)
+                    put("questionCount", day.questionCount)
+                    put("studyMinutes", day.studyMinutes)
+                    put("estimated", day.estimated)
+                })
+            }
+        }.toString()
+        writeGuard.requireWritable()
+        val saved = prefs.edit()
+            .putString(KEY_STUDY_DAYS, daysJson)
+            .putString(KEY_SESSION_OPERATIONS, operationsJson)
+            .remove(KEY_BEFORE_IMPORT)
+            .remove(KEY_AFTER_IMPORT)
+            .commit()
+        if (!saved) return SessionApplyResult.JournalError
+        StudySummaryWidgetProvider.updateAll(app)
+        return if (fits) SessionApplyResult.Saved else SessionApplyResult.DailyLimit
+    }
+
+    enum class SessionApplyResult { Saved, AlreadyApplied, DailyLimit, JournalError }
+
     private fun persist(days: List<StudyDay>) {
         writeGuard.requireWritable()
         val array = JSONArray()
@@ -122,5 +204,6 @@ class StudyRepository(context: Context) {
         private const val KEY_STUDY_DAYS = "study_days"
         private const val KEY_BEFORE_IMPORT = "study_before_import"
         private const val KEY_AFTER_IMPORT = "study_after_import"
+        private const val KEY_SESSION_OPERATIONS = "applied_session_operations"
     }
 }
