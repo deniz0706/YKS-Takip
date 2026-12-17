@@ -54,8 +54,8 @@ internal fun PremiumIntelligenceCard(
 ) {
     val fullExams = remember(exams) { exams.filterNot { it.isBranchExam } }
     var selectedType by remember { mutableStateOf(ExamType.TYT) }
-    val availableAytFields = remember(fullExams) {
-        fullExams.filter { it.type == ExamType.AYT }.mapNotNull { it.aytField }.distinct()
+    val availableAytFields = remember(exams) {
+        exams.filter { it.type == ExamType.AYT }.mapNotNull { it.aytField }.distinct()
     }
     var selectedAytField by remember(availableAytFields) {
         mutableStateOf(availableAytFields.firstOrNull())
@@ -65,8 +65,12 @@ internal fun PremiumIntelligenceCard(
         fullExams.filter { it.type == selectedType && (selectedType != ExamType.AYT || aytField == null || it.aytField == aytField) }
             .sortedBy { it.date }.takeLast(window)
     }
-    val report = remember(fullExams, selectedType, aytField, window) {
-        PerformanceIntelligence.analyze(fullExams, selectedType, aytField, window = window)
+    val subjectExams = remember(exams, selectedType, aytField, window) {
+        exams.filter { it.type == selectedType && (selectedType != ExamType.AYT || aytField == null || it.aytField == aytField) }
+            .sortedBy { it.date }.takeLast(window)
+    }
+    val report = remember(exams, selectedType, aytField, window) {
+        PerformanceIntelligence.analyze(exams, selectedType, aytField, window = window)
     }
     var selectedSubject by remember(selectedType, aytField) { mutableStateOf<String?>(null) }
     val availableSubjects = remember(report.subjects) { report.subjects.map { it.subject } }
@@ -122,7 +126,7 @@ internal fun PremiumIntelligenceCard(
                 }
             }
 
-            if (report.examCount == 0 || filtered.isEmpty()) {
+            if (report.examCount == 0 || (filtered.isEmpty() && subjectExams.isEmpty())) {
                 Text("Bu kategoride henüz deneme kaydı yok.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -174,7 +178,7 @@ internal fun PremiumIntelligenceCard(
                 }
                 MetricHistoryChart(
                     title = activeSubject ?: "Deneme Geneli",
-                    exams = filtered,
+                    exams = if (activeSubject == null) filtered else subjectExams.filter { it.subject(activeSubject) != null },
                     subjectName = activeSubject
                 )
 
@@ -190,7 +194,7 @@ internal fun PremiumIntelligenceCard(
                         style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 } else {
                     actionSubjects.forEach { subjectTrend ->
-                        val latestResult = filtered.lastOrNull()?.subject(subjectTrend.subject)
+                        val latestResult = subjectExams.lastOrNull { it.subject(subjectTrend.subject) != null }?.subject(subjectTrend.subject)
                         val blankCount = latestResult?.let {
                             (it.questionCount - it.correct - it.wrong).coerceAtLeast(0)
                         } ?: 0

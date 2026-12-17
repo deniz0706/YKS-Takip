@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.deniz0706.ykstakip.data.ExamSessionRepository
 import com.deniz0706.ykstakip.data.StudySessionLogRepository
 import com.deniz0706.ykstakip.domain.model.AytField
+import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.SubjectConfigs
 import com.deniz0706.ykstakip.ui.components.YksCard
 import com.deniz0706.ykstakip.ui.components.YksOutlineButton
@@ -44,6 +47,7 @@ fun ExamModeCard(
     val studyLogs = remember(context) { StudySessionLogRepository(context) }
     var state by remember(repository) { mutableStateOf(repository.snapshot()) }
     var showDurationDialog by remember { mutableStateOf(false) }
+    var subjectMenuExpanded by remember { mutableStateOf(false) }
     var hours by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes / 60).toString()) }
     var minutes by remember(state.durationMinutes) { mutableStateOf((state.durationMinutes % 60).toString()) }
     var durationError by remember { mutableStateOf<String?>(null) }
@@ -71,9 +75,18 @@ fun ExamModeCard(
         repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
     }
     val colors = MaterialTheme.colorScheme
-    val subjects = when (curriculumType) {
-        "TYT" -> listOf("Türkçe", "Sosyal Bilimler", "Matematik", "Fen Bilimleri")
-        else -> SubjectConfigs.subjectsFor(aytField).map { it.name }
+    val subjects = SubjectConfigs.branchSubjectsFor(
+        if (curriculumType == "TYT") ExamType.TYT else ExamType.AYT,
+        aytField
+    ).map { it.name }
+    LaunchedEffect(curriculumType, subjects) {
+        val active = selectedSubject?.takeIf { it in subjects } ?: subjects.firstOrNull()
+        if (active != null && selectedSubject != active) {
+            selectedSubject = active
+            state = repository.recordSplit(active)
+            paceTarget = studyLogs.targetMinutes(active)
+            onTimerChanged()
+        }
     }
     val chipColors = FilterChipDefaults.filterChipColors(
         containerColor = colors.surfaceContainerHighest,
@@ -140,24 +153,32 @@ fun ExamModeCard(
 
         Text("BRANŞ SEÇ", color = colors.secondary,
             style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            subjects.forEach { subject ->
-                FilterChip(
-                    selected = selectedSubject == subject,
-                    onClick = {
-                        repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
-                        selectedSubject = subject
-                        state = repository.recordSplit(subject)
-                        paceTarget = studyLogs.targetMinutes(subject)
-                        onTimerChanged()
-                    },
-                    enabled = timerElapsedMs == 0L || timerRunning,
-                    label = { Text(subject) }, colors = chipColors
-                )
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
+            FilterChip(
+                selected = true,
+                onClick = { subjectMenuExpanded = true },
+                enabled = timerElapsedMs == 0L || timerRunning,
+                label = { Text(selectedSubject ?: subjects.firstOrNull() ?: "Ders seç") },
+                colors = chipColors,
+                modifier = Modifier.fillMaxWidth()
+            )
+            DropdownMenu(
+                expanded = subjectMenuExpanded,
+                onDismissRequest = { subjectMenuExpanded = false }
+            ) {
+                subjects.forEach { subject ->
+                    DropdownMenuItem(
+                        text = { Text(subject) },
+                        onClick = {
+                            repository.setWrongOutcomeScope("${curriculumType}|${aytField.name}")
+                            selectedSubject = subject
+                            state = repository.recordSplit(subject)
+                            paceTarget = studyLogs.targetMinutes(subject)
+                            subjectMenuExpanded = false
+                            onTimerChanged()
+                        }
+                    )
+                }
             }
         }
 

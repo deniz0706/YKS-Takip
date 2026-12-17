@@ -16,7 +16,7 @@ import java.util.Locale
 
 @Composable
 fun PerformanceInsightsPanel(exams:List<Exam>,type:ExamType,field:AytField,targetNet:Float?){
- val report=remember(exams,type,field){PerformanceIntelligence.analyze(exams.filterNot { it.isBranchExam },type,if(type==ExamType.AYT)field else null)}
+ val report=remember(exams,type,field){PerformanceIntelligence.analyze(exams,type,if(type==ExamType.AYT)field else null)}
  val colors=MaterialTheme.colorScheme
  DashboardPanel(Modifier.fillMaxWidth(),accent=true){
   Text("GELİŞİM RADARI",color=colors.secondary,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
@@ -25,8 +25,8 @@ fun PerformanceInsightsPanel(exams:List<Exam>,type:ExamType,field:AytField,targe
   if(report.examCount==0)Text("Bu alanda henüz deneme kaydı yok. İlk kayıt eklendiğinde eğilimler burada görünecek.",color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
   else{
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-    DashboardMetric("SON 5 ORT.",report.recentAverage?.let{"%.1f".format(Locale("tr","TR"),it)}?:"—",Modifier.weight(1f),"${report.examCount} deneme",colors.primary)
-    DashboardMetric("ÖNCEKİ 5",report.previousAverage?.let{"%.1f".format(Locale("tr","TR"),it)}?:"—",Modifier.weight(1f),"Karşılaştırma",colors.secondary)
+    DashboardMetric("SON 5 GENEL ORT.",report.recentAverage?.let{"%.1f".format(Locale("tr","TR"),it)}?:"—",Modifier.weight(1f),"Genel denemeler",colors.primary)
+    DashboardMetric("ÖNCEKİ 5 GENEL",report.previousAverage?.let{"%.1f".format(Locale("tr","TR"),it)}?:"—",Modifier.weight(1f),"Karşılaştırma",colors.secondary)
     DashboardMetric("DEĞİŞİM",report.change?.let{"%+.1f".format(Locale("tr","TR"),it)}?:"—",Modifier.weight(1f),"Net",if((report.change?:0.0)>=0)colors.primary else colors.error)
    }
    if(targetNet!=null&&report.recentAverage!=null){
