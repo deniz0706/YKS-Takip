@@ -265,20 +265,39 @@ fun YksNavHost(
     val theme by settingsViewModel.theme.asFlow().collectAsState(initial = "light")
     var hasAiKey by remember(appContext) { mutableStateOf(AiSecretStoreHasApiKey(appContext)) }
 
-    // Study screen: real plan data from StudyPlanRepository
+    // Study screen: load persisted data off the main thread.
     val studyPlanRepository = remember(appContext) { StudyPlanRepository(appContext) }
-    var studyPlan by remember { mutableStateOf(studyPlanRepository.getAll()) }
+    var studyPlan by remember { mutableStateOf(emptyList<com.deniz0706.ykstakip.domain.model.StudyPlanItem>()) }
     var studyGoal by remember { mutableStateOf(AppSettings.getDailyGoal(appContext)) }
     var studyTimeGoalHours by remember { mutableStateOf(AppSettings.getDailyStudyGoalHours(appContext)) }
 
     val learningRepository = remember(appContext) { com.deniz0706.ykstakip.data.LearningRepository.getInstance(appContext) }
-    var learningOutcomes by remember { mutableStateOf(learningRepository.outcomes()) }
-    var learningQuestions by remember { mutableStateOf(learningRepository.questions()) }
+    var learningOutcomes by remember { mutableStateOf(emptyList<LearningOutcome>()) }
+    var learningQuestions by remember { mutableStateOf(emptyList<QuestionCard>()) }
     val refreshLearningData = {
-        learningOutcomes = learningRepository.outcomes()
-        learningQuestions = learningRepository.questions()
+        coroutineScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                learningRepository.outcomes() to learningRepository.questions()
+            }
+            learningOutcomes = loaded.first
+            learningQuestions = loaded.second
+        }
     }
-    val refreshStudyPlan = { studyPlan = studyPlanRepository.getAll() }
+    val refreshStudyPlan = {
+        coroutineScope.launch {
+            studyPlan = withContext(Dispatchers.IO) { studyPlanRepository.getAll() }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(learningRepository) {
+        val loaded = withContext(Dispatchers.IO) {
+            learningRepository.outcomes() to learningRepository.questions()
+        }
+        learningOutcomes = loaded.first
+        learningQuestions = loaded.second
+    }
+    androidx.compose.runtime.LaunchedEffect(studyPlanRepository) {
+        studyPlan = withContext(Dispatchers.IO) { studyPlanRepository.getAll() }
+    }
 
     var pendingCameraPhoto by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingGalleryQuestionId by remember { mutableStateOf<String?>(null) }
@@ -304,7 +323,10 @@ fun YksNavHost(
     var learningZipBusy by remember { mutableStateOf(false) }
     var reviewXpRevision by remember { mutableStateOf(0) }
     val reviewXpRepository = remember(appContext) { ReviewXpRepository(appContext) }
-    val reviewXpByDate = remember(reviewXpRevision) { reviewXpRepository.getAll() }
+    var reviewXpByDate by remember { mutableStateOf(emptyMap<String, Int>()) }
+    androidx.compose.runtime.LaunchedEffect(reviewXpRevision) {
+        reviewXpByDate = withContext(Dispatchers.IO) { reviewXpRepository.getAll() }
+    }
 
     // Activity Result launchers for file operations
     val exportFullLauncher = rememberLauncherForActivityResult(
