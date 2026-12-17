@@ -7,6 +7,7 @@ import org.json.JSONObject
 /** Detailed subject/topic segments saved from the shared exam stopwatch. */
 class StudySessionLogRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("yks_subject_study_logs", Context.MODE_PRIVATE)
+    private val writeGuard = LegacyDataWriteGuard("Ders çalışma geçmişi")
 
     data class Entry(
         val date: String,
@@ -15,40 +16,89 @@ class StudySessionLogRepository(context: Context) {
         val durationMs: Long
     )
 
-    fun recent(): List<Entry> = runCatching {
-        val array = JSONArray(prefs.getString(KEY_ENTRIES, "[]"))
-        (0 until array.length()).map { index ->
-            val item = array.getJSONObject(index)
-            Entry(
-                date = item.optString("date"),
-                subject = item.optString("subject"),
-                topic = item.optString("topic"),
-                durationMs = item.optLong("durationMs").coerceAtLeast(0L)
-            )
-        }.sortedByDescending { it.date }
-    }.getOrDefault(emptyList())
+    private data class StoredEntry(
+        val entry: Entry,
+        val operationId: String?
+    )
 
-    fun addAll(entries: List<Entry>) {
-        if (entries.isEmpty()) return
-        val merged = (recent().asReversed() + entries).takeLast(MAX_ENTRIES)
+    /** Corrupt history stays hidden from legacy read-only callers and blocks every write. */
+    fun recent(): List<Entry> = runCatching { readStrict().map { it.entry }.sortedByDescending { it.date } }
+        .getOrElse {
+            writeGuard.markUnreadable()
+            emptyList()
+        }
+
+    /**
+     * Appends one logical save operation at most once.
+     *
+     * The operation ledger and entries are committed in the same SharedPreferences
+     * transaction, so a retry after process death cannot duplicate a segment.
+     * A null operationId preserves the legacy append behavior for existing callers.
+     */
+    fun addAll(entries: List<Entry>, operationId: String? = null): Boolean {
+        if (writeGuard.isBlocked) return false
+        val normalizedOperationId = operationId?.trim()?.takeIf { it.isNotEmpty() }
+        val existing = runCatching { readStrict() }.getOrElse {
+            writeGuard.markUnreadable()
+            return false
+        }
+        val appliedOperations = readAppliedOperations().getOrElse {
+            writeGuard.markUnreadable()
+            return false
+        }
+        if (normalizedOperationId != null && normalizedOperationId in appliedOperations) return true
+
+        val validEntries = entries.filter { it.durationMs > 0L && it.subject.isNotBlank() }
+        val appended = validEntries.map { StoredEntry(it, normalizedOperationId) }
+        val merged = (existing + appended).takeLast(MAX_ENTRIES)
         val array = JSONArray()
-        merged.forEach { entry ->
+        merged.forEach { stored ->
+            val entry = stored.entry
             array.put(JSONObject().apply {
                 put("date", entry.date)
                 put("subject", entry.subject)
                 put("topic", entry.topic)
                 put("durationMs", entry.durationMs)
+                stored.operationId?.let { put("operationId", it) }
             })
         }
-        val editor = prefs.edit().putString(KEY_ENTRIES, array.toString())
-        entries.forEach { entry ->
+
+        val nextOperations = LinkedHashSet(appliedOperations)
+        if (normalizedOperationId != null) nextOperations.add(normalizedOperationId)
+        val operationsJson = JSONArray().apply { nextOperations.forEach(::put) }.toString()
+        val editor = prefs.edit()
+            .putString(KEY_ENTRIES, array.toString())
+            .putString(KEY_APPLIED_OPERATIONS, operationsJson)
+
+        validEntries.forEach { entry ->
             val key = paceKey(entry.subject)
             if (prefs.getInt(key, -1) <= 0) {
                 val firstTarget = ((entry.durationMs + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
                 editor.putInt(key, firstTarget)
             }
         }
-        editor.apply()
+        return editor.commit()
+    }
+
+    private fun readStrict(): List<StoredEntry> {
+        val raw = prefs.getString(KEY_ENTRIES, null) ?: return emptyList()
+        val array = JSONArray(raw)
+        return (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val entry = Entry(
+                date = item.getString("date"),
+                subject = item.getString("subject"),
+                topic = item.optString("topic"),
+                durationMs = item.getLong("durationMs").also { require(it >= 0L) }
+            )
+            StoredEntry(entry, item.optString("operationId").takeIf { it.isNotBlank() })
+        }
+    }
+
+    private fun readAppliedOperations(): Result<Set<String>> = runCatching {
+        val raw = prefs.getString(KEY_APPLIED_OPERATIONS, null) ?: return@runCatching emptySet()
+        val array = JSONArray(raw)
+        (0 until array.length()).map { array.getString(it) }.toSet()
     }
 
     fun targetMinutes(subject: String): Int? =
@@ -68,6 +118,7 @@ class StudySessionLogRepository(context: Context) {
 
     companion object {
         private const val KEY_ENTRIES = "entries"
+        private const val KEY_APPLIED_OPERATIONS = "applied_operations"
         private const val MAX_ENTRIES = 300
     }
 }
