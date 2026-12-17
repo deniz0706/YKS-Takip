@@ -35,6 +35,8 @@ class FocusSessionRepository(context: Context) {
     private fun accumulated(): Long = prefs.getLong("accumulated", 0L).coerceAtLeast(0L)
     private fun startTime(): Long = prefs.getLong("started_at", 0L)
 
+    fun hasActiveSegment(): Boolean = startTime() > 0L
+
     /** Keep prior countdown sessions compatible; stopwatch has no chosen target. */
     fun snapshot(): Snapshot {
         val target = targetMinutes()
