@@ -5,6 +5,7 @@ import com.deniz0706.ykstakip.domain.model.StudyDay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 /** Persisted focus timer. Elapsed time survives navigation, process death and app restarts. */
 class FocusSessionRepository(context: Context) {
@@ -77,6 +78,7 @@ class FocusSessionRepository(context: Context) {
             val date = currentDateKey()
             prefs.edit()
                 .putLong("started_at", now)
+                .putString("segment_id", UUID.randomUUID().toString())
                 .putString("segment_date", date)
                 .putInt("questions_at_start", questionsFor(date))
                 .apply()
@@ -97,18 +99,19 @@ class FocusSessionRepository(context: Context) {
                     startedAtMillis = startedAt,
                     durationMillis = duration,
                     questionCount = solvedDuringSession,
-                    sessionId = "focus:$startedAt"
+                    sessionId = prefs.getString("segment_id", null) ?: "focus:$startedAt"
                 )) {
                 // Keep the active segment intact. A later retry uses the same ID.
                 return snapshot()
             }
         }
-        val saved = prefs.edit().putLong("accumulated", state.elapsedMs)
+        prefs.edit().putLong("accumulated", state.elapsedMs)
             .remove("started_at")
+            .remove("segment_id")
             .remove("segment_date")
             .remove("questions_at_start")
             .commit()
-        return if (saved) snapshot() else snapshot()
+        return snapshot()
     }
 
     fun discard(): Snapshot {
@@ -128,10 +131,12 @@ class FocusSessionRepository(context: Context) {
                     val now = System.currentTimeMillis()
                     val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
                     putLong("started_at", now)
+                    putString("segment_id", UUID.randomUUID().toString())
                     putString("segment_date", date)
                     putInt("questions_at_start", questionsFor(date))
                 } else {
                     remove("started_at")
+                    remove("segment_id")
                     remove("segment_date")
                     remove("questions_at_start")
                 }
