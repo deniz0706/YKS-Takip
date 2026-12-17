@@ -146,7 +146,19 @@ class FocusSessionRepository(context: Context) {
     }
 
     fun discard(): Snapshot {
-        prefs.edit().putLong("accumulated", 0L).remove("started_at").apply()
+        // Explicit reset discards both the active timer and any failed productivity
+        // outbox item, otherwise a stale pending ID would permanently block start().
+        prefs.edit()
+            .putLong("accumulated", 0L)
+            .remove("started_at")
+            .remove("segment_id")
+            .remove("segment_date")
+            .remove("questions_at_start")
+            .remove(KEY_PENDING_SEGMENT_ID)
+            .remove(KEY_PENDING_STARTED_AT)
+            .remove(KEY_PENDING_DURATION)
+            .remove(KEY_PENDING_QUESTIONS)
+            .commit()
         return snapshot()
     }
 
