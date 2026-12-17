@@ -92,14 +92,23 @@ class FocusSessionRepository(context: Context) {
             val date = prefs.getString("segment_date", currentDateKey()) ?: currentDateKey()
             val before = prefs.getInt("questions_at_start", questionsFor(date))
             val solvedDuringSession = (questionsFor(date) - before).coerceAtLeast(0)
-            productivityLogRepository.add(startedAt, now - startedAt, solvedDuringSession)
+            val duration = now - startedAt
+            if (!productivityLogRepository.add(
+                    startedAtMillis = startedAt,
+                    durationMillis = duration,
+                    questionCount = solvedDuringSession,
+                    sessionId = "focus:$startedAt"
+                )) {
+                // Keep the active segment intact. A later retry uses the same ID.
+                return snapshot()
+            }
         }
-        prefs.edit().putLong("accumulated", state.elapsedMs)
+        val saved = prefs.edit().putLong("accumulated", state.elapsedMs)
             .remove("started_at")
             .remove("segment_date")
             .remove("questions_at_start")
-            .apply()
-        return snapshot()
+            .commit()
+        return if (saved) snapshot() else snapshot()
     }
 
     fun discard(): Snapshot {
@@ -144,6 +153,7 @@ class FocusSessionRepository(context: Context) {
         data class Saved(val loggedMinutes: Int, val carriedSeconds: Int) : SaveResult()
         object NoTime : SaveResult()
         object DailyLimit : SaveResult()
+        object JournalError : SaveResult()
     }
 
     /**
@@ -154,6 +164,7 @@ class FocusSessionRepository(context: Context) {
      */
     fun saveToToday(): SaveResult {
         val session = pause()
+        if (startTime() > 0L) return SaveResult.JournalError
         if (session.elapsedMs <= 0L) return SaveResult.NoTime
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val remainder = if (prefs.getString("carry_date", null) == date) {
