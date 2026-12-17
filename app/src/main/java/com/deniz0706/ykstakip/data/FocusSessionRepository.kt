@@ -150,8 +150,8 @@ class FocusSessionRepository(context: Context) {
     }
 
     fun discard(): Snapshot {
-        // Explicit reset discards both the active timer and any failed productivity
-        // outbox item, otherwise a stale pending ID would permanently block start().
+        // Reset the visible timer, but retain an already-paused outbox record.
+        // start() retries that record before allowing a new focus segment.
         prefs.edit()
             .putLong("accumulated", 0L)
             .remove("started_at")
