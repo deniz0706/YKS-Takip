@@ -20,7 +20,7 @@ class FocusSessionQuestionCountTest {
 
     @Before
     fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
+        context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("yks_takip_study", Context.MODE_PRIVATE).edit().clear().commit()
     }
