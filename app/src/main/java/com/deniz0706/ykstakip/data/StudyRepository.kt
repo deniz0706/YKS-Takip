@@ -65,12 +65,13 @@ class StudyRepository(context: Context) {
         val operationStages = try {
             val raw = prefs.getString(KEY_SESSION_OPERATIONS, "[]") ?: "[]"
             val array = JSONArray(raw)
-            buildMap {
-                for (index in 0 until array.length()) {
-                    val item = array.getJSONObject(index)
-                    put(item.getString("id"), item.optBoolean("questionsApplied") to item.optBoolean("minutesApplied"))
-                }
+            val parsed = mutableMapOf<String, Pair<Boolean, Boolean>>()
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                parsed[item.getString("id")] =
+                    item.optBoolean("questionsApplied") to item.optBoolean("minutesApplied")
             }
+            parsed
         } catch (_: Exception) {
             writeGuard.markUnreadable()
             return SessionApplyResult.JournalError
