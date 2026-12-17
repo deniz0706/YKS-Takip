@@ -96,7 +96,6 @@ import com.deniz0706.ykstakip.ui.theme.YksTheme
 import com.deniz0706.ykstakip.ui.viewmodel.HomeViewModel
 import com.deniz0706.ykstakip.viewmodel.ExamViewModel
 import com.deniz0706.ykstakip.viewmodel.SettingsViewModel
-import com.deniz0706.ykstakip.viewmodel.StatisticsViewModel
 import com.deniz0706.ykstakip.viewmodel.StudyViewModel
 import com.deniz0706.ykstakip.viewmodel.AiCoachViewModel
 import kotlinx.coroutines.flow.StateFlow
@@ -265,10 +264,6 @@ fun YksNavHost(
     )
     val theme by settingsViewModel.theme.asFlow().collectAsState(initial = "light")
     var hasAiKey by remember(appContext) { mutableStateOf(AiSecretStoreHasApiKey(appContext)) }
-
-    val statisticsViewModel: StatisticsViewModel = viewModel(
-        factory = StatisticsViewModelFactory(appContext as android.app.Application)
-    )
 
     // Study screen: real plan data from StudyPlanRepository
     val studyPlanRepository = remember(appContext) { StudyPlanRepository(appContext) }
@@ -601,7 +596,7 @@ fun YksNavHost(
                 obp = AppSettings.getObp(appContext)?.toDouble(),
                 targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
-                daysLeftAyt = null,
+                daysLeftAyt = homeUiState.daysLeftAyt,
                 reviewXpByDate = reviewXpByDate,
                 dailyTaggedErrorQuestDone = learningQuestions.any {
                     it.errorReason.isNotBlank() && it.createdAt == java.time.LocalDate.now().toString()
@@ -1146,16 +1141,6 @@ private class SettingsViewModelFactory(
         return SettingsViewModel(application) as T
     }
 }
-
-/** ViewModel factory for StatisticsViewModel. */
-private class StatisticsViewModelFactory(
-    private val application: android.app.Application
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return StatisticsViewModel(application) as T
-    }
-}
-
 
 /** ViewModel factory for AiCoachViewModel. */
 private class AiCoachViewModelFactory(
