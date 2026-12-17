@@ -81,7 +81,7 @@ class StudyRepository(context: Context) {
         val index = current.indexOfFirst { it.date == date }
         val previous = if (index >= 0) current[index] else StudyDay(date, 0, 0)
         val questionsToAdd = if (stage.first) 0 else questionCount
-        val fits = StudyTimeAddition.fitsDailyLimit(previous.studyMinutes, studyMinutes)
+        val fits = FocusSessionSaveMath.fitsDailyLimit(previous.studyMinutes, studyMinutes)
         val minutesToAdd = if (fits && !stage.second) studyMinutes else 0
         if (index >= 0) {
             current[index] = previous.copy(
