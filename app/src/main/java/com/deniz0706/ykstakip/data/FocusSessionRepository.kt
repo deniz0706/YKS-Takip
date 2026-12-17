@@ -76,11 +76,12 @@ class FocusSessionRepository(context: Context) {
         if (!state.running && !state.completed && !state.limitReached) {
             val now = System.currentTimeMillis()
             val date = currentDateKey()
-            prefs.edit()
+            check(prefs.edit()
                 .putLong("started_at", now)
                 .putString("segment_date", date)
                 .putInt("questions_at_start", questionsFor(date))
-                .apply()
+                .putString("segment_id", UUID.randomUUID().toString())
+                .commit()) { "Çalışma oturumu başlatılamadı." }
         }
         return snapshot()
     }
@@ -93,18 +94,29 @@ class FocusSessionRepository(context: Context) {
             val date = prefs.getString("segment_date", currentDateKey()) ?: currentDateKey()
             val before = prefs.getInt("questions_at_start", questionsFor(date))
             val solvedDuringSession = (questionsFor(date) - before).coerceAtLeast(0)
-            productivityLogRepository.add(startedAt, now - startedAt, solvedDuringSession)
+            val segmentDuration = (state.elapsedMs - accumulated()).coerceAtLeast(0L)
+            val sessionId = prefs.getString("segment_id", null) ?: "focus:$startedAt"
+            if (!productivityLogRepository.add(startedAt, segmentDuration, solvedDuringSession, sessionId)) {
+                return snapshot()
+            }
         }
-        prefs.edit().putLong("accumulated", state.elapsedMs)
+        val cleared = prefs.edit().putLong("accumulated", state.elapsedMs)
             .remove("started_at")
             .remove("segment_date")
             .remove("questions_at_start")
-            .apply()
+            .remove("segment_id")
+            .commit()
+        if (!cleared) return snapshot()
         return snapshot()
     }
 
     fun discard(): Snapshot {
-        prefs.edit().putLong("accumulated", 0L).remove("started_at").apply()
+        prefs.edit().putLong("accumulated", 0L)
+            .remove("started_at").remove("segment_date").remove("questions_at_start")
+            .remove("segment_id")
+            .remove("save_operation_id").remove("save_operation_date")
+            .remove("save_operation_carry_date").remove("save_operation_carry_ms")
+            .commit()
         return snapshot()
     }
 
@@ -122,10 +134,12 @@ class FocusSessionRepository(context: Context) {
                     putLong("started_at", now)
                     putString("segment_date", date)
                     putInt("questions_at_start", questionsFor(date))
+                    putString("segment_id", prefs.getString("segment_id", null) ?: UUID.randomUUID().toString())
                 } else {
                     remove("started_at")
                     remove("segment_date")
                     remove("questions_at_start")
+                    remove("segment_id")
                 }
             }.commit()
         return snapshot()
@@ -157,20 +171,22 @@ class FocusSessionRepository(context: Context) {
      * the next session saved on the SAME day rather than rounded away or inflated.
      * A successful save clears the session; failed saves leave its time intact.
      */
-    private fun ensureSaveOperationId(): String {
+    private fun ensureSaveOperationId(requestedId: String?, requestedDate: String?): String? {
         val existing = prefs.getString("save_operation_id", null)
-        if (!existing.isNullOrBlank()) return existing
-        val id = UUID.randomUUID().toString()
-        val date = currentDateKey()
-        check(prefs.edit().putString("save_operation_id", id)
-            .putString("save_operation_date", date).commit()) {
-            "Oturum kayıt işlemi başlatılamadı."
+        if (!existing.isNullOrBlank()) {
+            if (requestedId != null && requestedId != existing) return null
+            return existing
         }
-        return id
+        val id = requestedId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+        val date = requestedDate?.takeIf { it.isNotBlank() } ?: currentDateKey()
+        val saved = prefs.edit().putString("save_operation_id", id)
+            .putString("save_operation_date", date).commit()
+        return id.takeIf { saved }
     }
 
-    fun saveToToday(questionCount: Int = 0, operationId: String? = null): SaveResult {
-        val stableOperationId = operationId?.takeIf { it.isNotBlank() } ?: ensureSaveOperationId()
+    fun saveToToday(questionCount: Int = 0, operationId: String? = null, operationDate: String? = null): SaveResult {
+        val stableOperationId = ensureSaveOperationId(operationId, operationDate)
+            ?: return SaveResult.JournalError
         // Keep the original operation identity across process death. If a daily
         // limit blocked time on a prior day, retry the still-pending time today.
         val storedDate = prefs.getString("save_operation_date", currentDateKey()) ?: currentDateKey()
@@ -182,6 +198,7 @@ class FocusSessionRepository(context: Context) {
             }
         }
         val session = pause()
+        if (startTime() > 0L) return SaveResult.JournalError
         if (studyRepository.hasUnreadableLegacyData()) return SaveResult.JournalError
 
         val questions = questionCount.coerceAtLeast(0)
