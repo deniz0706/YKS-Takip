@@ -558,6 +558,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                             )),
                             isBranchExam = true
                         )
+                        branchResultSaving = true
                         coroutineScope.launch {
                             runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
                                 .onSuccess {
