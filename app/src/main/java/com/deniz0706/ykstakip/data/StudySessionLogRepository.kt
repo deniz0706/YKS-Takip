@@ -65,7 +65,7 @@ class StudySessionLogRepository(context: Context) {
 
         val nextOperations = LinkedHashSet(appliedOperations)
         if (normalizedOperationId != null) nextOperations.add(normalizedOperationId)
-        val operationsJson = JSONArray().apply { nextOperations.forEach(::put) }.toString()
+        val operationsJson = JSONArray().apply { nextOperations.forEach { put(it) } }.toString()
         val editor = prefs.edit()
             .putString(KEY_ENTRIES, array.toString())
             .putString(KEY_APPLIED_OPERATIONS, operationsJson)
