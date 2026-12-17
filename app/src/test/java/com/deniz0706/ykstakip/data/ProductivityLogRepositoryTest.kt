@@ -117,4 +117,25 @@ class ProductivityLogRepositoryTest {
         assertTrue(prefs.getLong("started_at", 0L) > 0L)
     }
 
+    @Test
+    fun countdownProductivityDurationDoesNotExceedConfiguredTimerTarget() {
+        val now = System.currentTimeMillis()
+        context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+            .edit()
+            .putInt("duration", 25)
+            .putBoolean("stopwatch_mode", false)
+            .putLong("accumulated", 0L)
+            .putLong("started_at", now - 50L * 60_000L)
+            .putString("segment_id", "focus:capped-countdown")
+            .putString("segment_date", java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(java.util.Date(now - 50L * 60_000L)))
+            .putInt("questions_at_start", 0)
+            .commit()
+
+        FocusSessionRepository(context).pause()
+
+        val saved = ProductivityLogRepository(context).recent().single()
+        assertEquals(25, saved.durationMinutes)
+    }
+
 }
