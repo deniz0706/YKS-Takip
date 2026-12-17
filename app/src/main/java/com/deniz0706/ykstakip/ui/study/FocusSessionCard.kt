@@ -323,10 +323,15 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         }
         if (state.elapsedMs > 0L) {
             TextButton(onClick = {
-                examStore.reset()
-                state = store.snapshot()
-                examState = examStore.snapshot()
-                message = null; savedSuccessfully = false
+                if (examStore.hasPendingSave()) {
+                    message = "Bekleyen kayıt var. Önce kaydetmeyi tekrar dene."
+                    savedSuccessfully = false
+                } else {
+                    examStore.reset()
+                    state = store.snapshot()
+                    examState = examStore.snapshot()
+                    message = null; savedSuccessfully = false
+                }
             }, modifier = Modifier.align(Alignment.End)) {
                 Text("Seansı sıfırla", color = colors.error,
                     style = MaterialTheme.typography.labelMedium)
