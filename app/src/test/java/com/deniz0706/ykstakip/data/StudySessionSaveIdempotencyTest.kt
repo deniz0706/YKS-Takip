@@ -1,0 +1,73 @@
+package com.deniz0706.ykstakip.data
+
+import android.content.Context
+import com.deniz0706.ykstakip.domain.model.StudyDay
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+class StudySessionSaveIdempotencyTest {
+    private val context: Context
+        get() = RuntimeEnvironment.getApplication()
+
+    private lateinit var prefs: android.content.SharedPreferences
+    private lateinit var repository: StudyRepository
+
+    @Before
+    fun setUp() {
+        prefs = context.getSharedPreferences("yks_takip_study", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        repository = StudyRepository(context)
+    }
+
+    @Test
+    fun retryWithSameOperationIdDoesNotDuplicateQuestionsOrMinutes() {
+        val first = repository.applySession("2026-12-17", 24, 75, "exam-save:one")
+        val retry = repository.applySession("2026-12-17", 24, 75, "exam-save:one")
+
+        assertEquals(StudyRepository.SessionApplyResult.Saved, first)
+        assertEquals(StudyRepository.SessionApplyResult.AlreadyApplied, retry)
+        val day = repository.get("2026-12-17")!!
+        assertEquals(24, day.questionCount)
+        assertEquals(75, day.studyMinutes)
+    }
+
+    @Test
+    fun dailyLimitAppliesQuestionsOnceAndAllowsTimeRetryOnNextDay() {
+        repository.save(StudyDay("2026-12-17", 5, 1440))
+
+        val limited = repository.applySession("2026-12-17", 10, 30, "exam-save:limit")
+        val nextDay = repository.applySession("2026-12-18", 10, 30, "exam-save:limit")
+        val duplicate = repository.applySession("2026-12-18", 10, 30, "exam-save:limit")
+
+        assertEquals(StudyRepository.SessionApplyResult.DailyLimit, limited)
+        assertEquals(StudyRepository.SessionApplyResult.Saved, nextDay)
+        assertEquals(StudyRepository.SessionApplyResult.AlreadyApplied, duplicate)
+        assertEquals(15, repository.get("2026-12-17")!!.questionCount)
+        assertEquals(1440, repository.get("2026-12-17")!!.studyMinutes)
+        assertEquals(0, repository.get("2026-12-18")!!.questionCount)
+        assertEquals(30, repository.get("2026-12-18")!!.studyMinutes)
+    }
+
+    @Test
+    fun malformedOperationLedgerBlocksWritesAndPreservesJournal() {
+        repository.save(StudyDay("2026-12-17", 12, 90))
+        val originalDays = prefs.getString("study_days", null)
+        val originalLedger = "{broken"
+        prefs.edit().putString("applied_session_operations", originalLedger).commit()
+        val guardedRepository = StudyRepository(context)
+
+        assertEquals(
+            StudyRepository.SessionApplyResult.JournalError,
+            guardedRepository.applySession("2026-12-17", 8, 20, "exam-save:corrupt")
+        )
+        assertEquals(originalDays, prefs.getString("study_days", null))
+        assertEquals(originalLedger, prefs.getString("applied_session_operations", null))
+    }
+}
