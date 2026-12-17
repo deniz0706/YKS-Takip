@@ -1,0 +1,79 @@
+package com.deniz0706.ykstakip.data
+
+import android.content.Context
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.util.Calendar
+
+@RunWith(RobolectricTestRunner::class)
+class ProductivityLogRepositoryTest {
+    private val context: Context
+        get() = RuntimeEnvironment.getApplication()
+
+    private lateinit var prefs: android.content.SharedPreferences
+
+    @Before
+    fun setUp() {
+        prefs = context.getSharedPreferences("yks_productivity_sessions", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+    }
+
+    @Test
+    fun sameSessionIdDoesNotDuplicateProductivityHistory() {
+        val repository = ProductivityLogRepository(context)
+        val start = Calendar.getInstance().apply {
+            set(Calendar.YEAR, 2026)
+            set(Calendar.MONTH, Calendar.DECEMBER)
+            set(Calendar.DAY_OF_MONTH, 17)
+            set(Calendar.HOUR_OF_DAY, 9)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+        }.timeInMillis
+
+        assertTrue(repository.add(start, 120_000L, 8, "focus-segment:stable"))
+        assertTrue(ProductivityLogRepository(context).add(start, 120_000L, 8, "focus-segment:stable"))
+
+        assertEquals(1, ProductivityLogRepository(context).recent().size)
+        assertEquals(2, ProductivityLogRepository(context).recent().single().durationMinutes)
+    }
+
+    @Test
+    fun malformedProductivityHistoryBlocksWritesAndPreservesPayload() {
+        val original = "{corrupt-productivity"
+        prefs.edit().putString("sessions", original).commit()
+        val repository = ProductivityLogRepository(context)
+
+        assertTrue(repository.recent().isEmpty())
+        assertFalse(repository.add(System.currentTimeMillis() - 120_000L, 120_000L, 2, "focus:corrupt"))
+        assertEquals(original, prefs.getString("sessions", null))
+    }
+
+    @Test
+    fun focusPauseRetainsActiveSegmentWhenProductivityWriteIsBlocked() {
+        val original = "{corrupt-productivity"
+        prefs.edit().putString("sessions", original).commit()
+        val timerPrefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+        timerPrefs.edit().clear()
+            .putInt("duration", 60)
+            .putLong("accumulated", 0L)
+            .putLong("started_at", System.currentTimeMillis() - 120_000L)
+            .putString("segment_date", "2026-12-17")
+            .putInt("questions_at_start", 0)
+            .putString("segment_id", "focus-segment:retry")
+            .commit()
+        val repository = FocusSessionRepository(context)
+
+        repository.pause()
+
+        assertTrue(timerPrefs.getLong("started_at", 0L) > 0L)
+        assertEquals(original, prefs.getString("sessions", null))
+        assertTrue(repository.saveToToday(5) is FocusSessionRepository.SaveResult.JournalError)
+        assertTrue(timerPrefs.getLong("started_at", 0L) > 0L)
+    }
+}
