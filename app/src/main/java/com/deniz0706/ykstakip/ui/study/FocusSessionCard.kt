@@ -55,6 +55,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var showBranchResultDialog by remember { mutableStateOf(false) }
     var showFullExamResultDialog by remember { mutableStateOf(false) }
     var fullResultError by remember { mutableStateOf<String?>(null) }
+    var fullResultSaving by remember { mutableStateOf(false) }
     val fullCorrect = remember { mutableStateMapOf<String, String>() }
     val fullWrong = remember { mutableStateMapOf<String, String>() }
     val fullExpandedBreakdowns = remember { mutableStateMapOf<String, Boolean>() }
@@ -62,6 +63,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var branchCorrect by remember { mutableStateOf("") }
     var branchWrong by remember { mutableStateOf("") }
     var branchResultError by remember { mutableStateOf<String?>(null) }
+    var branchResultSaving by remember { mutableStateOf(false) }
     var customDurationDialog by remember { mutableStateOf(false) }
     var manualTimeDialog by remember { mutableStateOf(false) }
     var showExamTimer by remember { mutableStateOf(false) }
@@ -432,11 +434,14 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !fullResultSaving, onClick = {
+                    if (fullResultSaving) return@TextButton
                     if (!valid) fullResultError = "Doğru ve yanlış sayılarını kontrol et."
                     else {
                         val exam = Exam(id = System.currentTimeMillis(), title = "$curriculum Denemesi", date = java.time.LocalDate.now().toString(),
                             type = type, aytField = if (type == ExamType.AYT) field else null, subjects = results, isBranchExam = false)
+                        fullResultSaving = true
+                        branchResultSaving = true
                         coroutineScope.launch {
                             runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
                                 .onSuccess {
@@ -453,8 +458,12 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                                             "$curriculum sonucu kaydedildi; günlük soru sayısı kaydedilemedi. Denemeyi tekrar kaydetme."
                                     }
                                     state = store.snapshot(); examState = examStore.snapshot(); showFullExamResultDialog = false
+                                    fullResultSaving = false
                                 }
-                                .onFailure { fullResultError = "Sınav sonucu kaydedilemedi. Tekrar dene." }
+                                .onFailure {
+                                    fullResultError = "Sınav sonucu kaydedilemedi. Tekrar dene."
+                                    fullResultSaving = false
+                                }
                         }
                     }
                 }) { Text("Sonucu kaydet") }
@@ -514,7 +523,8 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !branchResultSaving, onClick = {
+                    if (branchResultSaving) return@TextButton
                     if (correct == null || wrong == null ||
                         correct < 0 || wrong < 0 || correct + wrong > total) {
                         branchResultError = "Soru sayısını ve doğru/yanlış sayılarını kontrol et."
@@ -568,9 +578,11 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                                     state = store.snapshot()
                                     examState = examStore.snapshot()
                                     showBranchResultDialog = false
+                                    branchResultSaving = false
                                 }
                                 .onFailure {
                                     branchResultError = "Sonuç kaydedilemedi. Tekrar dene."
+                                    branchResultSaving = false
                                 }
                         }
                     }
