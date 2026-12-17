@@ -441,7 +441,6 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         val exam = Exam(id = System.currentTimeMillis(), title = "$curriculum Denemesi", date = java.time.LocalDate.now().toString(),
                             type = type, aytField = if (type == ExamType.AYT) field else null, subjects = results, isBranchExam = false)
                         fullResultSaving = true
-                        branchResultSaving = true
                         coroutineScope.launch {
                             runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
                                 .onSuccess {
