@@ -97,7 +97,9 @@ class ProductivityLogRepositoryTest {
         assertEquals(0L, timerPrefs.getLong("accumulated", 0L))
     }
     @Test
-    fun explicitDiscardClearsPendingProductivityRecordAndAllowsNewSession() {
+    fun explicitDiscardPreservesPendingProductivityUntilLedgerCanBeRepaired() {
+        val ledger = context.getSharedPreferences("yks_productivity_sessions", Context.MODE_PRIVATE)
+        ledger.edit().putString("sessions", "not-json").commit()
         val prefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
         prefs.edit()
             .putLong("accumulated", 180_000L)
@@ -110,13 +112,18 @@ class ProductivityLogRepositoryTest {
         val repository = FocusSessionRepository(context)
         repository.discard()
 
-        assertEquals(null, prefs.getString("pending_productivity_segment_id", null))
-        assertEquals(0L, prefs.getLong("pending_productivity_duration", 0L))
+        assertEquals("focus:pending", prefs.getString("pending_productivity_segment_id", null))
         assertEquals(0L, prefs.getLong("accumulated", 0L))
         repository.start()
-        assertTrue(prefs.getLong("started_at", 0L) > 0L)
-    }
+        assertEquals(0L, prefs.getLong("started_at", 0L))
+        assertEquals("focus:pending", prefs.getString("pending_productivity_segment_id", null))
 
+        ledger.edit().putString("sessions", "[]").commit()
+        repository.start()
+        assertTrue(prefs.getLong("started_at", 0L) > 0L)
+        assertEquals(1, ProductivityLogRepository(context).recent().size)
+        assertEquals(null, prefs.getString("pending_productivity_segment_id", null))
+    }
     @Test
     fun countdownProductivityDurationDoesNotExceedConfiguredTimerTarget() {
         val now = System.currentTimeMillis()
