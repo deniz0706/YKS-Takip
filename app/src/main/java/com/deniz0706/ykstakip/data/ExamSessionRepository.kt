@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import com.deniz0706.ykstakip.util.ExamSessionMath
 import com.deniz0706.ykstakip.domain.model.LearningOutcome
 
@@ -97,7 +98,15 @@ class ExamSessionRepository(context: Context) {
         return snapshot()
     }
 
-    fun saveToToday(questionCount: Int = 0): FocusSessionRepository.SaveResult {
+    private data class PendingExamSave(
+        val operationId: String,
+        val date: String,
+        val questionCount: Int,
+        val segments: List<StudySessionLogRepository.Entry>,
+        val wrongReasons: Map<String, String>
+    )
+
+    private fun createPendingExamSave(questionCount: Int): PendingExamSave {
         val elapsedBeforeSave = timer.snapshot().elapsedMs
         val markers = readSplits().sortedBy { it.elapsedMs }
         val segments = mutableListOf<Pair<String, Long>>()
@@ -117,10 +126,24 @@ class ExamSessionRepository(context: Context) {
             segments.add(activeLabel!! to (elapsedBeforeSave - cursor))
         }
 
-        val result = timer.saveToToday(questionCount)
-        if (result is FocusSessionRepository.SaveResult.Saved) {
-            val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-            studyLogs.addAll(segments.mapNotNull { (label, durationMs) ->
+        val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val activeSubjects = segments.filter { it.second > 0L }
+            .map { it.first.substringBefore(" · ").trim() }.toSet()
+        val activeScope = prefs.getString("wrong_outcome_scope", "").orEmpty()
+        val selectedByKey = readWrongOutcomeIds().filter { (key, _) ->
+            key.startsWith("$activeScope|") && key.substringAfterLast("|") in activeSubjects
+        }
+        val reasonsByKey = readWrongOutcomeReasons()
+        val wrongReasons = linkedMapOf<String, String>()
+        selectedByKey.forEach { (key, ids) ->
+            ids.forEach { id -> wrongReasons[id] = reasonsByKey[key]?.get(id) ?: "BILGI" }
+        }
+
+        val pending = PendingExamSave(
+            operationId = UUID.randomUUID().toString(),
+            date = date,
+            questionCount = questionCount.coerceAtLeast(0),
+            segments = segments.mapNotNull { (label, durationMs) ->
                 if (durationMs <= 0L) null else {
                     val parts = label.split(" · ", limit = 2)
                     StudySessionLogRepository.Entry(
@@ -130,34 +153,103 @@ class ExamSessionRepository(context: Context) {
                         durationMs = durationMs
                     )
                 }
-            })
-            val activeSubjects = segments.filter { it.second > 0L }
-                .map { it.first.substringBefore(" · ").trim() }.toSet()
-            val activeScope = prefs.getString("wrong_outcome_scope", "").orEmpty()
-            val selectedByKey = readWrongOutcomeIds().filter { (key, _) ->
-                key.startsWith("$activeScope|") && key.substringAfterLast("|") in activeSubjects
+            },
+            wrongReasons = wrongReasons
+        )
+        check(writePendingExamSave(pending)) { "Sınav kayıt işlemi saklanamadı." }
+        return pending
+    }
+
+    private fun writePendingExamSave(pending: PendingExamSave): Boolean {
+        val segments = JSONArray().apply {
+            pending.segments.forEach { entry ->
+                put(JSONObject().put("date", entry.date).put("subject", entry.subject)
+                    .put("topic", entry.topic).put("durationMs", entry.durationMs))
             }
-            val reasonsByKey = readWrongOutcomeReasons()
-            val wrongReasons = linkedMapOf<String, String>()
-            selectedByKey.forEach { (key, ids) ->
-                ids.forEach { id ->
-                    wrongReasons[id] = reasonsByKey[key]?.get(id) ?: "BILGI"
-                }
+        }
+        val reasons = JSONObject().apply {
+            pending.wrongReasons.forEach { (id, reason) -> put(id, reason) }
+        }
+        val payload = JSONObject()
+            .put("operationId", pending.operationId)
+            .put("date", pending.date)
+            .put("questionCount", pending.questionCount)
+            .put("segments", segments)
+            .put("wrongReasons", reasons)
+        return prefs.edit().putString(KEY_PENDING_EXAM_SAVE, payload.toString()).commit()
+    }
+
+    private fun readPendingExamSave(): PendingExamSave? {
+        val raw = prefs.getString(KEY_PENDING_EXAM_SAVE, null) ?: return null
+        return runCatching {
+            val payload = JSONObject(raw)
+            val segmentsJson = payload.getJSONArray("segments")
+            val segments = (0 until segmentsJson.length()).map { index ->
+                val item = segmentsJson.getJSONObject(index)
+                StudySessionLogRepository.Entry(
+                    date = item.getString("date"),
+                    subject = item.getString("subject"),
+                    topic = item.optString("topic"),
+                    durationMs = item.getLong("durationMs").also { require(it > 0L) }
+                )
             }
-            wrongReasons.forEach { (id, reason) ->
+            val reasonsJson = payload.getJSONObject("wrongReasons")
+            val reasons = linkedMapOf<String, String>()
+            val keys = reasonsJson.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val reason = reasonsJson.getString(id)
+                require(reason == "BILGI" || reason == "DIKKAT")
+                reasons[id] = reason
+            }
+            PendingExamSave(
+                operationId = payload.getString("operationId"),
+                date = payload.getString("date"),
+                questionCount = payload.getInt("questionCount").also { require(it >= 0) },
+                segments = segments,
+                wrongReasons = reasons
+            )
+        }.getOrNull()
+    }
+
+    fun saveToToday(questionCount: Int = 0): FocusSessionRepository.SaveResult {
+        val pending = if (prefs.contains(KEY_PENDING_EXAM_SAVE)) {
+            readPendingExamSave() ?: return FocusSessionRepository.SaveResult.JournalError
+        } else {
+            runCatching { createPendingExamSave(questionCount) }
+                .getOrElse { return FocusSessionRepository.SaveResult.JournalError }
+        }
+
+        val result = timer.saveToToday(pending.questionCount, pending.operationId)
+        if (result is FocusSessionRepository.SaveResult.Saved) {
+            if (!studyLogs.addAll(pending.segments, pending.operationId)) {
+                return FocusSessionRepository.SaveResult.JournalError
+            }
+            pending.wrongReasons.forEach { (id, reason) ->
                 if (reason == "DIKKAT") {
-                    val count = incrementAttentionErrorCount(id)
-                    // The second and every later attention error reinforces the review priority.
-                    if (BranchOutcomeReviewPolicy.shouldAddToReview(reason, count)) learning.markWrong(id)
-                } else if (BranchOutcomeReviewPolicy.shouldAddToReview(reason, 0)) {
-                    learning.markWrong(id)
+                    val count = incrementAttentionErrorCount(id, pending.operationId)
+                        ?: return FocusSessionRepository.SaveResult.JournalError
+                    if (BranchOutcomeReviewPolicy.shouldAddToReview(reason, count) &&
+                        !learning.markWrong(id, pending.operationId)) {
+                        return FocusSessionRepository.SaveResult.JournalError
+                    }
+                } else if (BranchOutcomeReviewPolicy.shouldAddToReview(reason, 0) &&
+                    !learning.markWrong(id, pending.operationId)) {
+                    return FocusSessionRepository.SaveResult.JournalError
                 }
             }
-            prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}")
-                .putString("wrong_outcome_reasons", "{}").putString("correct_outcomes", "{}").apply()
+            val cleared = prefs.edit()
+                .remove(KEY_PENDING_EXAM_SAVE)
+                .putString("splits", "[]")
+                .putString("wrong_outcomes", "{}")
+                .putString("wrong_outcome_reasons", "{}")
+                .putString("correct_outcomes", "{}")
+                .commit()
+            if (!cleared) return FocusSessionRepository.SaveResult.JournalError
         }
         return result
     }
+
 
     fun wrongOutcomeScope(): String =
         prefs.getString("wrong_outcome_scope", "TYT|SAYISAL") ?: "TYT|SAYISAL"
@@ -256,14 +348,25 @@ class ExamSessionRepository(context: Context) {
         result
     } catch (_: Exception) { emptyMap() }
 
-    private fun incrementAttentionErrorCount(outcomeId: String): Int {
+    private fun incrementAttentionErrorCount(outcomeId: String, operationId: String): Int? {
         val json = try {
             JSONObject(prefs.getString("attention_error_counts", "{}") ?: "{}")
-        } catch (_: Exception) { JSONObject() }
+        } catch (_: Exception) { return null }
+        val applied = try {
+            val array = JSONArray(prefs.getString("attention_applied_operations", "[]") ?: "[]")
+            (0 until array.length()).map { array.getString(it) }.toMutableSet()
+        } catch (_: Exception) { return null }
+        val key = "$operationId:$outcomeId"
+        if (key in applied) return json.optInt(outcomeId, 0)
         val count = (json.optInt(outcomeId, 0) + 1).coerceAtMost(10_000)
         json.put(outcomeId, count)
-        prefs.edit().putString("attention_error_counts", json.toString()).apply()
-        return count
+        applied.add(key)
+        val appliedJson = JSONArray().apply { applied.forEach { put(it) } }
+        val saved = prefs.edit()
+            .putString("attention_error_counts", json.toString())
+            .putString("attention_applied_operations", appliedJson.toString())
+            .commit()
+        return count.takeIf { saved }
     }
 
     private fun readWrongOutcomeIds(): Map<String, Set<String>> = try {
@@ -288,6 +391,8 @@ class ExamSessionRepository(context: Context) {
         prefs.edit().putString("splits", array.toString()).apply()
         return snapshot()
     }
+
+    companion object { private const val KEY_PENDING_EXAM_SAVE = "pending_exam_save_v1" }
 
     private fun readSplits(): List<Split> = try {
         val array = JSONArray(prefs.getString("splits", "[]"))
