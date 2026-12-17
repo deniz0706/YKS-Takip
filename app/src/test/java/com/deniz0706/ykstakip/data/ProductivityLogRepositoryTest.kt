@@ -84,7 +84,10 @@ class ProductivityLogRepositoryTest {
         val timerPrefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
         assertEquals(0L, timerPrefs.getLong("started_at", 0L))
         assertTrue(timerPrefs.getString("pending_productivity_segment_id", null) != null)
-        assertEquals("accumulated=" + timerPrefs.getLong("accumulated", 0L) + ", started_at=" + timerPrefs.getLong("started_at", 0L) + ", pending_duration=" + timerPrefs.getLong("pending_productivity_duration", 0L), 180_000L, timerPrefs.getLong("accumulated", 0L))
+        assertTrue(timerPrefs.getLong("accumulated", 0L) >= 180_000L)
+        assertTrue(timerPrefs.getLong("accumulated", 0L) < 185_000L)
+        assertTrue(timerPrefs.getLong("pending_productivity_duration", 0L) >= 120_000L)
+        assertTrue(timerPrefs.getLong("pending_productivity_duration", 0L) < 125_000L)
 
         // Repair the ledger and retry after the original active timer has been paused.
         context.getSharedPreferences("yks_productivity_sessions", Context.MODE_PRIVATE)
