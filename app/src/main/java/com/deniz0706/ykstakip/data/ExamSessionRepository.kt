@@ -91,7 +91,10 @@ class ExamSessionRepository(context: Context) {
         return snapshot()
     }
     fun pause(): State { timer.pause(); return snapshot() }
+    fun hasPendingSave(): Boolean = prefs.contains(KEY_PENDING_EXAM_SAVE)
+
     fun reset(): State {
+        check(!hasPendingSave()) { "Bekleyen sınav kaydı tamamlanmadan seans sıfırlanamaz." }
         timer.discard()
         prefs.edit().putString("splits", "[]").putString("wrong_outcomes", "{}")
             .putString("wrong_outcome_reasons", "{}").putString("correct_outcomes", "{}").apply()
