@@ -101,7 +101,9 @@ class FocusSessionRepository(context: Context) {
                 val date = prefs.getString("segment_date", currentDateKey()) ?: currentDateKey()
                 val before = prefs.getInt("questions_at_start", questionsFor(date))
                 val solvedDuringSession = (questionsFor(date) - before).coerceAtLeast(0)
-                val duration = now - startedAt
+                // Match the timer's capped elapsed time; do not log wall-clock time
+                // beyond a countdown target or the 24-hour stopwatch limit.
+                val duration = (state.elapsedMs - accumulated()).coerceAtLeast(0L)
                 val pendingSaved = prefs.edit()
                     .putLong(KEY_PENDING_STARTED_AT, startedAt)
                     .putLong(KEY_PENDING_DURATION, duration)
