@@ -732,28 +732,8 @@ fun YksNavHost(
                 },
                 onDelete = {
                     coroutineScope.launch {
-                        val studyRepository = com.deniz0706.ykstakip.data.StudyRepository(appContext)
-                        val previousDay = studyRepository.get(exam.date)
-                        if (studyRepository.hasUnreadableLegacyData()) {
-                            android.widget.Toast.makeText(
-                                appContext,
-                                "Günlük soru geçmişi okunamadığı için deneme güvenli biçimde silinemedi.",
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                            return@launch
-                        }
-                        val updatedDay = previousDay?.copy(
-                            questionCount = (previousDay.questionCount - exam.totalQuestions).coerceAtLeast(0)
-                        )
-                        runCatching {
-                            if (updatedDay != null) studyRepository.save(updatedDay)
-                            try {
-                                examViewModel.deleteExam(exam.id)
-                            } catch (error: Exception) {
-                                if (previousDay != null) studyRepository.save(previousDay)
-                                throw error
-                            }
-                        }.onSuccess {
+                        runCatching { examViewModel.deleteExam(exam.id) }
+                        .onSuccess {
                             navController.popBackStack()
                         }.onFailure { error ->
                             android.widget.Toast.makeText(
