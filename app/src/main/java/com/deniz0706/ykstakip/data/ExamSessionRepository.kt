@@ -110,6 +110,10 @@ class ExamSessionRepository(context: Context) {
     )
 
     private fun createPendingExamSave(questionCount: Int): PendingExamSave {
+        // Freeze the timer and durably record its productivity segment before
+        // snapshotting the outbox, so a retry cannot add time absent from splits.
+        timer.pause()
+        check(!timer.hasActiveSegment()) { "Verimlilik kaydı tamamlanamadı; seans açık bırakıldı." }
         val elapsedBeforeSave = timer.snapshot().elapsedMs
         val markers = readSplits().sortedBy { it.elapsedMs }
         val segments = mutableListOf<Pair<String, Long>>()
