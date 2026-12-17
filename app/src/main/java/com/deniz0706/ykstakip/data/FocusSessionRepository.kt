@@ -76,9 +76,11 @@ class FocusSessionRepository(context: Context) {
         studyRepository.get(date)?.questionCount?.coerceAtLeast(0) ?: 0
 
     fun start(): Snapshot {
+        // Retry the durable outbox before opening a new segment. A corrupt ledger
+        // must block new work rather than silently dropping the previous session.
+        val pendingFlushed = flushPendingProductivitySegment()
         val state = snapshot()
-        // Do not start a new segment while a previous productivity write is pending.
-        if (prefs.getString(KEY_PENDING_SEGMENT_ID, null) == null &&
+        if (pendingFlushed && prefs.getString(KEY_PENDING_SEGMENT_ID, null) == null &&
             !state.running && !state.completed && !state.limitReached) {
             val now = System.currentTimeMillis()
             val date = currentDateKey()
@@ -156,10 +158,7 @@ class FocusSessionRepository(context: Context) {
             .remove("segment_id")
             .remove("segment_date")
             .remove("questions_at_start")
-            .remove(KEY_PENDING_SEGMENT_ID)
-            .remove(KEY_PENDING_STARTED_AT)
-            .remove(KEY_PENDING_DURATION)
-            .remove(KEY_PENDING_QUESTIONS)
+            // Keep an already-paused outbox record until it can be written safely.
             .commit()
         return snapshot()
     }
