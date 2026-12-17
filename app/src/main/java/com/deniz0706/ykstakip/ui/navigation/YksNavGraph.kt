@@ -662,7 +662,7 @@ fun YksNavHost(
                 onBack = { navController.popBackStack() },
                 onSave = { exam ->
                     coroutineScope.launch {
-                        runCatching { examViewModel.deleteExam(exam.id) }
+                        runCatching { examViewModel.saveExam(exam) }
                         .onSuccess {
                             navController.popBackStack()
                         }.onFailure { error ->
