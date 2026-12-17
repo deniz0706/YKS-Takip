@@ -5,6 +5,7 @@ import com.deniz0706.ykstakip.domain.model.StudyDay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 /** Persisted focus timer. Elapsed time survives navigation, process death and app restarts. */
 class FocusSessionRepository(context: Context) {
@@ -156,20 +157,35 @@ class FocusSessionRepository(context: Context) {
      * the next session saved on the SAME day rather than rounded away or inflated.
      * A successful save clears the session; failed saves leave its time intact.
      */
-    fun saveToToday(questionCount: Int = 0): SaveResult {
+    private fun ensureSaveOperationId(): String {
+        val existing = prefs.getString("save_operation_id", null)
+        if (!existing.isNullOrBlank()) return existing
+        val id = UUID.randomUUID().toString()
+        val date = currentDateKey()
+        check(prefs.edit().putString("save_operation_id", id)
+            .putString("save_operation_date", date).commit()) {
+            "Oturum kayıt işlemi başlatılamadı."
+        }
+        return id
+    }
+
+    fun saveToToday(questionCount: Int = 0, operationId: String? = null): SaveResult {
+        val stableOperationId = operationId?.takeIf { it.isNotBlank() } ?: ensureSaveOperationId()
+        // Keep the original operation identity across process death. If a daily
+        // limit blocked time on a prior day, retry the still-pending time today.
+        val storedDate = prefs.getString("save_operation_date", currentDateKey()) ?: currentDateKey()
+        val today = currentDateKey()
+        val date = if (today != storedDate) today else storedDate
+        if (date != storedDate) {
+            check(prefs.edit().putString("save_operation_date", date).commit()) {
+                "Oturum kayıt tarihi güncellenemedi."
+            }
+        }
         val session = pause()
-        val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val previous = studyRepository.get(date) ?: StudyDay(date, 0, 0)
         if (studyRepository.hasUnreadableLegacyData()) return SaveResult.JournalError
 
         val questions = questionCount.coerceAtLeast(0)
-        if (session.elapsedMs <= 0L) {
-            if (questions == 0) return SaveResult.NoTime
-            return runCatching {
-                studyRepository.save(previous.copy(questionCount = previous.questionCount + questions))
-                SaveResult.Saved(0, 0)
-            }.getOrElse { SaveResult.JournalError }
-        }
+        if (session.elapsedMs <= 0L && questions == 0) return SaveResult.NoTime
 
         val remainder = if (prefs.getString("carry_date", null) == date) {
             prefs.getLong("carry_ms", 0L).coerceIn(0L, 59_999L)
@@ -177,30 +193,36 @@ class FocusSessionRepository(context: Context) {
         val breakdown = FocusSessionSaveMath.split(session.elapsedMs, remainder)
         val wholeMinutes = breakdown.loggedMinutes
         val remainingMs = breakdown.remainingMs
-        if (!FocusSessionSaveMath.fitsDailyLimit(previous.studyMinutes, wholeMinutes)) {
-            if (questions > 0) {
-                val questionsSaved = runCatching {
-                    studyRepository.save(previous.copy(questionCount = previous.questionCount + questions))
-                }.isSuccess
-                if (!questionsSaved) return SaveResult.JournalError
-            }
-            return SaveResult.DailyLimit
-        }
+        // Persist the carry result before the journal transaction. A retry after
+        // process death reuses this exact value rather than recalculating it.
+        val carrySaved = prefs.edit()
+            .putString("save_operation_carry_date", date)
+            .putLong("save_operation_carry_ms", remainingMs)
+            .commit()
+        if (!carrySaved) return SaveResult.JournalError
 
-        return runCatching {
-            if (wholeMinutes > 0 || questions > 0) {
-                studyRepository.save(previous.copy(
-                    questionCount = previous.questionCount + questions,
-                    studyMinutes = previous.studyMinutes + wholeMinutes
-                ))
+        return when (studyRepository.applySession(date, questions, wholeMinutes, stableOperationId)) {
+            StudyRepository.SessionApplyResult.JournalError -> SaveResult.JournalError
+            StudyRepository.SessionApplyResult.DailyLimit -> SaveResult.DailyLimit
+            StudyRepository.SessionApplyResult.Saved,
+            StudyRepository.SessionApplyResult.AlreadyApplied -> {
+                val carryDate = prefs.getString("save_operation_carry_date", date) ?: date
+                val carryMs = prefs.getLong("save_operation_carry_ms", remainingMs)
+                val cleared = prefs.edit()
+                    .putString("carry_date", carryDate)
+                    .putLong("carry_ms", carryMs)
+                    .putLong("accumulated", 0L)
+                    .remove("started_at")
+                    .remove("segment_date")
+                    .remove("questions_at_start")
+                    .remove("save_operation_id")
+                    .remove("save_operation_date")
+                    .remove("save_operation_carry_date")
+                    .remove("save_operation_carry_ms")
+                    .commit()
+                if (!cleared) SaveResult.JournalError
+                else SaveResult.Saved(wholeMinutes, (carryMs / 1000L).toInt())
             }
-            prefs.edit()
-                .putString("carry_date", date)
-                .putLong("carry_ms", remainingMs)
-                .putLong("accumulated", 0L)
-                .remove("started_at")
-                .apply()
-            SaveResult.Saved(wholeMinutes, (remainingMs / 1000L).toInt())
-        }.getOrElse { SaveResult.JournalError }
+        }
     }
 }
