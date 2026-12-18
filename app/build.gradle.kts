@@ -13,12 +13,12 @@ val appVersionName = ciRunNumber?.let { "$appVersionFamily.$it" } ?: "4.0-dev"
 
 android {
     namespace = "com.deniz0706.ykstakip"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.deniz0706.ykstakip"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
