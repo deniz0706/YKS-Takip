@@ -112,4 +112,44 @@ class ExamSessionSaveOutboxTest {
         sqlRepo.deleteExam(exam.id)
     }
 
+    @Test
+    fun malformedSplitHistoryBlocksOutboxCreationWithoutOverwritingIt() {
+        val timer = FocusSessionRepository(context)
+        val exam = ExamSessionRepository(context)
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 0L, running = false)
+        exam.recordSplit("Matematik · Limit")
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 60_000L, running = false)
+
+        val sessionPrefs = context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+        val corrupt = "{broken-splits"
+        sessionPrefs.edit().putString("splits", corrupt).commit()
+
+        val result = exam.saveToToday(8)
+
+        assertEquals(FocusSessionRepository.SaveResult.JournalError::class.java, result::class.java)
+        assertEquals(corrupt, sessionPrefs.getString("splits", null))
+        assertTrue(!sessionPrefs.contains("pending_exam_save_v1"))
+        assertEquals(60_000L, timer.snapshot().elapsedMs)
+    }
+
+    @Test
+    fun malformedWrongOutcomeSelectionBlocksOutboxCreationWithoutOverwritingIt() {
+        val timer = FocusSessionRepository(context)
+        val exam = ExamSessionRepository(context)
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 0L, running = false)
+        exam.recordSplit("Matematik · Limit")
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 60_000L, running = false)
+
+        val sessionPrefs = context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+        val corrupt = "{broken-wrong-outcomes"
+        sessionPrefs.edit().putString("wrong_outcomes", corrupt).commit()
+
+        val result = exam.saveToToday(8)
+
+        assertEquals(FocusSessionRepository.SaveResult.JournalError::class.java, result::class.java)
+        assertEquals(corrupt, sessionPrefs.getString("wrong_outcomes", null))
+        assertTrue(!sessionPrefs.contains("pending_exam_save_v1"))
+        assertEquals(60_000L, timer.snapshot().elapsedMs)
+    }
+
 }
