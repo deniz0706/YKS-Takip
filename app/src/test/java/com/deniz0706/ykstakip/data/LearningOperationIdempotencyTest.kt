@@ -7,6 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
@@ -33,6 +35,33 @@ class LearningOperationIdempotencyTest {
         assertTrue(LearningRepository(context).markWrong(outcome.id, "exam-save:stable"))
 
         assertEquals(initial + 1, LearningRepository(context).outcomes()
+            .first { it.id == outcome.id }.wrongCount)
+    }
+
+    @Test
+    fun concurrentRetriesForSameExamOperationIncrementWrongCountOnce() {
+        val repository = LearningRepository(context)
+        val outcome = repository.outcomes().first()
+        val initial = outcome.wrongCount
+        val ready = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        val finished = CountDownLatch(2)
+        val results = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+
+        repeat(2) {
+            Thread {
+                ready.countDown()
+                start.await()
+                results.add(repository.markWrong(outcome.id, "exam-save:concurrent"))
+                finished.countDown()
+            }.start()
+        }
+
+        assertTrue(ready.await(5, TimeUnit.SECONDS))
+        start.countDown()
+        assertTrue(finished.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf(true, true), results.sorted())
+        assertEquals(initial + 1, repository.outcomes()
             .first { it.id == outcome.id }.wrongCount)
     }
 
