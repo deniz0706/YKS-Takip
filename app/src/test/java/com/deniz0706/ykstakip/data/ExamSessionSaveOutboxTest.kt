@@ -207,11 +207,46 @@ class ExamSessionSaveOutboxTest {
         assertEquals(2, StudyRepository(context).get(today)!!.studyMinutes)
         assertEquals(1, StudySessionLogRepository(context).recent().size)
 
+        // A retry arriving after the first request fully completed must be
+        // recognized by the completed-exam ledger, not create a new operation.
+        val repeated = ExamSessionRepository(context).saveExamAndJournal(exam)
+        assertTrue(repeated is FocusSessionRepository.SaveResult.Saved)
+        assertEquals(40, StudyRepository(context).get(today)!!.questionCount)
+        assertEquals(2, StudyRepository(context).get(today)!!.studyMinutes)
+        assertEquals(1, StudySessionLogRepository(context).recent().size)
+
         val sqlRepo = SqlExamRepository.getInstance(context)
         assertEquals(1, sqlRepo.getAllExams().first().count { it.id == exam.id })
         assertTrue(!context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
             .contains("pending_exam_save_v1"))
         sqlRepo.deleteExam(exam.id)
+    }
+
+    @Test
+    fun corruptCompletedExamLedgerBlocksNewOutboxWithoutOverwritingLedger() = runBlocking {
+        val timer = FocusSessionRepository(context)
+        val examSession = ExamSessionRepository(context)
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 0L, running = false)
+        examSession.recordSplit("Matematik · Limit")
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 60_000L, running = false)
+
+        val sessionPrefs = context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+        val corrupt = "{broken-completed-exam-ledger"
+        sessionPrefs.edit().putString("completed_exam_save_ids_v1", corrupt).commit()
+        val exam = Exam(
+            id = System.currentTimeMillis() + 30_000L,
+            title = "Corrupt completed ledger test",
+            date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+            type = ExamType.TYT,
+            subjects = listOf(SubjectResult("Matematik", 20, 0, 0, 20))
+        )
+
+        val result = examSession.saveExamAndJournal(exam)
+
+        assertEquals(FocusSessionRepository.SaveResult.JournalError::class.java, result::class.java)
+        assertEquals(corrupt, sessionPrefs.getString("completed_exam_save_ids_v1", null))
+        assertTrue(!sessionPrefs.contains("pending_exam_save_v1"))
+        assertEquals(60_000L, timer.snapshot().elapsedMs)
     }
 
 }
