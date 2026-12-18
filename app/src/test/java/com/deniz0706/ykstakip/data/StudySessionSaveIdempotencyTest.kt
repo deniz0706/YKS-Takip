@@ -107,4 +107,20 @@ class StudySessionSaveIdempotencyTest {
         assertEquals(75, repository.get("2026-12-17")!!.studyMinutes)
     }
 
+    @Test
+    fun malformedOperationStageFieldsBlockWritesAndPreserveJournal() {
+        repository.save(StudyDay("2026-12-17", 12, 90))
+        val originalDays = prefs.getString("study_days", null)
+        val malformedLedger = """[{"id":"exam-save:bad","questionsApplied":"yes","minutesApplied":false}]"""
+        prefs.edit().putString("applied_session_operations", malformedLedger).commit()
+        val guardedRepository = StudyRepository(context)
+
+        assertEquals(
+            StudyRepository.SessionApplyResult.JournalError,
+            guardedRepository.applySession("2026-12-17", 8, 20, "exam-save:bad")
+        )
+        assertEquals(originalDays, prefs.getString("study_days", null))
+        assertEquals(malformedLedger, prefs.getString("applied_session_operations", null))
+    }
+
 }
