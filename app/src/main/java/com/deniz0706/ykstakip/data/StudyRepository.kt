@@ -68,9 +68,14 @@ class StudyRepository(context: Context) {
             val minutesDate = if (item.has("minutesDate") && !item.isNull("minutesDate")) {
                 item.getString("minutesDate").also { require(it.isNotBlank()) }
             } else null
+            val questionsApplied = item.getBoolean("questionsApplied")
+            val minutesApplied = item.getBoolean("minutesApplied")
+            require(minutesApplied == !minutesDate.isNullOrBlank()) {
+                "minutesApplied and minutesDate must describe the same committed stage."
+            }
             parsed[id] = SessionOperationStage(
-                questionsApplied = item.getBoolean("questionsApplied"),
-                minutesApplied = item.getBoolean("minutesApplied"),
+                questionsApplied = questionsApplied,
+                minutesApplied = minutesApplied,
                 minutesDate = minutesDate
             )
         }
