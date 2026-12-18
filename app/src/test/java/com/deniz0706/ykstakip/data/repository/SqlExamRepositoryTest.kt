@@ -1,5 +1,7 @@
 package com.deniz0706.ykstakip.data.repository
 
+import android.app.Application
+
 import com.deniz0706.ykstakip.data.local.YksDatabase
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
