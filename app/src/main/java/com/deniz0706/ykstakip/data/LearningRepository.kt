@@ -18,14 +18,37 @@ class LearningRepository(context: Context) {
     private val prefs = app.getSharedPreferences("yks_learning_journal", Context.MODE_PRIVATE)
     private val photoDir = File(app.filesDir, "review_photos").apply { mkdirs() }
     private val maxPhotoBytes = 20_000_000L
+    private val outcomesWriteGuard = LegacyDataWriteGuard("Konu ilerlemesi")
+    private val questionsWriteGuard = LegacyDataWriteGuard("Soru arşivi")
 
     init {
+        validateStoredLearningData()
         migrateOldSkillsOnce()
         migrateMebVerifiedUnitsOnce()
         migrateMebUnitNamesV2Once()
         migrateKitapsecOnce()
         archiveRemovedAytScienceOnce()
         migrateSuppliedCurriculumOnce()
+    }
+
+    /** Detect corrupt stores before any constructor migration can write snapshots or flags. */
+    private fun validateStoredLearningData() {
+        try {
+            val array = JSONArray(prefs.getString("outcomes", "[]") ?: "[]")
+            for (index in 0 until array.length()) {
+                LearningOutcome.fromJson(array.getJSONObject(index))
+            }
+        } catch (_: Exception) {
+            outcomesWriteGuard.markUnreadable()
+        }
+        try {
+            val array = JSONArray(prefs.getString("questions", "[]") ?: "[]")
+            for (index in 0 until array.length()) {
+                QuestionCard.fromJson(array.getJSONObject(index))
+            }
+        } catch (_: Exception) {
+            questionsWriteGuard.markUnreadable()
+        }
     }
 
     private fun archiveRemovedAytScienceOnce() {
@@ -203,7 +226,10 @@ class LearningRepository(context: Context) {
         val recorded = try {
             val a = JSONArray(raw ?: "[]")
             (0 until a.length()).map { LearningOutcome.fromJson(a.getJSONObject(it)) }
-        } catch (_: Exception) { emptyList() }
+        } catch (_: Exception) {
+            outcomesWriteGuard.markUnreadable()
+            emptyList()
+        }
         val byId = recorded.associateBy { it.id }
         val seeded = LearningSeed.starter.map { byId[it.id] ?: it }
         val custom = recorded.filter { it.id !in LearningSeed.starterIds }
@@ -216,10 +242,14 @@ class LearningRepository(context: Context) {
             val a = JSONArray(raw)
             (0 until a.length()).map { QuestionCard.fromJson(a.getJSONObject(it)) }
                 .sortedByDescending { it.createdAt }
-        } catch (_: Exception) { emptyList() }
+        } catch (_: Exception) {
+            questionsWriteGuard.markUnreadable()
+            emptyList()
+        }
     }
 
     private fun saveOutcomes(outcomes: List<LearningOutcome>) {
+        outcomesWriteGuard.requireWritable()
         // The catalog now has hundreds of default items. Only persist modified
         // seeded items plus custom entries, not 800+ untouched JSON objects after
         // each checkbox tap. The defaults are reconstructed from stable IDs.
@@ -233,6 +263,7 @@ class LearningRepository(context: Context) {
         ).apply()
     }
     private fun saveQuestions(cards: List<QuestionCard>, durable: Boolean = false) {
+        questionsWriteGuard.requireWritable()
         val edit = prefs.edit().putString(
             "questions", JSONArray(cards.map { it.toJson() }).toString()
         )
@@ -243,6 +274,8 @@ class LearningRepository(context: Context) {
 
     /** Persist a verified archive merge in one preferences transaction. */
     fun persistRestoredSnapshot(outcomes: List<LearningOutcome>, cards: List<QuestionCard>): Boolean {
+        outcomesWriteGuard.requireWritable()
+        questionsWriteGuard.requireWritable()
         val defaults = LearningSeed.starter.associateBy { it.id }
         val changed = outcomes.filter { defaults[it.id] != it }
         val saved = prefs.edit()
@@ -318,6 +351,7 @@ class LearningRepository(context: Context) {
                 LearningOutcome.fromJson(array.getJSONObject(index))
             }
         } catch (_: Exception) {
+            outcomesWriteGuard.markUnreadable()
             return false
         }
         val key = "$operationId:$id"
