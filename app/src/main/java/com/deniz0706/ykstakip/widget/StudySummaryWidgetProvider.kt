@@ -9,13 +9,11 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.deniz0706.ykstakip.R
 import com.deniz0706.ykstakip.data.AppSettings
-import com.deniz0706.ykstakip.data.StudyRepository
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 import com.deniz0706.ykstakip.domain.model.ExamType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.ui.MainActivity
 import java.text.SimpleDateFormat
 import java.util.Date
