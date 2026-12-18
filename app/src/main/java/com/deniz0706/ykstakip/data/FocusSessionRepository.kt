@@ -41,6 +41,9 @@ class FocusSessionRepository(context: Context) {
 
     fun hasActiveSegment(): Boolean = startTime() > 0L
 
+    /** A daily-limit partial save must be retried before this timer can be reused. */
+    fun hasPendingDailySaveOperation(): Boolean = prefs.contains("save_operation_id")
+
     /** Keep prior countdown sessions compatible; stopwatch has no chosen target. */
     fun snapshot(): Snapshot {
         val target = targetMinutes()
@@ -56,6 +59,7 @@ class FocusSessionRepository(context: Context) {
 
     fun chooseDuration(minutes: Int): Snapshot {
         require(minutes in 1..MAX_MINUTES)
+        check(!hasPendingDailySaveOperation()) { "Bekleyen günlük kayıt tamamlanmadan sayaç değiştirilemez." }
         val state = snapshot()
         require(!state.running && state.elapsedMs == 0L) { "Önce mevcut seansı kaydet veya sıfırla." }
         prefs.edit().putBoolean("stopwatch_mode", false)
@@ -65,6 +69,7 @@ class FocusSessionRepository(context: Context) {
     }
 
     fun chooseStopwatch(): Snapshot {
+        check(!hasPendingDailySaveOperation()) { "Bekleyen günlük kayıt tamamlanmadan sayaç değiştirilemez." }
         val state = snapshot()
         require(!state.running && state.elapsedMs == 0L) { "Önce mevcut seansı kaydet veya sıfırla." }
         prefs.edit().putBoolean("stopwatch_mode", true)
@@ -82,7 +87,8 @@ class FocusSessionRepository(context: Context) {
         // A corrupt/unwritable history must never silently discard the previous one.
         val pendingFlushed = flushPendingProductivitySegment()
         val state = snapshot()
-        if (pendingFlushed && prefs.getString(KEY_PENDING_SEGMENT_ID, null) == null &&
+        if (pendingFlushed && !hasPendingDailySaveOperation() &&
+            prefs.getString(KEY_PENDING_SEGMENT_ID, null) == null &&
             !state.running && !state.completed && !state.limitReached) {
             val now = System.currentTimeMillis()
             val date = currentDateKey()
@@ -151,6 +157,9 @@ class FocusSessionRepository(context: Context) {
     }
 
     fun discard(): Snapshot {
+        check(!hasPendingDailySaveOperation()) {
+            "Bekleyen günlük kayıt tamamlanmadan seans sıfırlanamaz."
+        }
         // Discard the visible timer, never an already-paused productivity outbox.
         prefs.edit().putLong("accumulated", 0L)
             .remove("started_at").remove("segment_date").remove("questions_at_start")
@@ -162,7 +171,8 @@ class FocusSessionRepository(context: Context) {
     /** Restore a legacy exam session into the single shared study timer. */
     fun restoreSession(durationMinutes: Int, elapsedMs: Long, running: Boolean, stopwatch: Boolean = false): Snapshot {
         require(durationMinutes in 1..MAX_MINUTES)
-        if (prefs.getString(KEY_PENDING_SEGMENT_ID, null) != null) return snapshot()
+        if (hasPendingDailySaveOperation() ||
+            prefs.getString(KEY_PENDING_SEGMENT_ID, null) != null) return snapshot()
         val safeElapsed = elapsedMs.coerceIn(0L, MAX_STOPWATCH_MS)
         prefs.edit().putInt("duration", durationMinutes)
             .putBoolean("stopwatch_mode", stopwatch)
