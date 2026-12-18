@@ -97,10 +97,10 @@ class ExamEntryScreenUiTest {
         }
 
         composeRule.onNodeWithText("Deneme adı *").performTextInput("Tekrar Denemesi")
-        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Denemeyi Kaydet").assertIsEnabled()
-        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle {
             assertEquals(2, attempts.get())
@@ -119,7 +119,7 @@ class ExamEntryScreenUiTest {
 
         composeRule.onNodeWithText("Fen Bilimleri: alt derslere ayır").performClick()
         composeRule.onNodeWithText("Deneme adı *").performTextInput("Fen Detay")
-        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle {
             val exam = saved.get()
@@ -142,7 +142,7 @@ class ExamEntryScreenUiTest {
         composeRule.onNodeWithText("Branş denemesi").performClick()
         composeRule.onNodeWithText("Fizik").performClick()
         composeRule.onNodeWithText("Deneme adı *").performTextInput("TYT Fizik")
-        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle {
             val exam = saved.get()
@@ -165,7 +165,7 @@ class ExamEntryScreenUiTest {
         composeRule.onNodeWithText("Deneme adı *").performTextInput("AYT Süre Sınırı")
         composeRule.onAllNodesWithText("Süre (dakika, en fazla 180)")[0]
             .performTextInput("999")
-        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle {
             val exam = saved.get()
@@ -205,7 +205,7 @@ class ExamEntryScreenUiTest {
         composeRule.onNodeWithText("Deneme adı *").performTextInput("Süre Sınırı")
         composeRule.onAllNodesWithText("Süre (dakika, en fazla 165)")[0]
             .performTextInput("999")
-        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle {
             val exam = saved.get()
