@@ -304,8 +304,10 @@ class LearningRepository(context: Context) {
     }
 
     /** Idempotent wrong-outcome update used by replayable exam-save operations. */
-    @Synchronized
-    fun markWrong(id: String, operationId: String): Boolean {
+    fun markWrong(id: String, operationId: String): Boolean =
+        synchronized(WRONG_OPERATION_LOCK) { markWrongOperationLocked(id, operationId) }
+
+    private fun markWrongOperationLocked(id: String, operationId: String): Boolean {
         require(id.isNotBlank() && operationId.isNotBlank())
         // Validate the source before calling outcomes(), whose legacy read
         // behavior intentionally falls back to the seeded catalog.
@@ -499,6 +501,7 @@ class LearningRepository(context: Context) {
             .forEach { photo(it).delete() }
     }
     companion object {
+        private val WRONG_OPERATION_LOCK = Any()
         @Volatile private var instance: LearningRepository? = null
 
         /** Reuse the migrated repository across screens; create it on Dispatchers.IO. */
