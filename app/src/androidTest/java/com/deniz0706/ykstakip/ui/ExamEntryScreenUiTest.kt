@@ -182,8 +182,8 @@ class ExamEntryScreenUiTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Doğru").onFirst().performTextInput("99")
-        composeRule.onAllNodesWithText("Yanlış").onFirst().performTextInput("8")
+        composeRule.onAllNodesWithText("Doğru")[0].performTextInput("99")
+        composeRule.onAllNodesWithText("Yanlış")[0].performTextInput("8")
 
         // Each answer field is capped at the subject's 40-question limit; the combined total remains invalid until corrected.
         composeRule.onNodeWithText("Net: 38,00").assertExists()
@@ -203,7 +203,7 @@ class ExamEntryScreenUiTest {
         }
 
         composeRule.onNodeWithText("Deneme adı *").performTextInput("Süre Sınırı")
-        composeRule.onAllNodesWithText("Süre (dakika, en fazla 165)").onFirst()
+        composeRule.onAllNodesWithText("Süre (dakika, en fazla 165)")[0]
             .performTextInput("999")
         composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
 
