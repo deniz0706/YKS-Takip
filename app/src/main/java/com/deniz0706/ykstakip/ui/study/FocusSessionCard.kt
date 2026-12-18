@@ -147,7 +147,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                 showExamTimer = false
                 autoBreakArmed = state.elapsedMs > 0L && !state.completed && !state.stopwatch
             }, label = { Text("Odak") }, colors = choiceColors, modifier = Modifier.weight(1f))
-            FilterChip(selected = showExamTimer, onClick = {
+            FilterChip(selected = showExamTimer, enabled = !examStore.hasPendingSave(), onClick = {
                 examState = examStore.snapshot()
                 state = store.snapshot()
                 if (!state.running && state.elapsedMs == 0L &&
