@@ -240,7 +240,10 @@ class LearningRepository(context: Context) {
     }
 
     fun questions(): List<QuestionCard> {
-        val raw = prefs.getString("questions", null) ?: return emptyList()
+        val raw = prefs.getString("questions", null) ?: run {
+            questionsWriteGuard.markReadable()
+            return emptyList()
+        }
         return try {
             val a = JSONArray(raw)
             (0 until a.length()).map { QuestionCard.fromJson(a.getJSONObject(it)) }
