@@ -274,15 +274,20 @@ class LearningRepository(context: Context) {
 
     /** Persist a verified archive merge in one preferences transaction. */
     fun persistRestoredSnapshot(outcomes: List<LearningOutcome>, cards: List<QuestionCard>): Boolean {
-        outcomesWriteGuard.requireWritable()
-        questionsWriteGuard.requireWritable()
+        // This is the explicit recovery path for a fully validated archive. Unlike
+        // ordinary mutations, it may replace unreadable raw stores; only a successful
+        // atomic commit clears the guards for this repository instance.
         val defaults = LearningSeed.starter.associateBy { it.id }
         val changed = outcomes.filter { defaults[it.id] != it }
         val saved = prefs.edit()
             .putString("outcomes", JSONArray(changed.map { it.toJson() }).toString())
             .putString("questions", JSONArray(cards.map { it.toJson() }).toString())
             .commit()
-        if (saved) ReviewReminderScheduler.rescheduleAll(app, outcomes)
+        if (saved) {
+            outcomesWriteGuard.markReadable()
+            questionsWriteGuard.markReadable()
+            ReviewReminderScheduler.rescheduleAll(app, outcomes)
+        }
         return saved
     }
 
