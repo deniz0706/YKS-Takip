@@ -43,16 +43,17 @@ class LearningOperationIdempotencyTest {
         val repository = LearningRepository(context)
         val outcome = repository.outcomes().first()
         val initial = outcome.wrongCount
+        val repositories = listOf(repository, LearningRepository(context))
         val ready = CountDownLatch(2)
         val start = CountDownLatch(1)
         val finished = CountDownLatch(2)
         val results = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
 
-        repeat(2) {
+        repositories.forEach { target ->
             Thread {
                 ready.countDown()
                 start.await()
-                results.add(repository.markWrong(outcome.id, "exam-save:concurrent"))
+                results.add(target.markWrong(outcome.id, "exam-save:concurrent"))
                 finished.countDown()
             }.start()
         }
