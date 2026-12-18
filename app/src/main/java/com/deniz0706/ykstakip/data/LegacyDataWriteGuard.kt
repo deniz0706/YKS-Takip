@@ -18,6 +18,11 @@ internal class LegacyDataWriteGuard(private val dataLabel: String) {
         blocked = true
     }
 
+    /** Called only after an explicit, validated restore replaces the corrupt source. */
+    fun markReadable() {
+        blocked = false
+    }
+
     fun requireWritable() {
         check(!blocked) {
             "$dataLabel verileri okunamadı. Veri kaybını önlemek için kayıt durduruldu. " +
