@@ -10,6 +10,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class StudySessionSaveIdempotencyTest {
@@ -72,4 +75,36 @@ class StudySessionSaveIdempotencyTest {
         assertEquals(originalDays, prefs.getString("study_days", null))
         assertEquals(originalLedger, prefs.getString("applied_session_operations", null))
     }
+    @Test
+    fun concurrentRetriesAcrossRepositoryInstancesApplyDailyTotalsOnce() {
+        val first = StudyRepository(context)
+        val second = StudyRepository(context)
+        val ready = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        val saved = AtomicInteger(0)
+        val alreadyApplied = AtomicInteger(0)
+
+        val workers = listOf(first, second).map { repository ->
+            Thread {
+                ready.countDown()
+                if (start.await(5, TimeUnit.SECONDS)) {
+                    when (repository.applySession("2026-12-17", 24, 75, "exam-save:parallel")) {
+                        StudyRepository.SessionApplyResult.Saved -> saved.incrementAndGet()
+                        StudyRepository.SessionApplyResult.AlreadyApplied -> alreadyApplied.incrementAndGet()
+                        else -> Unit
+                    }
+                }
+            }.apply { start() }
+        }
+
+        assertTrue(ready.await(5, TimeUnit.SECONDS))
+        start.countDown()
+        workers.forEach { it.join(5_000) }
+
+        assertEquals(1, saved.get())
+        assertEquals(1, alreadyApplied.get())
+        assertEquals(24, repository.get("2026-12-17")!!.questionCount)
+        assertEquals(75, repository.get("2026-12-17")!!.studyMinutes)
+    }
+
 }
