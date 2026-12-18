@@ -152,4 +152,24 @@ class ExamSessionSaveOutboxTest {
         assertEquals(60_000L, timer.snapshot().elapsedMs)
     }
 
+    @Test
+    fun malformedCorrectOutcomeSelectionBlocksOutboxCreationWithoutOverwritingIt() {
+        val timer = FocusSessionRepository(context)
+        val exam = ExamSessionRepository(context)
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 0L, running = false)
+        exam.recordSplit("Matematik · Limit")
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 60_000L, running = false)
+
+        val sessionPrefs = context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+        val corrupt = "{broken-correct-outcomes"
+        sessionPrefs.edit().putString("correct_outcomes", corrupt).commit()
+
+        val result = exam.saveToToday(8)
+
+        assertEquals(FocusSessionRepository.SaveResult.JournalError::class.java, result::class.java)
+        assertEquals(corrupt, sessionPrefs.getString("correct_outcomes", null))
+        assertTrue(!sessionPrefs.contains("pending_exam_save_v1"))
+        assertEquals(60_000L, timer.snapshot().elapsedMs)
+    }
+
 }
