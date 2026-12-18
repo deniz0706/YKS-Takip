@@ -1,5 +1,7 @@
 package com.deniz0706.ykstakip.data.repository
 
+import android.app.Application
+
 import com.deniz0706.ykstakip.data.local.YksDatabase
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
@@ -13,9 +15,11 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class SqlExamRepositoryTest {
 
     @Test

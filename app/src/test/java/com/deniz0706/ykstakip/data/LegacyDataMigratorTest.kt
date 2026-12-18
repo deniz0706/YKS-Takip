@@ -1,16 +1,26 @@
 package com.deniz0706.ykstakip.data
 
+import android.app.Application
 import android.content.Context
+import com.deniz0706.ykstakip.data.local.DatabaseHolder
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import kotlinx.coroutines.runBlocking
+import kotlin.system.measureTimeMillis
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class LegacyDataMigratorTest {
     private val context: Context
         get() = RuntimeEnvironment.getApplication()
@@ -35,11 +45,62 @@ class LegacyDataMigratorTest {
         appPrefs.edit().putString("exams_json", original).commit()
 
         assertThrows(IllegalStateException::class.java) {
-            LegacyDataMigrator.migrateIfNeeded(context)
+            runBlocking { LegacyDataMigrator.migrateIfNeeded(context) }
         }
 
-        assertFalse(appPrefs.getBoolean("migrated_to_sqldelight_persistent_v2", false))
+        assertFalse(LegacyDataMigrator.isMigrationComplete(context))
         assertEquals(original, appPrefs.getString("exams_json", null))
+    }
+
+    @Test
+    fun failedMigrationCanBeRetriedAfterLegacyDataIsRepaired() {
+        val examId = System.currentTimeMillis() * 1_000L
+        appPrefs.edit().putString("exams_json", "[{broken exam json]").commit()
+
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { LegacyDataMigrator.migrateIfNeeded(context) }
+        }
+        assertFalse(LegacyDataMigrator.isMigrationComplete(context))
+
+        appPrefs.edit().putString("exams_json", JSONArray().put(examJson(examId)).toString()).commit()
+        runBlocking { LegacyDataMigrator.migrateIfNeeded(context) }
+
+        assertTrue(LegacyDataMigrator.isMigrationComplete(context))
+        assertNotNull(
+            DatabaseHolder.get(context).examQueriesQueries
+                .selectExamById(examId).executeAsOneOrNull()
+        )
+    }
+
+    @Test
+    fun largeMigrationCanResumeAfterProcessDeathWithoutDuplicatingRows() {
+        val firstId = System.currentTimeMillis() * 10_000L
+        val count = 250
+        val exams = JSONArray()
+        repeat(count) { index -> exams.put(examJson(firstId + index)) }
+        appPrefs.edit().putString("exams_json", exams.toString()).commit()
+
+        val elapsedMs = measureTimeMillis {
+            runBlocking { LegacyDataMigrator.migrateIfNeeded(context) }
+        }
+        assertTrue("250 kayıtlık aktarım beklenenden uzun sürdü: ${elapsedMs}ms", elapsedMs < 60_000)
+
+        val queries = DatabaseHolder.get(context).examQueriesQueries
+        val migratedCount = (0 until count).count { index ->
+            queries.selectExamById(firstId + index).executeAsOneOrNull() != null
+        }
+        assertEquals(count, migratedCount)
+
+        // Simulate process death after SQL commits but before the completion marker.
+        appPrefs.edit().putBoolean("migrated_to_sqldelight_persistent_v2", false).commit()
+        runBlocking { LegacyDataMigrator.migrateIfNeeded(context) }
+
+        val resumedCount = (0 until count).count { index ->
+            queries.selectExamById(firstId + index).executeAsOneOrNull() != null
+        }
+        assertEquals(count, resumedCount)
+        assertEquals(1, queries.selectSubjectsForExam(firstId).executeAsList().size)
+        assertTrue(LegacyDataMigrator.isMigrationComplete(context))
     }
 
     @Test
@@ -48,9 +109,27 @@ class LegacyDataMigratorTest {
         val studyPrefs = context.getSharedPreferences("yks_takip_study", Context.MODE_PRIVATE)
         studyPrefs.edit().putString("study_days", original).commit()
 
-        LegacyDataMigrator.migrateIfNeeded(context)
+        runBlocking { LegacyDataMigrator.migrateIfNeeded(context) }
 
         assertEquals(original, studyPrefs.getString("study_days", null))
-        assertEquals(true, appPrefs.getBoolean("migrated_to_sqldelight_persistent_v2", false))
+        assertTrue(LegacyDataMigrator.isMigrationComplete(context))
     }
+
+    private fun examJson(id: Long): JSONObject =
+        JSONObject()
+            .put("id", id)
+            .put("title", "Eski deneme $id")
+            .put("date", "2026-12-18")
+            .put("type", "TYT")
+            .put(
+                "subjects",
+                JSONArray().put(
+                    JSONObject()
+                        .put("subject", "Türkçe")
+                        .put("correct", 30)
+                        .put("wrong", 2)
+                        .put("blank", 8)
+                        .put("timeMinutes", 40)
+                )
+            )
 }
