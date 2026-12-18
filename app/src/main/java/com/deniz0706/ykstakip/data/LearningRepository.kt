@@ -285,7 +285,7 @@ class LearningRepository(context: Context) {
     fun persistRestoredSnapshot(outcomes: List<LearningOutcome>, cards: List<QuestionCard>): Boolean {
         // This is the explicit recovery path for a fully validated archive. Unlike
         // ordinary mutations, it may replace unreadable raw stores; only a successful
-        // atomic commit clears the guards for this repository instance.
+        // atomic commit clears the shared in-process guards.
         val defaults = LearningSeed.starter.associateBy { it.id }
         val changed = outcomes.filter { defaults[it.id] != it }
         val saved = prefs.edit()
