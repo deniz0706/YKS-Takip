@@ -11,7 +11,7 @@ import com.deniz0706.ykstakip.domain.model.QuestionStatus
 import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.domain.model.SubjectResult
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -23,17 +23,20 @@ object LegacyDataMigrator {
     private const val PREFS = "yks_takip_prefs"
     private const val KEY_MIGRATED_TO_SQL = "migrated_to_sqldelight_persistent_v2"
 
-    fun migrateIfNeeded(context: Context) {
+    fun isMigrationComplete(context: Context): Boolean =
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_MIGRATED_TO_SQL, false)
+
+    suspend fun migrateIfNeeded(context: Context) = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(KEY_MIGRATED_TO_SQL, false)) return
+        if (prefs.getBoolean(KEY_MIGRATED_TO_SQL, false)) return@withContext
 
-        runBlocking(Dispatchers.IO) {
-            migrateExams(app, prefs)
-            // Study history, learning/photos and weekly plans intentionally
-            // remain on their existing repositories until their UI, backup,
-            // timer and archive paths can move together without split storage.
-        }
+        migrateExams(app, prefs)
+        // Study history, learning/photos and weekly plans intentionally
+        // remain on their existing repositories until their UI, backup,
+        // timer and archive paths can move together without split storage.
 
         // Set only after every migration step has completed successfully.
         check(prefs.edit().putBoolean(KEY_MIGRATED_TO_SQL, true).commit()) {
