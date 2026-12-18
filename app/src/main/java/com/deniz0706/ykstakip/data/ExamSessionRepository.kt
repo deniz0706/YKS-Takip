@@ -283,7 +283,11 @@ class ExamSessionRepository(context: Context) {
 
     /** Replays the frozen exam upsert and journal operation after process death or a failed stage. */
     suspend fun resumePendingSave(): FocusSessionRepository.SaveResult {
-        val pending = readPendingExamSave() ?: return FocusSessionRepository.SaveResult.NoTime
+        val pending = readPendingExamSave() ?: return if (hasPendingSave()) {
+            FocusSessionRepository.SaveResult.JournalError
+        } else {
+            FocusSessionRepository.SaveResult.NoTime
+        }
         return try {
             pending.exam?.let { SqlExamRepository.getInstance(app).saveExam(it) }
             applyPendingSave(pending)
