@@ -9,6 +9,8 @@ import java.util.Locale
 import java.util.UUID
 import com.deniz0706.ykstakip.util.ExamSessionMath
 import com.deniz0706.ykstakip.domain.model.LearningOutcome
+import com.deniz0706.ykstakip.domain.model.Exam
+import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 
 /**
  * Exam-mode adapter over the ONE FocusSessionRepository timer.
@@ -108,10 +110,11 @@ class ExamSessionRepository(context: Context) {
         val date: String,
         val questionCount: Int,
         val segments: List<StudySessionLogRepository.Entry>,
-        val wrongReasons: Map<String, String>
+        val wrongReasons: Map<String, String>,
+        val exam: Exam?
     )
 
-    private fun createPendingExamSave(questionCount: Int): PendingExamSave {
+    private fun createPendingExamSave(questionCount: Int, exam: Exam? = null): PendingExamSave {
         // Freeze the timer and durably record its productivity segment before
         // snapshotting the outbox, so a retry cannot add time absent from splits.
         timer.pause()
@@ -163,7 +166,8 @@ class ExamSessionRepository(context: Context) {
                     )
                 }
             },
-            wrongReasons = wrongReasons
+            wrongReasons = wrongReasons,
+            exam = exam
         )
         check(writePendingExamSave(pending)) { "Sınav kayıt işlemi saklanamadı." }
         return pending
@@ -185,6 +189,7 @@ class ExamSessionRepository(context: Context) {
             .put("questionCount", pending.questionCount)
             .put("segments", segments)
             .put("wrongReasons", reasons)
+        pending.exam?.let { payload.put("exam", it.toJson()) }
         return prefs.edit().putString(KEY_PENDING_EXAM_SAVE, payload.toString()).commit()
     }
 
@@ -216,7 +221,8 @@ class ExamSessionRepository(context: Context) {
                 date = payload.getString("date"),
                 questionCount = payload.getInt("questionCount").also { require(it >= 0) },
                 segments = segments,
-                wrongReasons = reasons
+                wrongReasons = reasons,
+                exam = payload.optJSONObject("exam")?.let { Exam.fromJson(it) }
             )
         }.getOrNull()
     }
@@ -228,7 +234,38 @@ class ExamSessionRepository(context: Context) {
             runCatching { createPendingExamSave(questionCount) }
                 .getOrElse { return FocusSessionRepository.SaveResult.JournalError }
         }
+        return applyPendingSave(pending)
+    }
 
+    /**
+     * Persist the complete exam intent before touching SQLDelight. If the process
+     * dies after the SQL transaction, resumePendingSave() upserts the same exam ID
+     * before replaying the journal stages.
+     */
+    suspend fun saveExamAndJournal(exam: Exam): FocusSessionRepository.SaveResult {
+        val pending = if (prefs.contains(KEY_PENDING_EXAM_SAVE)) {
+            readPendingExamSave() ?: return FocusSessionRepository.SaveResult.JournalError
+        } else {
+            runCatching { createPendingExamSave(exam.totalQuestions, exam) }
+                .getOrElse { return FocusSessionRepository.SaveResult.JournalError }
+        }
+        if (pending.exam?.id != exam.id) return FocusSessionRepository.SaveResult.JournalError
+        return runCatching {
+            SqlExamRepository.getInstance(app).saveExam(pending.exam)
+            applyPendingSave(pending)
+        }.getOrElse { FocusSessionRepository.SaveResult.JournalError }
+    }
+
+    /** Replays the frozen exam upsert and journal operation after process death or a failed stage. */
+    suspend fun resumePendingSave(): FocusSessionRepository.SaveResult {
+        val pending = readPendingExamSave() ?: return FocusSessionRepository.SaveResult.NoTime
+        return runCatching {
+            pending.exam?.let { SqlExamRepository.getInstance(app).saveExam(it) }
+            applyPendingSave(pending)
+        }.getOrElse { FocusSessionRepository.SaveResult.JournalError }
+    }
+
+    private fun applyPendingSave(pending: PendingExamSave): FocusSessionRepository.SaveResult {
         val result = timer.saveToToday(pending.questionCount, pending.operationId, pending.date)
         if (result is FocusSessionRepository.SaveResult.Saved) {
             if (!studyLogs.addAll(pending.segments, pending.operationId)) {
