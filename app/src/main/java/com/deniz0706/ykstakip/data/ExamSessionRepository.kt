@@ -117,6 +117,9 @@ class ExamSessionRepository(context: Context) {
     )
 
     private fun createPendingExamSave(questionCount: Int, exam: Exam? = null): PendingExamSave {
+        check(!timer.hasPendingDailySaveOperation()) {
+            "Önce bekleyen günlük çalışma kaydını tamamla."
+        }
         // Freeze the timer and durably record its productivity segment before
         // snapshotting the outbox, so a retry cannot add time absent from splits.
         timer.pause()
