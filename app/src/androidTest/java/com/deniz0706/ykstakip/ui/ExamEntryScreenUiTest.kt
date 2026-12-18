@@ -75,6 +75,31 @@ class ExamEntryScreenUiTest {
     }
 
     @Test
+    fun failedSaveReenablesSubmissionForRetry() {
+        val attempts = AtomicInteger(0)
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(
+                    onBack = {},
+                    onSave = { _, finished ->
+                        attempts.incrementAndGet()
+                        finished(false)
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Deneme adı *").performTextInput("Tekrar Denemesi")
+        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(2, attempts.get())
+        }
+    }
+
+    @Test
     fun composite_subject_can_be_split_into_child_subject_results() {
         val saved = AtomicReference<Exam?>(null)
         composeRule.setContent {
