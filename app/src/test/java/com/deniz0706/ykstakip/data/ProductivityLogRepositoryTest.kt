@@ -80,6 +80,68 @@ class ProductivityLogRepositoryTest {
         assertTrue(timerPrefs.getLong("started_at", 0L) > 0L)
     }
     @Test
+    fun discardPreservesFailedProductivityOutboxForLaterRetry() {
+        val original = "{corrupt-productivity"
+        prefs.edit().putString("sessions", original).commit()
+        val timerPrefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .format(java.util.Date(now))
+        timerPrefs.edit().clear()
+            .putInt("duration", 60)
+            .putLong("accumulated", 0L)
+            .putLong("started_at", now - 120_000L)
+            .putString("segment_date", today)
+            .putInt("questions_at_start", 0)
+            .putString("segment_id", "focus-segment:discard-retry")
+            .commit()
+
+        val repository = FocusSessionRepository(context)
+        repository.pause()
+        assertEquals(0L, timerPrefs.getLong("started_at", 0L))
+        assertEquals("focus-segment:discard-retry",
+            timerPrefs.getString("pending_productivity_segment_id", null))
+
+        repository.discard()
+
+        assertEquals("focus-segment:discard-retry",
+            timerPrefs.getString("pending_productivity_segment_id", null))
+        assertEquals(120_000L, timerPrefs.getLong("pending_productivity_duration", 0L))
+        assertEquals(original, prefs.getString("sessions", null))
+    }
+
+    @Test
+    fun pendingProductivityOutboxIsFlushedBeforeStartingNextSegment() {
+        prefs.edit().putString("sessions", "{corrupt-productivity").commit()
+        val timerPrefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .format(java.util.Date(now))
+        timerPrefs.edit().clear()
+            .putInt("duration", 60)
+            .putLong("accumulated", 0L)
+            .putLong("started_at", now - 120_000L)
+            .putString("segment_date", today)
+            .putInt("questions_at_start", 0)
+            .putString("segment_id", "focus-segment:start-retry")
+            .commit()
+
+        val repository = FocusSessionRepository(context)
+        repository.pause()
+        repository.start()
+        assertEquals(0L, timerPrefs.getLong("started_at", 0L))
+        assertEquals("focus-segment:start-retry",
+            timerPrefs.getString("pending_productivity_segment_id", null))
+
+        prefs.edit().putString("sessions", "[]").commit()
+        repository.start()
+
+        assertTrue(timerPrefs.getLong("started_at", 0L) > 0L)
+        assertEquals(null, timerPrefs.getString("pending_productivity_segment_id", null))
+        assertEquals(1, ProductivityLogRepository(context).recent().size)
+    }
+
+    @Test
     fun concurrentRetriesAcrossRepositoryInstancesAppendOneProductivitySegment() {
         val startAt = System.currentTimeMillis() - 120_000L
         val ready = CountDownLatch(2)
