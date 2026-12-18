@@ -663,14 +663,15 @@ fun YksNavHost(
                 onSave = { exam ->
                     coroutineScope.launch {
                         runCatching { examViewModel.saveExam(exam) }
-                            .onSuccess { navController.popBackStack() }
-                            .onFailure { error ->
-                                android.widget.Toast.makeText(
-                                    appContext,
-                                    error.message ?: "Deneme kaydedilemedi.",
-                                    android.widget.Toast.LENGTH_LONG
-                                ).show()
-                            }
+                        .onSuccess {
+                            navController.popBackStack()
+                        }.onFailure { error ->
+                            android.widget.Toast.makeText(
+                                appContext,
+                                error.message ?: "Deneme kaydedilemedi.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 }
             )
@@ -691,14 +692,15 @@ fun YksNavHost(
                     onSave = { updated ->
                         coroutineScope.launch {
                             runCatching { examViewModel.saveExam(updated) }
-                                .onSuccess { navController.popBackStack() }
-                                .onFailure { error ->
-                                    android.widget.Toast.makeText(
-                                        appContext,
-                                        error.message ?: "Deneme güncellenemedi.",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                }
+                            .onSuccess {
+                                navController.popBackStack()
+                            }.onFailure { error ->
+                                android.widget.Toast.makeText(
+                                    appContext,
+                                    error.message ?: "Deneme güncellenemedi.",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
                     }
                 )
@@ -730,8 +732,16 @@ fun YksNavHost(
                 },
                 onDelete = {
                     coroutineScope.launch {
-                        examViewModel.deleteExam(exam.id)
-                        navController.popBackStack()
+                        runCatching { examViewModel.deleteExam(exam.id) }
+                        .onSuccess {
+                            navController.popBackStack()
+                        }.onFailure { error ->
+                            android.widget.Toast.makeText(
+                                appContext,
+                                error.message ?: "Deneme silinemedi.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
                     }
                 },
                 onOpenLearning = { _, _, _ ->
@@ -1164,6 +1174,7 @@ private class SettingsViewModelFactory(
     }
 }
 
+/** ViewModel factory for StatisticsViewModel. */
 /** ViewModel factory for AiCoachViewModel. */
 private class AiCoachViewModelFactory(
     private val application: android.app.Application
