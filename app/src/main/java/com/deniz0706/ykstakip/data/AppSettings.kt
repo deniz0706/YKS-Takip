@@ -96,6 +96,9 @@ object AppSettings {
     }
 
     fun setObp(context: Context, value: Float?) {
+        require(value == null || (value.isFinite() && value in 0f..100f)) {
+            "OBP 0–100 aralığında olmalı."
+        }
         prefs(context).edit().apply {
             if (value == null) {
                 remove(KEY_OBP)
