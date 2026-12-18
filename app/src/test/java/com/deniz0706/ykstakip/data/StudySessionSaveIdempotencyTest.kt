@@ -47,7 +47,9 @@ class StudySessionSaveIdempotencyTest {
         val duplicate = repository.applySession("2026-12-18", 10, 30, "exam-save:limit")
 
         assertEquals(StudyRepository.SessionApplyResult.DailyLimit, limited)
+        assertEquals(null, repository.sessionAppliedDate("exam-save:limit"))
         assertEquals(StudyRepository.SessionApplyResult.Saved, nextDay)
+        assertEquals("2026-12-18", repository.sessionAppliedDate("exam-save:limit"))
         assertEquals(StudyRepository.SessionApplyResult.AlreadyApplied, duplicate)
         assertEquals(15, repository.get("2026-12-17")!!.questionCount)
         assertEquals(1440, repository.get("2026-12-17")!!.studyMinutes)
