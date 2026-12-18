@@ -21,8 +21,9 @@ data class SavedRankingTarget(
 
 class BackupTargetRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("yks_backup_targets", Context.MODE_PRIVATE)
+    private val writeGuard = LegacyDataWriteGuard("Yedek hedefler")
 
-    fun getAll(): List<BackupTarget> = runCatching {
+    fun getAll(): List<BackupTarget> = try {
         val array = JSONArray(prefs.getString(KEY_TARGETS, "[]"))
         (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
@@ -34,9 +35,13 @@ class BackupTargetRepository(context: Context) {
             )
         }.filter { it.name.isNotBlank() && it.targetRank > 0 && it.mode in SUPPORTED_MODES }
             .take(MAX_TARGETS)
-    }.getOrDefault(emptyList())
+    } catch (_: Exception) {
+        writeGuard.markUnreadable()
+        emptyList()
+    }
 
     fun save(target: BackupTarget) {
+        writeGuard.requireWritable()
         require(target.name.isNotBlank())
         require(target.targetRank > 0)
         require(normalizeMode(target.mode) in SUPPORTED_MODES)
@@ -52,6 +57,7 @@ class BackupTargetRepository(context: Context) {
     }
 
     fun delete(id: Long) {
+        writeGuard.requireWritable()
         writeTargets(getAll().filterNot { it.id == id })
     }
 
@@ -87,6 +93,7 @@ class BackupTargetRepository(context: Context) {
     }
 
     private fun writeTargets(targets: List<BackupTarget>) {
+        writeGuard.requireWritable()
         val array = JSONArray()
         targets.take(MAX_TARGETS).forEach { item ->
             array.put(JSONObject().apply {
@@ -96,7 +103,9 @@ class BackupTargetRepository(context: Context) {
                 put("mode", normalizeMode(item.mode))
             })
         }
-        prefs.edit().putString(KEY_TARGETS, array.toString()).apply()
+        check(prefs.edit().putString(KEY_TARGETS, array.toString()).commit()) {
+            "Yedek hedefler kaydedilemedi."
+        }
     }
 
     private fun primaryKey(mode: String, field: String) = "primary_${mode}_$field"
