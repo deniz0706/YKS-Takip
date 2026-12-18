@@ -94,6 +94,41 @@ class ProductivityLogRepositoryTest {
         assertEquals(2, StudyRepository(context).get(today)!!.studyMinutes)
     }
     @Test
+    fun addingNewSessionPreservesLegacyProductivityRecords() {
+        val legacy = """[{"date":"2026-12-16","dayOfWeek":4,"startHour":9,"durationMinutes":35,"questionCount":12}]"""
+        prefs.edit().putString("sessions", legacy).commit()
+
+        assertTrue(ProductivityLogRepository(context).add(
+            System.currentTimeMillis() - 120_000L, 120_000L, 2, "focus:legacy-preserved"
+        ))
+
+        val sessions = ProductivityLogRepository(context).recent()
+        assertEquals(2, sessions.size)
+        assertEquals(35, sessions.first().durationMinutes)
+        assertEquals(12, sessions.first().questionCount)
+        assertEquals(2, sessions.last().durationMinutes)
+    }
+
+    @Test
+    fun countdownProductivityDurationDoesNotExceedConfiguredTimerTarget() {
+        val now = System.currentTimeMillis()
+        context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE).edit().clear()
+            .putInt("duration", 25)
+            .putBoolean("stopwatch_mode", false)
+            .putLong("accumulated", 0L)
+            .putLong("started_at", now - 50L * 60_000L)
+            .putString("segment_id", "focus:capped-countdown")
+            .putString("segment_date", java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(java.util.Date(now - 50L * 60_000L)))
+            .putInt("questions_at_start", 0)
+            .commit()
+
+        FocusSessionRepository(context).pause()
+
+        assertEquals(25, ProductivityLogRepository(context).recent().single().durationMinutes)
+    }
+
+    @Test
     fun discardPreservesFailedProductivityOutboxForLaterRetry() {
         val original = "{corrupt-productivity"
         prefs.edit().putString("sessions", original).commit()
