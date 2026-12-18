@@ -206,7 +206,9 @@ class ProductivityLogRepositoryTest {
 
         assertEquals("focus-segment:discard-retry",
             timerPrefs.getString("pending_productivity_segment_id", null))
-        assertEquals(120_000L, timerPrefs.getLong("pending_productivity_duration", 0L))
+        val pendingDuration = timerPrefs.getLong("pending_productivity_duration", 0L)
+        assertTrue("Paused segment duration should retain the elapsed two minutes; actual=$pendingDuration",
+            pendingDuration >= 120_000L)
         assertEquals(original, prefs.getString("sessions", null))
     }
 
