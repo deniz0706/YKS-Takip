@@ -77,12 +77,16 @@ class ExamEntryScreenUiTest {
     @Test
     fun failedSaveReenablesSubmissionForRetry() {
         val attempts = AtomicInteger(0)
+        val firstExamId = AtomicReference<Long?>(null)
+        val stableIdRetries = AtomicInteger(0)
         composeRule.setContent {
             YksTheme {
                 ExamEntryScreen(
                     onBack = {},
-                    onSave = { _, finished ->
+                    onSave = { exam, finished ->
                         attempts.incrementAndGet()
+                        firstExamId.compareAndSet(null, exam.id)
+                        if (firstExamId.get() == exam.id) stableIdRetries.incrementAndGet()
                         finished(false)
                     }
                 )
@@ -96,6 +100,7 @@ class ExamEntryScreenUiTest {
 
         composeRule.runOnIdle {
             assertEquals(2, attempts.get())
+            assertEquals(2, stableIdRetries.get())
         }
     }
 
