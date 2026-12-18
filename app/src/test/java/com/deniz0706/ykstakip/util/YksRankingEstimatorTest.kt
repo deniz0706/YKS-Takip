@@ -4,6 +4,7 @@ import com.deniz0706.ykstakip.model.AytField
 import com.deniz0706.ykstakip.model.Exam
 import com.deniz0706.ykstakip.model.ExamType
 import com.deniz0706.ykstakip.model.SubjectResult
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -82,6 +83,18 @@ class YksRankingEstimatorTest {
         val normal = YksRankingEstimator.estimateTyt(realTyt, diploma)!!
         val previous = YksRankingEstimator.estimateTyt(realTyt, diploma, previouslyPlaced = true)!!
         assertTrue(previous.center > normal.center)
+    }
+
+    @Test fun diplomaGradeBelowFiftyUsesTheMinimumContribution() {
+        assertEquals(
+            YksRankingEstimator.estimateTyt(realTyt, 50.0),
+            YksRankingEstimator.estimateTyt(realTyt, 0.0)
+        )
+    }
+
+    @Test fun diplomaGradeUpperBoundaryIsAcceptedAndValuesAboveItAreRejected() {
+        assertNotNull(YksRankingEstimator.estimateTyt(realTyt, 100.0))
+        assertNull(YksRankingEstimator.estimateTyt(realTyt, 100.01))
     }
 
     @Test fun obpOutsideDiplomaRangeReturnsNull() {
