@@ -34,6 +34,7 @@ class AiMemoryRepository(context: Context) {
     /** Merge already validated, explicitly consented memories without bypassing the store guard. */
     fun mergeRestoredMemories(incoming: List<Memory>): List<Memory> {
         val current = readAll().toMutableList()
+        writeGuard.requireWritable()
         val existingIds = current.mapTo(mutableSetOf()) { it.id }
         val added = incoming.filter { memory ->
             memory.id.isNotBlank() && memory.content.isNotBlank() &&
