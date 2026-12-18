@@ -116,6 +116,19 @@ class ExamSessionSaveOutboxTest {
     }
 
     @Test
+    fun malformedPendingOutboxIsReportedAsJournalErrorAndPreserved() = runBlocking {
+        val sessionPrefs = context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+        val corrupt = "{broken-pending-outbox"
+        sessionPrefs.edit().putString("pending_exam_save_v1", corrupt).commit()
+
+        val result = ExamSessionRepository(context).resumePendingSave()
+
+        assertEquals(FocusSessionRepository.SaveResult.JournalError::class.java, result::class.java)
+        assertTrue(ExamSessionRepository(context).hasPendingSave())
+        assertEquals(corrupt, sessionPrefs.getString("pending_exam_save_v1", null))
+    }
+
+    @Test
     fun malformedSplitHistoryBlocksOutboxCreationWithoutOverwritingIt() {
         val timer = FocusSessionRepository(context)
         val exam = ExamSessionRepository(context)
