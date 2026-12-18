@@ -249,9 +249,10 @@ class ExamSessionRepository(context: Context) {
             runCatching { createPendingExamSave(exam.totalQuestions, exam) }
                 .getOrElse { return FocusSessionRepository.SaveResult.JournalError }
         }
-        if (pending.exam?.id != exam.id) return FocusSessionRepository.SaveResult.JournalError
+        val frozenExam = pending.exam ?: return FocusSessionRepository.SaveResult.JournalError
+        if (frozenExam.id != exam.id) return FocusSessionRepository.SaveResult.JournalError
         return runCatching {
-            SqlExamRepository.getInstance(app).saveExam(pending.exam)
+            SqlExamRepository.getInstance(app).saveExam(frozenExam)
             applyPendingSave(pending)
         }.getOrElse { FocusSessionRepository.SaveResult.JournalError }
     }
