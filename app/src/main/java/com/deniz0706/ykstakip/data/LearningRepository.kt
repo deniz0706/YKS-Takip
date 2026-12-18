@@ -544,7 +544,7 @@ class LearningRepository(context: Context) {
             if (card.id == id) card.copy(photos = card.photos.filterNot { it == filename })
             else card
         }
-        saveQuestions(remaining, durable = true)
+        saveQuestions(remaining)
         LearningPhotoOwnership.unreferenced(listOf(filename), remaining)
             .forEach { photo(it).delete() }
     }
