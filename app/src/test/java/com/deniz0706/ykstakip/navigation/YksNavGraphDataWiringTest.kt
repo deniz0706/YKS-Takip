@@ -72,9 +72,9 @@ class YksNavGraphDataWiringTest {
     fun app_settings_obp_roundtrip() {
         val appContext = context.applicationContext
         val original = com.deniz0706.ykstakip.data.AppSettings.getObp(appContext)
-        com.deniz0706.ykstakip.data.AppSettings.setObp(appContext, 450.0f)
+        com.deniz0706.ykstakip.data.AppSettings.setObp(appContext, 90.0f)
         val after = com.deniz0706.ykstakip.data.AppSettings.getObp(appContext)
-        org.junit.Assert.assertEquals(450.0f, after!!, 0.001f)
+        org.junit.Assert.assertEquals(90.0f, after!!, 0.001f)
         com.deniz0706.ykstakip.data.AppSettings.setObp(appContext, original)
     }
 
