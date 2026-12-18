@@ -183,7 +183,9 @@ class ProductivityLogRepositoryTest {
             timerPrefs.getString("pending_productivity_segment_id", null))
 
         prefs.edit().putString("sessions", "[]").commit()
-        repository.start()
+        // A new repository instance models process recreation after the corrupt
+        // ledger has been repaired; the old instance correctly keeps its write guard.
+        FocusSessionRepository(context).start()
 
         assertTrue(timerPrefs.getLong("started_at", 0L) > 0L)
         assertEquals(null, timerPrefs.getString("pending_productivity_segment_id", null))
