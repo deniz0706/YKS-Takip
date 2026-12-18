@@ -18,9 +18,11 @@ class DatabasePersistenceSmokeTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
         val firstDatabase = DatabaseHolder.get(context)
         val secondDatabase = DatabaseHolder.get(context)
+        val databaseFile = context.getDatabasePath("yks_takip.db")
 
         assertSame(firstDatabase, secondDatabase)
-        assertTrue(context.getDatabasePath("yks_takip.db").exists())
+        assertTrue(databaseFile.exists())
+        assertTrue(databaseFile.length() > 0L)
 
         val id = System.currentTimeMillis()
         val exam = Exam(
