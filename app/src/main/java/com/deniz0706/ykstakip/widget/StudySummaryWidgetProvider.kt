@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import com.deniz0706.ykstakip.R
+import com.deniz0706.ykstakip.data.StudyRepository
 import com.deniz0706.ykstakip.data.AppSettings
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 import com.deniz0706.ykstakip.domain.model.ExamType
