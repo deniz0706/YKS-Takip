@@ -64,10 +64,14 @@ class StudyRepository(context: Context) {
         val parsed = mutableMapOf<String, SessionOperationStage>()
         for (index in 0 until array.length()) {
             val item = array.getJSONObject(index)
-            parsed[item.getString("id")] = SessionOperationStage(
-                questionsApplied = item.optBoolean("questionsApplied"),
-                minutesApplied = item.optBoolean("minutesApplied"),
-                minutesDate = item.optString("minutesDate").takeIf { it.isNotBlank() }
+            val id = item.getString("id").also { require(it.isNotBlank()) }
+            val minutesDate = if (item.has("minutesDate") && !item.isNull("minutesDate")) {
+                item.getString("minutesDate").also { require(it.isNotBlank()) }
+            } else null
+            parsed[id] = SessionOperationStage(
+                questionsApplied = item.getBoolean("questionsApplied"),
+                minutesApplied = item.getBoolean("minutesApplied"),
+                minutesDate = minutesDate
             )
         }
         parsed
