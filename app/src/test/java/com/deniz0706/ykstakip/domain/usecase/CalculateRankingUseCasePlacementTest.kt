@@ -49,6 +49,22 @@ class CalculateRankingUseCasePlacementTest {
     }
 
     @Test
+    fun portableRankingCalculatorUsesPreviousPlacementForBothExamTypes() {
+        val tytNormal = YksRankingCalculator.calculateTyt(listOf(tyt), 88.2).single().estimate
+        val tytPlaced = YksRankingCalculator.calculateTyt(
+            listOf(tyt), 88.2, previouslyPlaced = true
+        ).single().estimate
+        val exams = listOf(tyt, ayt)
+        val aytNormal = YksRankingCalculator.calculateAyt(exams, 88.2, AytField.SAYISAL).single().estimate
+        val aytPlaced = YksRankingCalculator.calculateAyt(
+            exams, 88.2, AytField.SAYISAL, previouslyPlaced = true
+        ).single().estimate
+
+        assertTrue(tytPlaced.center > tytNormal.center)
+        assertTrue(aytPlaced.center > aytNormal.center)
+    }
+
+    @Test
     fun aytUseCaseUsesHalfObpContributionWhenPreviouslyPlaced() {
         val exams = listOf(tyt, ayt)
         val normal = useCase.calculateAyt(exams, 88.2, AytField.SAYISAL).single().estimate
