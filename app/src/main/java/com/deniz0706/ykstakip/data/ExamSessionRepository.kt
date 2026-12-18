@@ -11,6 +11,7 @@ import com.deniz0706.ykstakip.util.ExamSessionMath
 import com.deniz0706.ykstakip.domain.model.LearningOutcome
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
+import kotlinx.coroutines.CancellationException
 
 /**
  * Exam-mode adapter over the ONE FocusSessionRepository timer.
@@ -251,19 +252,27 @@ class ExamSessionRepository(context: Context) {
         }
         val frozenExam = pending.exam ?: return FocusSessionRepository.SaveResult.JournalError
         if (frozenExam.id != exam.id) return FocusSessionRepository.SaveResult.JournalError
-        return runCatching {
+        return try {
             SqlExamRepository.getInstance(app).saveExam(frozenExam)
             applyPendingSave(pending)
-        }.getOrElse { FocusSessionRepository.SaveResult.JournalError }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            FocusSessionRepository.SaveResult.JournalError
+        }
     }
 
     /** Replays the frozen exam upsert and journal operation after process death or a failed stage. */
     suspend fun resumePendingSave(): FocusSessionRepository.SaveResult {
         val pending = readPendingExamSave() ?: return FocusSessionRepository.SaveResult.NoTime
-        return runCatching {
+        return try {
             pending.exam?.let { SqlExamRepository.getInstance(app).saveExam(it) }
             applyPendingSave(pending)
-        }.getOrElse { FocusSessionRepository.SaveResult.JournalError }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            FocusSessionRepository.SaveResult.JournalError
+        }
     }
 
     private fun applyPendingSave(pending: PendingExamSave): FocusSessionRepository.SaveResult {
