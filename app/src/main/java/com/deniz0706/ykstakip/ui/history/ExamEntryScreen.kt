@@ -64,6 +64,7 @@ fun ExamEntryScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     var isSaving by remember { mutableStateOf(false) }
+    var pendingExamId by remember(initialExam?.id) { mutableStateOf(initialExam?.id) }
     val choiceColors = FilterChipDefaults.filterChipColors(
         containerColor = colors.surfaceContainerHighest,
         labelColor = colors.onSurface,
@@ -331,7 +332,7 @@ fun ExamEntryScreen(
                     // after the exam row has been committed successfully.
                     onSave(
                         Exam(
-                            id = initialExam?.id ?: System.currentTimeMillis(),
+                            id = pendingExamId ?: System.currentTimeMillis().also { pendingExamId = it },
                             title = title.trim(),
                             date = date,
                             type = type,
