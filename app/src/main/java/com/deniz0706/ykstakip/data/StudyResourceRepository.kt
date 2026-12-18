@@ -28,8 +28,9 @@ data class StudyResource(
 
 class StudyResourceRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("yks_study_resources", Context.MODE_PRIVATE)
+    private val writeGuard = LegacyDataWriteGuard("Kaynak ilerlemesi")
 
-    fun getAll(): List<StudyResource> = runCatching {
+    fun getAll(): List<StudyResource> = try {
         val array = JSONArray(prefs.getString(KEY_ITEMS, "[]"))
         (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
@@ -44,9 +45,13 @@ class StudyResourceRepository(context: Context) {
                 completedTests = item.optInt("completedTests").coerceIn(0, tests)
             )
         }.filter { it.title.isNotBlank() }.sortedBy { it.title.lowercase() }
-    }.getOrDefault(emptyList())
+    } catch (_: Exception) {
+        writeGuard.markUnreadable()
+        emptyList()
+    }
 
     fun save(resource: StudyResource) {
+        writeGuard.requireWritable()
         require(resource.title.isNotBlank())
         require(resource.totalPages >= 0 && resource.totalTests >= 0)
         val current = getAll().toMutableList()
@@ -55,9 +60,13 @@ class StudyResourceRepository(context: Context) {
         persist(current)
     }
 
-    fun delete(id: Long) = persist(getAll().filterNot { it.id == id })
+    fun delete(id: Long) {
+        writeGuard.requireWritable()
+        persist(getAll().filterNot { it.id == id })
+    }
 
     private fun persist(items: List<StudyResource>) {
+        writeGuard.requireWritable()
         val array = JSONArray()
         items.forEach { item ->
             array.put(JSONObject().apply {
@@ -69,7 +78,9 @@ class StudyResourceRepository(context: Context) {
                 put("completedTests", item.completedTests.coerceIn(0, item.totalTests))
             })
         }
-        prefs.edit().putString(KEY_ITEMS, array.toString()).apply()
+        check(prefs.edit().putString(KEY_ITEMS, array.toString()).commit()) {
+            "Kaynak ilerlemesi kaydedilemedi."
+        }
     }
 
     companion object { private const val KEY_ITEMS = "items" }
