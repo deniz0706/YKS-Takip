@@ -249,7 +249,8 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     examState = examStore.snapshot()
                     message = null; savedSuccessfully = false
                 },
-                enabled = !state.completed && !state.limitReached && !examStore.hasPendingSave(),
+                enabled = !state.completed && !state.limitReached &&
+                    !examStore.hasPendingSave() && !store.hasPendingDailySaveOperation(),
                 modifier = Modifier.weight(1f),
                 fullWidth = false
             )
@@ -356,8 +357,8 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         }
         if (state.elapsedMs > 0L) {
             TextButton(onClick = {
-                if (examStore.hasPendingSave()) {
-                    message = "Bekleyen kayıt var. Önce kaydetmeyi tekrar dene."
+                if (examStore.hasPendingSave() || store.hasPendingDailySaveOperation()) {
+                    message = "Bekleyen kayıt var. Önce Kaydet ile tekrar dene."
                     savedSuccessfully = false
                 } else {
                     examStore.reset()
@@ -375,6 +376,13 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             onClick = { manualTimeDialog = true },
             modifier = Modifier.fillMaxWidth()
         )
+        if (store.hasPendingDailySaveOperation()) {
+            Text(
+                "Günlük sınır nedeniyle bekleyen kayıt var. Yeni seans başlatmadan önce Kaydet ile tekrar dene.",
+                color = colors.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
         if (message != null) Text(message.orEmpty(),
             color = if (savedSuccessfully) colors.primary else colors.error,
             style = MaterialTheme.typography.bodySmall)
