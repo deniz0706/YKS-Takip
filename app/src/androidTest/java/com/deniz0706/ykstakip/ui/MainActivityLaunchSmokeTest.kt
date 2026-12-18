@@ -21,7 +21,7 @@ class MainActivityLaunchSmokeTest {
     @Test
     fun launcherActivity_opensAndRendersHomeScreen() {
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Ana Sayfa").assertExists()
+        composeRule.onNodeWithText("Hazırlık durumun ve net gelişimin").assertExists()
         composeRule.onNodeWithText("Bugün").assertExists()
     }
 }
