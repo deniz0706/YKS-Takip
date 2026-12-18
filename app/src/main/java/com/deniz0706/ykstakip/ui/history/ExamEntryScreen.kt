@@ -323,7 +323,8 @@ fun ExamEntryScreen(
                 if (canSave) {
                     val previousWrongIds = initialExam?.subjects.orEmpty().flatMap { it.weakTopics }.toSet()
                     val newlyWrongIds = results.flatMap { it.weakTopics }.toSet() - previousWrongIds
-                    newlyWrongIds.forEach(learningRepository::markWrong)
+                    // Learning outcomes are updated by the navigation save callback only
+                    // after the exam row has been committed successfully.
                     onSave(
                         Exam(
                             id = initialExam?.id ?: System.currentTimeMillis(),
