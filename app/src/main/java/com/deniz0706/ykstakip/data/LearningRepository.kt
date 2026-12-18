@@ -265,18 +265,20 @@ class LearningRepository(context: Context) {
             val base = defaults[outcome.id]
             base == null || base != outcome
         }
-        prefs.edit().putString(
-            "outcomes", JSONArray(changed.map { it.toJson() }).toString()
-        ).apply()
+        check(
+            prefs.edit().putString(
+                "outcomes", JSONArray(changed.map { it.toJson() }).toString()
+            ).commit()
+        ) { "Konu ilerlemesi kaydedilemedi." }
     }
-    private fun saveQuestions(cards: List<QuestionCard>, durable: Boolean = false) {
+    private fun saveQuestions(cards: List<QuestionCard>) {
         questionsWriteGuard.requireWritable()
-        val edit = prefs.edit().putString(
-            "questions", JSONArray(cards.map { it.toJson() }).toString()
-        )
-        // Commit deletion metadata before touching photo files.
-        if (durable) check(edit.commit()) { "Soru kayıtları kaydedilemedi." }
-        else edit.apply()
+        // Question metadata is critical: confirm the write before returning or deleting photos.
+        check(
+            prefs.edit().putString(
+                "questions", JSONArray(cards.map { it.toJson() }).toString()
+            ).commit()
+        ) { "Soru kayıtları kaydedilemedi." }
     }
 
     /** Persist a verified archive merge in one preferences transaction. */
@@ -471,7 +473,7 @@ class LearningRepository(context: Context) {
         val existing = questions()
         val q = existing.find { it.id == id } ?: return
         val remaining = existing.filterNot { it.id == id }
-        saveQuestions(remaining, durable = true)
+        saveQuestions(remaining)
         LearningPhotoOwnership.unreferenced(q.photos, remaining).forEach { photo(it).delete() }
     }
 
