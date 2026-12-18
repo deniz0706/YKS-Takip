@@ -35,6 +35,7 @@ class BackupTargetRepository(context: Context) {
             )
         }.filter { it.name.isNotBlank() && it.targetRank > 0 && it.mode in SUPPORTED_MODES }
             .take(MAX_TARGETS)
+            .also { writeGuard.markReadable() }
     } catch (_: Exception) {
         writeGuard.markUnreadable()
         emptyList()
