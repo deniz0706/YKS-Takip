@@ -304,6 +304,7 @@ class LearningRepository(context: Context) {
     }
 
     /** Idempotent wrong-outcome update used by replayable exam-save operations. */
+    @Synchronized
     fun markWrong(id: String, operationId: String): Boolean {
         require(id.isNotBlank() && operationId.isNotBlank())
         // Validate the source before calling outcomes(), whose legacy read
