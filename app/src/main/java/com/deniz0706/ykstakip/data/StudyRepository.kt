@@ -164,11 +164,16 @@ class StudyRepository(context: Context) {
             .remove(KEY_AFTER_IMPORT)
             .commit()
         if (!saved) return SessionApplyResult.JournalError
-        StudySummaryWidgetProvider.updateAll(app)
+        updateWidgetBestEffort()
         return if (fits) SessionApplyResult.Saved else SessionApplyResult.DailyLimit
     }
 
     enum class SessionApplyResult { Saved, AlreadyApplied, DailyLimit, JournalError }
+
+    /** Widget refresh is best-effort and must never change a committed journal result. */
+    private fun updateWidgetBestEffort() {
+        runCatching { StudySummaryWidgetProvider.updateAll(app) }
+    }
 
     private fun persist(days: List<StudyDay>) {
         writeGuard.requireWritable()
@@ -186,7 +191,7 @@ class StudyRepository(context: Context) {
             .remove(KEY_BEFORE_IMPORT)
             .remove(KEY_AFTER_IMPORT)
             .apply()
-        StudySummaryWidgetProvider.updateAll(app)
+        updateWidgetBestEffort()
     }
 
     /** Atomic merge. Existing days stay unchanged unless user explicitly allows overwrites. */
@@ -218,7 +223,7 @@ class StudyRepository(context: Context) {
             .putString(KEY_STUDY_DAYS, updated).commit()) {
             "Çalışma geçmişi kaydedilemedi."
         }
-        StudySummaryWidgetProvider.updateAll(app)
+        updateWidgetBestEffort()
         return changes
     }
 
@@ -238,7 +243,7 @@ class StudyRepository(context: Context) {
         val restored = prefs.edit().putString(KEY_STUDY_DAYS, previous)
             .remove(KEY_BEFORE_IMPORT)
             .remove(KEY_AFTER_IMPORT).commit()
-        if (restored) StudySummaryWidgetProvider.updateAll(app)
+        if (restored) updateWidgetBestEffort()
         return restored
     }
 
