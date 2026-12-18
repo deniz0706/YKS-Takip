@@ -58,15 +58,19 @@ class ProductivityLogRepositoryTest {
     }
 
     @Test
-    fun focusPauseRetainsActiveSegmentWhenProductivityWriteIsBlocked() {
+    fun focusPausePersistsFailedProductivityWriteAndRetriesBeforeDailySave() {
         val original = "{corrupt-productivity"
         prefs.edit().putString("sessions", original).commit()
+        context.getSharedPreferences("yks_takip_study", Context.MODE_PRIVATE).edit().clear().commit()
         val timerPrefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .format(java.util.Date(now))
         timerPrefs.edit().clear()
             .putInt("duration", 60)
             .putLong("accumulated", 0L)
-            .putLong("started_at", System.currentTimeMillis() - 120_000L)
-            .putString("segment_date", "2026-12-17")
+            .putLong("started_at", now - 120_000L)
+            .putString("segment_date", today)
             .putInt("questions_at_start", 0)
             .putString("segment_id", "focus-segment:retry")
             .commit()
@@ -74,10 +78,20 @@ class ProductivityLogRepositoryTest {
 
         repository.pause()
 
-        assertTrue(timerPrefs.getLong("started_at", 0L) > 0L)
+        assertEquals(0L, timerPrefs.getLong("started_at", 0L))
+        assertEquals("focus-segment:retry",
+            timerPrefs.getString("pending_productivity_segment_id", null))
         assertEquals(original, prefs.getString("sessions", null))
         assertTrue(repository.saveToToday(5) is FocusSessionRepository.SaveResult.JournalError)
-        assertTrue(timerPrefs.getLong("started_at", 0L) > 0L)
+
+        prefs.edit().putString("sessions", "[]").commit()
+        val retry = FocusSessionRepository(context).saveToToday(5)
+
+        assertTrue(retry is FocusSessionRepository.SaveResult.Saved)
+        assertEquals(null, timerPrefs.getString("pending_productivity_segment_id", null))
+        assertEquals(1, ProductivityLogRepository(context).recent().size)
+        assertEquals(5, StudyRepository(context).get(today)!!.questionCount)
+        assertEquals(2, StudyRepository(context).get(today)!!.studyMinutes)
     }
     @Test
     fun discardPreservesFailedProductivityOutboxForLaterRetry() {
