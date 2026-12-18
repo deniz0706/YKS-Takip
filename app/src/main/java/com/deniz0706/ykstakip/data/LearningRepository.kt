@@ -18,8 +18,8 @@ class LearningRepository(context: Context) {
     private val prefs = app.getSharedPreferences("yks_learning_journal", Context.MODE_PRIVATE)
     private val photoDir = File(app.filesDir, "review_photos").apply { mkdirs() }
     private val maxPhotoBytes = 20_000_000L
-    private val outcomesWriteGuard = LegacyDataWriteGuard("Konu ilerlemesi")
-    private val questionsWriteGuard = LegacyDataWriteGuard("Soru arşivi")
+    private val outcomesWriteGuard = OUTCOMES_WRITE_GUARD
+    private val questionsWriteGuard = QUESTIONS_WRITE_GUARD
 
     init {
         validateStoredLearningData()
@@ -38,6 +38,7 @@ class LearningRepository(context: Context) {
             for (index in 0 until array.length()) {
                 LearningOutcome.fromJson(array.getJSONObject(index))
             }
+            outcomesWriteGuard.markReadable()
         } catch (_: Exception) {
             outcomesWriteGuard.markUnreadable()
         }
@@ -46,6 +47,7 @@ class LearningRepository(context: Context) {
             for (index in 0 until array.length()) {
                 QuestionCard.fromJson(array.getJSONObject(index))
             }
+            questionsWriteGuard.markReadable()
         } catch (_: Exception) {
             questionsWriteGuard.markUnreadable()
         }
@@ -226,6 +228,7 @@ class LearningRepository(context: Context) {
         val recorded = try {
             val a = JSONArray(raw ?: "[]")
             (0 until a.length()).map { LearningOutcome.fromJson(a.getJSONObject(it)) }
+                .also { outcomesWriteGuard.markReadable() }
         } catch (_: Exception) {
             outcomesWriteGuard.markUnreadable()
             emptyList()
@@ -242,6 +245,7 @@ class LearningRepository(context: Context) {
             val a = JSONArray(raw)
             (0 until a.length()).map { QuestionCard.fromJson(a.getJSONObject(it)) }
                 .sortedByDescending { it.createdAt }
+                .also { questionsWriteGuard.markReadable() }
         } catch (_: Exception) {
             questionsWriteGuard.markUnreadable()
             emptyList()
@@ -540,6 +544,8 @@ class LearningRepository(context: Context) {
             .forEach { photo(it).delete() }
     }
     companion object {
+        private val OUTCOMES_WRITE_GUARD = LegacyDataWriteGuard("Konu ilerlemesi")
+        private val QUESTIONS_WRITE_GUARD = LegacyDataWriteGuard("Soru arşivi")
         private val WRONG_OPERATION_LOCK = Any()
         @Volatile private var instance: LearningRepository? = null
 
