@@ -481,6 +481,12 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         fullResultSaving = true
                         coroutineScope.launch {
                             val journalResult = examStore.saveExamAndJournal(exam)
+                            val hasPending = examStore.hasPendingSave()
+                            if (journalResult is FocusSessionRepository.SaveResult.JournalError && !hasPending) {
+                                fullResultError = "Kayıt başlatılamadı. Sonuç bilgilerin korunuyor; tekrar deneyebilirsin."
+                                fullResultSaving = false
+                                return@launch
+                            }
                             onSaved()
                             savedSuccessfully = journalResult is FocusSessionRepository.SaveResult.Saved
                             message = when (journalResult) {
@@ -491,7 +497,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                                 FocusSessionRepository.SaveResult.NoTime ->
                                     "$curriculum sonucu kaydedildi · soru sayısı korundu; süre kaydı bekliyor."
                                 FocusSessionRepository.SaveResult.JournalError ->
-                                    "$curriculum sınav kaydı beklemeye alındı. Aynı sınav kimliğiyle tekrar deneyebilirsin."
+                                    "$curriculum sınav kaydı beklemede. Aynı sınav kimliğiyle tekrar deneyebilirsin."
                             }
                             state = store.snapshot(); examState = examStore.snapshot(); showFullExamResultDialog = false
                             fullResultSaving = false
@@ -593,6 +599,12 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         branchResultSaving = true
                         coroutineScope.launch {
                             val journalResult = examStore.saveExamAndJournal(exam)
+                            val hasPending = examStore.hasPendingSave()
+                            if (journalResult is FocusSessionRepository.SaveResult.JournalError && !hasPending) {
+                                branchResultError = "Kayıt başlatılamadı. Sonuç bilgilerin korunuyor; tekrar deneyebilirsin."
+                                branchResultSaving = false
+                                return@launch
+                            }
                             onSaved()
                             savedSuccessfully = journalResult is FocusSessionRepository.SaveResult.Saved
                             message = when (journalResult) {
@@ -603,7 +615,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                                 FocusSessionRepository.SaveResult.NoTime ->
                                     "Branş sonucu kaydedildi · soru sayısı korundu; süre kaydı bekliyor."
                                 FocusSessionRepository.SaveResult.JournalError ->
-                                    "Branş sınav kaydı beklemeye alındı. Aynı sınav kimliğiyle tekrar deneyebilirsin."
+                                    "Branş sınav kaydı beklemede. Aynı sınav kimliğiyle tekrar deneyebilirsin."
                             }
                             state = store.snapshot()
                             examState = examStore.snapshot()
