@@ -15,16 +15,25 @@ class CalculateRankingUseCase {
     data class TytResult(val exam: Exam, val estimate: RankingEstimate)
     data class AytResult(val tytExam: Exam, val aytExam: Exam, val field: AytField, val estimate: RankingEstimate)
 
-    fun calculateTyt(exams: List<Exam>, obp: Double): List<TytResult> =
+    fun calculateTyt(
+        exams: List<Exam>,
+        obp: Double,
+        previouslyPlaced: Boolean = false
+    ): List<TytResult> =
         exams
             .filter { !it.isBranchExam && it.type == ExamType.TYT }
             .sortedBy { it.date }
             .mapNotNull { exam ->
-                val estimate = YksRankingEstimator.estimateTyt(exam, obp, previouslyPlaced = false) ?: return@mapNotNull null
+                val estimate = YksRankingEstimator.estimateTyt(exam, obp, previouslyPlaced) ?: return@mapNotNull null
                 TytResult(exam, estimate)
             }
 
-    fun calculateAyt(exams: List<Exam>, obp: Double, field: AytField): List<AytResult> {
+    fun calculateAyt(
+        exams: List<Exam>,
+        obp: Double,
+        field: AytField,
+        previouslyPlaced: Boolean = false
+    ): List<AytResult> {
         val tytExams = exams.filter { it.type == ExamType.TYT }.sortedBy { it.date }
         val aytExams = exams.filter { !it.isBranchExam && it.type == ExamType.AYT }.sortedBy { it.date }
         if (tytExams.isEmpty() || aytExams.isEmpty()) return emptyList()
@@ -34,7 +43,7 @@ class CalculateRankingUseCase {
 
         return effectiveAyt.mapNotNull { aytExam ->
             val tytExam = findMatchingTyt(aytExam, tytExams) ?: return@mapNotNull null
-            val estimate = YksRankingEstimator.estimateAyt(tytExam, aytExam, obp, field, previouslyPlaced = false) ?: return@mapNotNull null
+            val estimate = YksRankingEstimator.estimateAyt(tytExam, aytExam, obp, field, previouslyPlaced) ?: return@mapNotNull null
             AytResult(tytExam, aytExam, field, estimate)
         }
     }
