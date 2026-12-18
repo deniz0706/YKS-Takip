@@ -78,6 +78,9 @@ class RemainingJsonPreferenceGuardsTest {
             repository.updateOutcome(seeded.id) { it.copy(completed = true) }
         }
         assertFalse(repository.markWrong(seeded.id, "corrupt-outcomes-operation"))
+        assertThrows(IllegalStateException::class.java) {
+            repository.markWrong(seeded.id)
+        }
         repository.deleteCustomOutcome("non-existent-custom-id")
 
         assertEquals(original, store.getString("outcomes", null))
