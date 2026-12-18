@@ -1,6 +1,7 @@
 package com.deniz0706.ykstakip.data
 
 import android.content.Context
+import com.deniz0706.ykstakip.domain.model.StudyDay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -93,6 +94,53 @@ class ProductivityLogRepositoryTest {
         assertEquals(5, StudyRepository(context).get(today)!!.questionCount)
         assertEquals(2, StudyRepository(context).get(today)!!.studyMinutes)
     }
+    @Test
+    fun dailyLimitPartialSaveBlocksTimerReuseUntilPendingMinutesAreRetried() {
+        val study = StudyRepository(context)
+        val timerPrefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .format(java.util.Date(now))
+        val yesterdayCalendar = Calendar.getInstance().apply {
+            timeInMillis = now
+            add(Calendar.DAY_OF_YEAR, -1)
+        }
+        val yesterday = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            .format(yesterdayCalendar.time)
+        study.save(StudyDay(today, questionCount = 0, studyMinutes = 1440))
+        timerPrefs.edit().clear()
+            .putInt("duration", 60)
+            .putBoolean("stopwatch_mode", false)
+            .putLong("accumulated", 0L)
+            .putLong("started_at", now - 120_000L)
+            .putString("segment_date", today)
+            .putInt("questions_at_start", 0)
+            .putString("segment_id", "focus:daily-limit-pending")
+            .commit()
+
+        val timer = FocusSessionRepository(context)
+        assertTrue(timer.saveToToday(5) is FocusSessionRepository.SaveResult.DailyLimit)
+        assertTrue(timer.hasPendingDailySaveOperation())
+
+        timer.start()
+        assertEquals(0L, timerPrefs.getLong("started_at", 0L))
+        assertFalse(runCatching { timer.discard() }.isSuccess)
+        assertFalse(runCatching { timer.chooseDuration(45) }.isSuccess)
+
+        // Model the next calendar day: yesterday retains the already-applied
+        // question stage; today's time stage can now be committed.
+        study.save(StudyDay(yesterday, questionCount = 5, studyMinutes = 1440))
+        study.save(StudyDay(today, questionCount = 0, studyMinutes = 0))
+        timerPrefs.edit().putString("save_operation_date", yesterday).commit()
+
+        assertTrue(timer.saveToToday(5) is FocusSessionRepository.SaveResult.Saved)
+        assertFalse(timer.hasPendingDailySaveOperation())
+        assertEquals(5, study.get(yesterday)!!.questionCount)
+        assertEquals(0, study.get(today)!!.questionCount)
+        assertEquals(2, study.get(today)!!.studyMinutes)
+        assertEquals(0L, timerPrefs.getLong("started_at", 0L))
+    }
+
     @Test
     fun addingNewSessionPreservesLegacyProductivityRecords() {
         val legacy = """[{"date":"2026-12-16","dayOfWeek":4,"startHour":9,"durationMinutes":35,"questionCount":12}]"""
