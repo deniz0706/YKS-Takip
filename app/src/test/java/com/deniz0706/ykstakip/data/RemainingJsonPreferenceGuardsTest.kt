@@ -80,6 +80,20 @@ class RemainingJsonPreferenceGuardsTest {
     }
 
     @Test
+    fun malformedStudyResourceRowBlocksWritesAndPreservesCompleteArray() {
+        val store = prefs("yks_study_resources")
+        val original = """[{"id":1,"title":"Fizik","totalPages":100,"completedPages":20},{"id":2,"title":42,"totalPages":50,"completedPages":0}]"""
+        store.edit().putString("items", original).commit()
+        val repository = StudyResourceRepository(context)
+
+        assertTrue(repository.getAll().isEmpty())
+        assertThrows(IllegalStateException::class.java) {
+            repository.save(StudyResource(3L, "Matematik", 200, 0, 0, 0))
+        }
+        assertEquals(original, store.getString("items", null))
+    }
+
+    @Test
     fun validBackupTargetRecoveryReenablesWrites() {
         val store = prefs("yks_backup_targets")
         val repository = BackupTargetRepository(context)
@@ -87,12 +101,26 @@ class RemainingJsonPreferenceGuardsTest {
         assertTrue(repository.getAll().isEmpty())
         store.edit().putString(
             "targets",
-            """[{"id":1,"name":"Bilgisayar","targetRank":10000,"mode":"SAY"}]"""
+            """[{"id":1,"name":"Bilgisayar","targetRank":10000}]"""
         ).commit()
 
         assertEquals("Bilgisayar", repository.getAll().single().name)
         repository.save(BackupTarget(2L, "İTÜ", 5000, "SAY"))
         assertEquals(2, repository.getAll().size)
+    }
+
+    @Test
+    fun malformedBackupTargetRowBlocksWritesAndPreservesCompleteArray() {
+        val store = prefs("yks_backup_targets")
+        val original = """[{"id":1,"name":"Bilgisayar","targetRank":10000,"mode":"SAY"},{"id":2,"name":"Hukuk","targetRank":"5000","mode":"EA"}]"""
+        store.edit().putString("targets", original).commit()
+        val repository = BackupTargetRepository(context)
+
+        assertTrue(repository.getAll().isEmpty())
+        assertThrows(IllegalStateException::class.java) {
+            repository.save(BackupTarget(3L, "İTÜ", 5000, "SAY"))
+        }
+        assertEquals(original, store.getString("targets", null))
     }
 
     @Test
