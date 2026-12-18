@@ -17,23 +17,27 @@ class ProductivityLogRepository(context: Context) {
         val questionCount: Int = 0
     )
 
-    fun recent(): List<Session> = runCatching {
-        val array = JSONArray(prefs.getString(KEY_SESSIONS, "[]"))
-        (0 until array.length()).map { index ->
-            val item = array.getJSONObject(index)
-            Session(
-                date = item.optString("date"),
-                dayOfWeek = item.optInt("dayOfWeek"),
-                startHour = item.optInt("startHour").coerceIn(0, 23),
-                durationMinutes = item.optInt("durationMinutes").coerceAtLeast(0),
-                questionCount = item.optInt("questionCount").coerceAtLeast(0)
-            )
-        }
-    }.getOrDefault(emptyList())
+    /** Corrupt history remains readable as empty for dashboards, but is never writable. */
+    fun recent(): List<Session> = runCatching { readStrict().map { it.session } }
+        .getOrDefault(emptyList())
 
-    fun add(startedAtMillis: Long, durationMillis: Long, questionCount: Int = 0) {
+    /**
+     * Adds a focus segment once. sessionId must remain stable across retries.
+     * Returns false if existing history is corrupt or the durable write fails.
+     */
+    fun add(
+        startedAtMillis: Long,
+        durationMillis: Long,
+        questionCount: Int = 0,
+        sessionId: String = "focus:$startedAtMillis"
+    ): Boolean {
+        require(sessionId.isNotBlank())
         val minutes = (durationMillis / 60_000L).toInt()
-        if (minutes <= 0) return
+        if (minutes <= 0) return true
+
+        val existing = runCatching { readStrict() }.getOrElse { return false }
+        if (existing.any { it.sessionId == sessionId }) return true
+
         val calendar = Calendar.getInstance().apply { timeInMillis = startedAtMillis }
         val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(calendar.time)
         val entry = Session(
@@ -43,10 +47,12 @@ class ProductivityLogRepository(context: Context) {
             durationMinutes = minutes,
             questionCount = questionCount.coerceAtLeast(0)
         )
-        val merged = (recent() + entry).takeLast(MAX_SESSIONS)
+        val merged = (existing + StoredSession(sessionId, entry)).takeLast(MAX_SESSIONS)
         val array = JSONArray()
-        merged.forEach { session ->
+        merged.forEach { stored ->
+            val session = stored.session
             array.put(JSONObject().apply {
+                put("sessionId", stored.sessionId)
                 put("date", session.date)
                 put("dayOfWeek", session.dayOfWeek)
                 put("startHour", session.startHour)
@@ -54,7 +60,29 @@ class ProductivityLogRepository(context: Context) {
                 put("questionCount", session.questionCount)
             })
         }
-        prefs.edit().putString(KEY_SESSIONS, array.toString()).apply()
+        return prefs.edit().putString(KEY_SESSIONS, array.toString()).commit()
+    }
+
+    private data class StoredSession(val sessionId: String, val session: Session)
+
+    /** A missing key is a new installation; malformed existing data is rejected. */
+    private fun readStrict(): List<StoredSession> {
+        val raw = prefs.getString(KEY_SESSIONS, null) ?: return emptyList()
+        val array = JSONArray(raw)
+        return (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val session = Session(
+                date = item.getString("date"),
+                dayOfWeek = item.getInt("dayOfWeek"),
+                startHour = item.getInt("startHour").also { require(it in 0..23) },
+                durationMinutes = item.getInt("durationMinutes").also { require(it >= 0) },
+                questionCount = item.optInt("questionCount").coerceAtLeast(0)
+            )
+            // Preserve legacy records without requiring a migration write.
+            val legacyId = "legacy:" + index + ":" + session.date + ":" +
+                session.startHour + ":" + session.durationMinutes
+            StoredSession(item.optString("sessionId").ifBlank { legacyId }, session)
+        }
     }
 
     companion object {

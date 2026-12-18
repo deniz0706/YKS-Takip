@@ -283,6 +283,10 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         FocusSessionRepository.SaveResult.DailyLimit -> {
                             savedSuccessfully = false; message = "Günlük çalışma süresi 1440 dakikayı aşamaz."
                         }
+                        FocusSessionRepository.SaveResult.JournalError -> {
+                            savedSuccessfully = false
+                            message = "Veri günlüğüne yazılamadı. Seans korunuyor; depolama alanını kontrol edip tekrar dene."
+                        }
                     }
                 },
                 enabled = !state.running && state.elapsedMs > 0L,
@@ -503,6 +507,8 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                                 error = "Bugünün toplam çalışma süresi 24 saati aşamaz."
                             FocusSessionRepository.SaveResult.NoTime ->
                                 error = "Süre sıfırdan büyük olmalı."
+                            FocusSessionRepository.SaveResult.JournalError ->
+                                error = "Çalışma günlüğü kaydedilemedi. Verilerin korunması için tekrar dene."
                         }
                     }
                 }) { Text("Bugüne ekle") }
