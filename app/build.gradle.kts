@@ -60,6 +60,14 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
+// Keep Robolectric/JUnit failures actionable in CI instead of only reporting class-level failures.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
     sourceSets {
         named("main") {
             java.srcDirs("src/main/kotlin")
