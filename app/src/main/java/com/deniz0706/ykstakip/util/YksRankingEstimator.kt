@@ -34,6 +34,27 @@ object YksRankingEstimator {
         "Biyoloji" to 2.6
     )
 
+    // EA/SÖZ slopes are derived from the 2026 ÖSYM test weights and
+    // last-year candidate standard deviations, scaled to the existing
+    // SAY estimator's score-point scale. The official rank distributions
+    // are already available in YksOfficialRankingLookup.
+    private val eaAytSlopes = mapOf(
+        "Matematik" to 3.066,
+        "Edebiyat" to 3.219,
+        "Tarih-1" to 2.411,
+        "Coğrafya-1" to 2.583
+    )
+
+    private val sozAytSlopes = mapOf(
+        "Edebiyat" to 3.219,
+        "Tarih-1" to 2.411,
+        "Coğrafya-1" to 2.583,
+        "Tarih-2" to 3.235,
+        "Coğrafya-2" to 2.976,
+        "Felsefe Grubu" to 3.986,
+        "Din Kültürü / Ek Felsefe" to 2.114
+    )
+
     fun estimateTyt(
         exam: Exam,
         obp: Double,
@@ -55,18 +76,22 @@ object YksRankingEstimator {
         field: AytField,
         previouslyPlaced: Boolean = false
     ): RankingEstimate? {
-        if (field != AytField.SAYISAL) return null
+        val aytSlopes = when (field) {
+            AytField.SAYISAL -> sayAytSlopes
+            AytField.ESIT_AGIRLIK -> eaAytSlopes
+            AytField.SOZEL -> sozAytSlopes
+        }
         if (tytExam.type != ExamType.TYT || aytExam.type != ExamType.AYT) return null
         if (aytExam.aytField != null && aytExam.aytField != field) return null
         if (!validDiploma(obp)) return null
 
         val tytNets = subjectNets(tytExam, tytSlopes.keys)
-        val aytNets = subjectNets(aytExam, sayAytSlopes.keys)
+        val aytNets = subjectNets(aytExam, aytSlopes.keys)
         if (!hasAnyNet(tytNets) || !hasAnyNet(aytNets)) return null
 
         val rawScore = SAY_INTERCEPT +
             SAY_TYT_SHARE * weightedNets(tytNets, tytSlopes) +
-            weightedNets(aytNets, sayAytSlopes)
+            weightedNets(aytNets, aytSlopes)
         val placementScore = placementScore(rawScore, obp, previouslyPlaced)
         return rankRange(placementScore, field, isTyt = false)
     }
