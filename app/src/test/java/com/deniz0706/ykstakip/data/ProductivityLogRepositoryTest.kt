@@ -25,7 +25,10 @@ class ProductivityLogRepositoryTest {
     @Before
     fun setUp() {
         prefs = context.getSharedPreferences("yks_productivity_sessions", Context.MODE_PRIVATE)
-        prefs.edit().clear().commit()
+        listOf("yks_productivity_sessions", "yks_focus_session", "yks_takip_study")
+            .forEach { name ->
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+            }
     }
 
     @Test
