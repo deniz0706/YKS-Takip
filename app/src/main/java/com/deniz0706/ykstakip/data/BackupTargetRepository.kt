@@ -25,17 +25,44 @@ class BackupTargetRepository(context: Context) {
 
     fun getAll(): List<BackupTarget> = try {
         val array = JSONArray(prefs.getString(KEY_TARGETS, "[]"))
-        (0 until array.length()).map { index ->
+        require(array.length() <= MAX_TARGETS) { "Yedek hedef sayısı sınırı aşıldı." }
+        val targets = (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
+            fun intValue(key: String): Int {
+                val value = item.get(key)
+                require(value is Number) { "Geçersiz alan: $key" }
+                val numeric = value.toDouble()
+                require(numeric.isFinite() && numeric % 1.0 == 0.0 &&
+                    numeric >= Int.MIN_VALUE && numeric <= Int.MAX_VALUE) {
+                    "Geçersiz alan: $key"
+                }
+                return value.toInt()
+            }
+            val idValue = item.get("id")
+            require(idValue is Number && idValue.toDouble().isFinite() &&
+                idValue.toDouble() > 0 && idValue.toDouble() % 1.0 == 0.0) {
+                "Geçersiz yedek hedef kimliği."
+            }
+            val nameValue = item.get("name")
+            require(nameValue is String && nameValue.isNotBlank()) {
+                "Geçersiz yedek hedef adı."
+            }
+            val modeValue = if (item.has("mode")) item.get("mode") else "SAY"
+            require(modeValue is String) { "Geçersiz hedef türü." }
+            val rank = intValue("targetRank")
+            val mode = normalizeMode(modeValue)
+            require(rank > 0 && mode in SUPPORTED_MODES) { "Geçersiz yedek hedef." }
             BackupTarget(
-                id = item.optLong("id"),
-                name = item.optString("name").trim(),
-                targetRank = item.optInt("targetRank"),
-                mode = normalizeMode(item.optString("mode", "SAY"))
+                id = idValue.toLong(),
+                name = nameValue.trim(),
+                targetRank = rank,
+                mode = mode
             )
-        }.filter { it.name.isNotBlank() && it.targetRank > 0 && it.mode in SUPPORTED_MODES }
-            .take(MAX_TARGETS)
-            .also { writeGuard.markReadable() }
+        }
+        require(targets.map { it.id }.distinct().size == targets.size) {
+            "Tekrarlanan yedek hedef kimliği."
+        }
+        targets.also { writeGuard.markReadable() }
     } catch (_: Exception) {
         writeGuard.markUnreadable()
         emptyList()
