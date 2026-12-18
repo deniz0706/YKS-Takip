@@ -116,6 +116,25 @@ class ExamSessionSaveOutboxTest {
     }
 
     @Test
+    fun blankPendingOperationIdIsReportedAsJournalErrorAndPreserved() = runBlocking {
+        val sessionPrefs = context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+        val corrupt = JSONObject()
+            .put("operationId", " ")
+            .put("date", "2026-12-18")
+            .put("questionCount", 0)
+            .put("segments", org.json.JSONArray())
+            .put("wrongReasons", JSONObject())
+            .toString()
+        sessionPrefs.edit().putString("pending_exam_save_v1", corrupt).commit()
+
+        val result = ExamSessionRepository(context).resumePendingSave()
+
+        assertEquals(FocusSessionRepository.SaveResult.JournalError::class.java, result::class.java)
+        assertTrue(ExamSessionRepository(context).hasPendingSave())
+        assertEquals(corrupt, sessionPrefs.getString("pending_exam_save_v1", null))
+    }
+
+    @Test
     fun malformedPendingOutboxIsReportedAsJournalErrorAndPreserved() = runBlocking {
         val sessionPrefs = context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
         val corrupt = "{broken-pending-outbox"
