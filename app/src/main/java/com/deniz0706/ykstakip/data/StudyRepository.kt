@@ -87,6 +87,15 @@ class StudyRepository(context: Context) {
         questionCount: Int,
         studyMinutes: Int,
         operationId: String
+    ): SessionApplyResult = synchronized(SESSION_WRITE_LOCK) {
+        applySessionLocked(date, questionCount, studyMinutes, operationId)
+    }
+
+    private fun applySessionLocked(
+        date: String,
+        questionCount: Int,
+        studyMinutes: Int,
+        operationId: String
     ): SessionApplyResult {
         require(date.isNotBlank() && operationId.isNotBlank())
         require(questionCount >= 0 && studyMinutes >= 0)
@@ -225,6 +234,7 @@ class StudyRepository(context: Context) {
     }
 
     companion object {
+        private val SESSION_WRITE_LOCK = Any()
         private const val KEY_STUDY_DAYS = "study_days"
         private const val KEY_BEFORE_IMPORT = "study_before_import"
         private const val KEY_AFTER_IMPORT = "study_after_import"
