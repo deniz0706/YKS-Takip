@@ -10,6 +10,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.util.Calendar
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class ProductivityLogRepositoryTest {
@@ -76,4 +79,30 @@ class ProductivityLogRepositoryTest {
         assertTrue(repository.saveToToday(5) is FocusSessionRepository.SaveResult.JournalError)
         assertTrue(timerPrefs.getLong("started_at", 0L) > 0L)
     }
+    @Test
+    fun concurrentRetriesAcrossRepositoryInstancesAppendOneProductivitySegment() {
+        val startAt = System.currentTimeMillis() - 120_000L
+        val ready = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        val successes = AtomicInteger(0)
+        val repositories = listOf(ProductivityLogRepository(context), ProductivityLogRepository(context))
+
+        val workers = repositories.map { repository ->
+            Thread {
+                ready.countDown()
+                if (start.await(5, TimeUnit.SECONDS) &&
+                    repository.add(startAt, 120_000L, 8, "focus-segment:parallel")) {
+                    successes.incrementAndGet()
+                }
+            }.apply { start() }
+        }
+
+        assertTrue(ready.await(5, TimeUnit.SECONDS))
+        start.countDown()
+        workers.forEach { it.join(5_000) }
+
+        assertEquals(2, successes.get())
+        assertEquals(1, ProductivityLogRepository(context).recent().size)
+    }
+
 }
