@@ -1,5 +1,6 @@
 package com.deniz0706.ykstakip.data
 
+import android.app.Application
 import android.content.Context
 import com.deniz0706.ykstakip.data.local.DatabaseHolder
 import org.json.JSONArray
@@ -14,10 +15,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import kotlinx.coroutines.runBlocking
 import kotlin.system.measureTimeMillis
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class LegacyDataMigratorTest {
     private val context: Context
         get() = RuntimeEnvironment.getApplication()
