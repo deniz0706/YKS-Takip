@@ -254,7 +254,10 @@ class FocusSessionRepository(context: Context) {
         if (studyRepository.hasUnreadableLegacyData()) return SaveResult.JournalError
 
         val questions = questionCount.coerceAtLeast(0)
-        if (session.elapsedMs <= 0L && questions == 0) return SaveResult.NoTime
+        val operationAlreadyApplied = studyRepository.sessionAppliedDate(stableOperationId) != null
+        if (session.elapsedMs <= 0L && questions == 0 && !operationAlreadyApplied) {
+            return SaveResult.NoTime
+        }
 
         val remainder = if (prefs.getString("carry_date", null) == date) {
             prefs.getLong("carry_ms", 0L).coerceIn(0L, 59_999L)
