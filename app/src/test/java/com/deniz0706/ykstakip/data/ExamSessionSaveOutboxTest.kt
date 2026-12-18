@@ -41,6 +41,22 @@ class ExamSessionSaveOutboxTest {
     }
 
     @Test
+    fun unresolvedFocusDailySaveBlocksCreationOfExamOutbox() {
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE).edit()
+            .putString("save_operation_id", "focus-save-pending")
+            .putString("save_operation_date", today)
+            .commit()
+
+        val result = ExamSessionRepository(context).saveToToday(questionCount = 12)
+
+        assertEquals(FocusSessionRepository.SaveResult.JournalError::class.java, result::class.java)
+        assertTrue(!context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+            .contains("pending_exam_save_v1"))
+        assertTrue(FocusSessionRepository(context).hasPendingDailySaveOperation())
+    }
+
+    @Test
     fun retryAfterSubjectLogFailureReplaysSameOperationWithoutDuplicatingDailyJournal() {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val logPrefs = context.getSharedPreferences("yks_subject_study_logs", Context.MODE_PRIVATE)
