@@ -121,7 +121,7 @@ class ExamSessionRepository(context: Context) {
         timer.pause()
         check(!timer.hasActiveSegment()) { "Verimlilik kaydı tamamlanamadı; seans açık bırakıldı." }
         val elapsedBeforeSave = timer.snapshot().elapsedMs
-        val markers = readSplits().sortedBy { it.elapsedMs }
+        val markers = readSplitsStrict().sortedBy { it.elapsedMs }
         val segments = mutableListOf<Pair<String, Long>>()
         var activeLabel: String? = null
         var cursor = 0L
@@ -143,10 +143,10 @@ class ExamSessionRepository(context: Context) {
         val activeSubjects = segments.filter { it.second > 0L }
             .map { it.first.substringBefore(" · ").trim() }.toSet()
         val activeScope = prefs.getString("wrong_outcome_scope", "").orEmpty()
-        val selectedByKey = readWrongOutcomeIds().filter { (key, _) ->
+        val selectedByKey = readWrongOutcomeIdsStrict().filter { (key, _) ->
             key.startsWith("$activeScope|") && key.substringAfterLast("|") in activeSubjects
         }
-        val reasonsByKey = readWrongOutcomeReasons()
+        val reasonsByKey = readWrongOutcomeReasonsStrict()
         val wrongReasons = linkedMapOf<String, String>()
         selectedByKey.forEach { (key, ids) ->
             ids.forEach { id -> wrongReasons[id] = reasonsByKey[key]?.get(id) ?: "BILGI" }
@@ -342,6 +342,51 @@ class ExamSessionRepository(context: Context) {
             correct = correctIds.mapNotNull(byId::get).sortedWith(compareBy<LearningOutcome> { it.subject }.thenBy { it.title }),
             wrong = wrongIds.mapNotNull(byId::get).sortedWith(compareBy<LearningOutcome> { it.subject }.thenBy { it.title })
         )
+    }
+
+    /** Strict reads for the durable outbox: malformed selections must never become an empty payload. */
+    private fun readSplitsStrict(): List<Split> {
+        val raw = prefs.getString("splits", null) ?: return emptyList()
+        val array = JSONArray(raw)
+        return (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            Split(
+                label = item.getString("label").also { require(it.isNotBlank()) },
+                elapsedMs = item.getLong("elapsedMs").also { require(it >= 0L) }
+            )
+        }
+    }
+
+    private fun readWrongOutcomeIdsStrict(): Map<String, Set<String>> {
+        val json = JSONObject(prefs.getString("wrong_outcomes", "{}") ?: "{}")
+        val result = linkedMapOf<String, Set<String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val array = json.getJSONArray(key)
+            result[key] = (0 until array.length()).map { array.getString(it) }.toSet()
+        }
+        return result
+    }
+
+    private fun readWrongOutcomeReasonsStrict(): Map<String, Map<String, String>> {
+        val json = JSONObject(prefs.getString("wrong_outcome_reasons", "{}") ?: "{}")
+        val result = linkedMapOf<String, Map<String, String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val nested = json.getJSONObject(key)
+            val reasons = linkedMapOf<String, String>()
+            val ids = nested.keys()
+            while (ids.hasNext()) {
+                val id = ids.next()
+                val reason = nested.getString(id)
+                require(reason == "BILGI" || reason == "DIKKAT")
+                reasons[id] = reason
+            }
+            result[key] = reasons
+        }
+        return result
     }
 
     private fun readCorrectOutcomeIds(): Map<String, Set<String>> = try {
