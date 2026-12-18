@@ -124,6 +124,42 @@ class RemainingJsonPreferenceGuardsTest {
     }
 
     @Test
+    fun malformedLearningOutcomeFieldTypesBlockWritesAndPreserveRawJson() {
+        val store = prefs("yks_learning_journal")
+        val original = """[{"id":"topic-1","examType":"TYT","subject":"Matematik","topic":"Sayılar","title":"Sayılar","wrongCount":"çok"}]"""
+        store.edit().putString("outcomes", original).putString("questions", "[]").commit()
+        val repository = LearningRepository(context)
+
+        assertTrue(repository.outcomes().isNotEmpty())
+        assertThrows(IllegalStateException::class.java) {
+            repository.addOutcome("TYT", "Matematik", "Sayılar", "Yeni konu")
+        }
+        assertEquals(original, store.getString("outcomes", null))
+        assertFalse(store.getBoolean("learning_topics_v1", false))
+    }
+
+    @Test
+    fun unknownQuestionStatusBlocksWritesAndPreservesRawJson() {
+        val store = prefs("yks_learning_journal")
+        val original = """[{"id":"question-1","outcomeId":"topic-1","title":"Soru","status":"FUTURE_STATUS"}]"""
+        store.edit().putString("outcomes", "[]").putString("questions", original).commit()
+        val repository = LearningRepository(context)
+        val outcomeId = repository.outcomes().first().id
+
+        assertTrue(repository.questions().isEmpty())
+        assertThrows(IllegalStateException::class.java) {
+            repository.addQuestion(
+                outcomeId = outcomeId,
+                title = "Yeni soru",
+                notes = "",
+                status = QuestionStatus.GERI_DON
+            )
+        }
+        assertEquals(original, store.getString("questions", null))
+        assertFalse(store.getBoolean("learning_topics_v1", false))
+    }
+
+    @Test
     fun malformedLearningOutcomesBlockMutationsAndConstructorMigrations() {
         val store = prefs("yks_learning_journal")
         val original = "{corrupt-outcomes"
