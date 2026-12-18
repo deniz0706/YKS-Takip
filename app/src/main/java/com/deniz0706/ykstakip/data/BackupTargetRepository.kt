@@ -42,7 +42,6 @@ class BackupTargetRepository(context: Context) {
     }
 
     fun save(target: BackupTarget) {
-        writeGuard.requireWritable()
         require(target.name.isNotBlank())
         require(target.targetRank > 0)
         require(normalizeMode(target.mode) in SUPPORTED_MODES)
@@ -58,7 +57,6 @@ class BackupTargetRepository(context: Context) {
     }
 
     fun delete(id: Long) {
-        writeGuard.requireWritable()
         writeTargets(getAll().filterNot { it.id == id })
     }
 
