@@ -229,17 +229,33 @@ class ExamSessionRepository(context: Context) {
         }.getOrNull()
     }
 
-    private fun getOrCreatePendingExamSave(questionCount: Int, exam: Exam? = null): PendingExamSave? =
+    private data class PendingSaveLookup(
+        val pending: PendingExamSave? = null,
+        val alreadyCompleted: Boolean = false
+    )
+
+    private fun readCompletedExamIdsStrict(): Set<Long>? = runCatching {
+        val raw = prefs.getString(KEY_COMPLETED_EXAM_SAVE_IDS, "[]") ?: "[]"
+        val array = JSONArray(raw)
+        (0 until array.length()).map { array.getLong(it).also { id -> require(id > 0L) } }.toSet()
+    }.getOrNull()
+
+    private fun getOrCreatePendingExamSave(questionCount: Int, exam: Exam? = null): PendingSaveLookup =
         synchronized(OUTBOX_WRITE_LOCK) {
-            if (prefs.contains(KEY_PENDING_EXAM_SAVE)) {
+            val completedIds = readCompletedExamIdsStrict() ?: return@synchronized PendingSaveLookup()
+            if (exam != null && exam.id in completedIds) {
+                return@synchronized PendingSaveLookup(alreadyCompleted = true)
+            }
+            val pending = if (prefs.contains(KEY_PENDING_EXAM_SAVE)) {
                 readPendingExamSave()
             } else {
                 runCatching { createPendingExamSave(questionCount, exam) }.getOrNull()
             }
+            PendingSaveLookup(pending = pending)
         }
 
     fun saveToToday(questionCount: Int = 0): FocusSessionRepository.SaveResult {
-        val pending = getOrCreatePendingExamSave(questionCount)
+        val pending = getOrCreatePendingExamSave(questionCount).pending
             ?: return FocusSessionRepository.SaveResult.JournalError
         return applyPendingSave(pending)
     }
@@ -250,8 +266,9 @@ class ExamSessionRepository(context: Context) {
      * before replaying the journal stages.
      */
     suspend fun saveExamAndJournal(exam: Exam): FocusSessionRepository.SaveResult {
-        val pending = getOrCreatePendingExamSave(exam.totalQuestions, exam)
-            ?: return FocusSessionRepository.SaveResult.JournalError
+        val lookup = getOrCreatePendingExamSave(exam.totalQuestions, exam)
+        if (lookup.alreadyCompleted) return FocusSessionRepository.SaveResult.Saved(0, 0)
+        val pending = lookup.pending ?: return FocusSessionRepository.SaveResult.JournalError
         val frozenExam = pending.exam ?: return FocusSessionRepository.SaveResult.JournalError
         if (frozenExam.id != exam.id) return FocusSessionRepository.SaveResult.JournalError
         return try {
@@ -299,13 +316,27 @@ class ExamSessionRepository(context: Context) {
                     return FocusSessionRepository.SaveResult.JournalError
                 }
             }
-            val cleared = prefs.edit()
-                .remove(KEY_PENDING_EXAM_SAVE)
-                .putString("splits", "[]")
-                .putString("wrong_outcomes", "{}")
-                .putString("wrong_outcome_reasons", "{}")
-                .putString("correct_outcomes", "{}")
-                .commit()
+            val cleared = synchronized(OUTBOX_WRITE_LOCK) {
+                val completedIds = readCompletedExamIdsStrict() ?: return@synchronized false
+                pending.exam?.id?.let { completedIds.toMutableSet().apply { add(it) } }
+                    ?.let { ids ->
+                        val completedJson = JSONArray().apply { ids.sorted().forEach { put(it) } }.toString()
+                        prefs.edit()
+                            .putString(KEY_COMPLETED_EXAM_SAVE_IDS, completedJson)
+                            .remove(KEY_PENDING_EXAM_SAVE)
+                            .putString("splits", "[]")
+                            .putString("wrong_outcomes", "{}")
+                            .putString("wrong_outcome_reasons", "{}")
+                            .putString("correct_outcomes", "{}")
+                            .commit()
+                    } ?: prefs.edit()
+                        .remove(KEY_PENDING_EXAM_SAVE)
+                        .putString("splits", "[]")
+                        .putString("wrong_outcomes", "{}")
+                        .putString("wrong_outcome_reasons", "{}")
+                        .putString("correct_outcomes", "{}")
+                        .commit()
+            }
             if (!cleared) return FocusSessionRepository.SaveResult.JournalError
         }
         return result
@@ -513,6 +544,7 @@ class ExamSessionRepository(context: Context) {
     companion object {
         private val OUTBOX_WRITE_LOCK = Any()
         private const val KEY_PENDING_EXAM_SAVE = "pending_exam_save_v1"
+        private const val KEY_COMPLETED_EXAM_SAVE_IDS = "completed_exam_save_ids_v1"
     }
 
     private fun readSplits(): List<Split> = try {
