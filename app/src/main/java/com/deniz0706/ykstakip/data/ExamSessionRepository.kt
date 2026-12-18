@@ -7,6 +7,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import java.time.LocalDate
 import com.deniz0706.ykstakip.util.ExamSessionMath
 import com.deniz0706.ykstakip.domain.model.LearningOutcome
 import com.deniz0706.ykstakip.domain.model.Exam
@@ -200,11 +201,12 @@ class ExamSessionRepository(context: Context) {
         return runCatching {
             val payload = JSONObject(raw)
             val segmentsJson = payload.getJSONArray("segments")
+            val date = payload.getString("date").also { LocalDate.parse(it) }
             val segments = (0 until segmentsJson.length()).map { index ->
                 val item = segmentsJson.getJSONObject(index)
                 StudySessionLogRepository.Entry(
-                    date = item.getString("date"),
-                    subject = item.getString("subject"),
+                    date = item.getString("date").also { require(it == date) },
+                    subject = item.getString("subject").also { require(it.isNotBlank()) },
                     topic = item.optString("topic"),
                     durationMs = item.getLong("durationMs").also { require(it > 0L) }
                 )
@@ -216,15 +218,23 @@ class ExamSessionRepository(context: Context) {
                 val id = keys.next()
                 val reason = reasonsJson.getString(id)
                 require(reason == "BILGI" || reason == "DIKKAT")
+                require(id.isNotBlank())
                 reasons[id] = reason
+            }
+            val questionCount = payload.getInt("questionCount").also { require(it >= 0) }
+            val exam = payload.optJSONObject("exam")?.let {
+                Exam.fromJson(it).also { savedExam ->
+                    require(savedExam.id > 0L)
+                    require(savedExam.totalQuestions == questionCount)
+                }
             }
             PendingExamSave(
                 operationId = payload.getString("operationId").also { require(it.isNotBlank()) },
-                date = payload.getString("date"),
-                questionCount = payload.getInt("questionCount").also { require(it >= 0) },
+                date = date,
+                questionCount = questionCount,
                 segments = segments,
                 wrongReasons = reasons,
-                exam = payload.optJSONObject("exam")?.let { Exam.fromJson(it) }
+                exam = exam
             )
         }.getOrNull()
     }
