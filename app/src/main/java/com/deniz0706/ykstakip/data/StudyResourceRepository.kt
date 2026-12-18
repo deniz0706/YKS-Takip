@@ -45,6 +45,7 @@ class StudyResourceRepository(context: Context) {
                 completedTests = item.optInt("completedTests").coerceIn(0, tests)
             )
         }.filter { it.title.isNotBlank() }.sortedBy { it.title.lowercase() }
+            .also { writeGuard.markReadable() }
     } catch (_: Exception) {
         writeGuard.markUnreadable()
         emptyList()
