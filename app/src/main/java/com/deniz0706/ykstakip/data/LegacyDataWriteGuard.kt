@@ -18,7 +18,7 @@ internal class LegacyDataWriteGuard(private val dataLabel: String) {
         blocked = true
     }
 
-    /** Called only after an explicit, validated restore replaces the corrupt source. */
+    /** Called only after the persisted source is parsed successfully or explicitly restored. */
     fun markReadable() {
         blocked = false
     }
