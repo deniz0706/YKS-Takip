@@ -11,6 +11,13 @@ import org.robolectric.RuntimeEnvironment
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import com.deniz0706.ykstakip.domain.model.Exam
+import com.deniz0706.ykstakip.domain.model.ExamType
+import com.deniz0706.ykstakip.domain.model.SubjectResult
+import com.deniz0706.ykstakip.data.repository.SqlExamRepository
+import org.json.JSONObject
 
 @RunWith(RobolectricTestRunner::class)
 class ExamSessionSaveOutboxTest {
@@ -64,4 +71,45 @@ class ExamSessionSaveOutboxTest {
         assertTrue(!context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
             .contains("pending_exam_save_v1"))
     }
+    @Test
+    fun examSnapshotIsDurableBeforeSqlAndCanBeReplayedAfterSubjectLogFailure() = runBlocking {
+        val logPrefs = context.getSharedPreferences("yks_subject_study_logs", Context.MODE_PRIVATE)
+        logPrefs.edit().putString("entries", "{corrupt").commit()
+
+        val timer = FocusSessionRepository(context)
+        val examSession = ExamSessionRepository(context)
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 0L, running = false)
+        examSession.recordSplit("Matematik · Limit")
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 120_000L, running = false)
+
+        val exam = Exam(
+            id = System.currentTimeMillis() + 10_000L,
+            title = "Outbox replay test",
+            date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+            type = ExamType.TYT,
+            subjects = listOf(SubjectResult("Matematik", 30, 5, 5, 40))
+        )
+
+        val first = examSession.saveExamAndJournal(exam)
+        assertEquals(FocusSessionRepository.SaveResult.JournalError::class.java, first::class.java)
+
+        val sessionPrefs = context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+        val pending = JSONObject(sessionPrefs.getString("pending_exam_save_v1", null)!!)
+        assertEquals(exam.id, pending.getJSONObject("exam").getLong("id"))
+
+        val sqlRepo = SqlExamRepository.getInstance(context)
+        val savedBeforeRetry = sqlRepo.getAllExams().first().single { it.id == exam.id }
+        assertEquals(exam.title, savedBeforeRetry.title)
+
+        // A fresh repository instance represents process recreation. The exact
+        // frozen SQL row is upserted again before the pending journal is replayed.
+        logPrefs.edit().putString("entries", "[]").commit()
+        val retry = ExamSessionRepository(context).resumePendingSave()
+
+        assertTrue(retry is FocusSessionRepository.SaveResult.Saved)
+        assertEquals(1, sqlRepo.getAllExams().first().count { it.id == exam.id })
+        assertTrue(!sessionPrefs.contains("pending_exam_save_v1"))
+        sqlRepo.deleteExam(exam.id)
+    }
+
 }
