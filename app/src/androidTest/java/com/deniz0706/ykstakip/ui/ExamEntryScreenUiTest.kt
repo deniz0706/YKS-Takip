@@ -62,7 +62,7 @@ class ExamEntryScreenUiTest {
 
         composeRule.onNodeWithText("Fen Bilimleri: alt derslere ayır").performClick()
         composeRule.onNodeWithText("Deneme adı *").performTextInput("Fen Detay")
-        composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
 
         composeRule.runOnIdle {
             val exam = saved.get()
