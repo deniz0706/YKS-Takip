@@ -219,7 +219,7 @@ class ExamSessionRepository(context: Context) {
                 reasons[id] = reason
             }
             PendingExamSave(
-                operationId = payload.getString("operationId"),
+                operationId = payload.getString("operationId").also { require(it.isNotBlank()) },
                 date = payload.getString("date"),
                 questionCount = payload.getInt("questionCount").also { require(it >= 0) },
                 segments = segments,
