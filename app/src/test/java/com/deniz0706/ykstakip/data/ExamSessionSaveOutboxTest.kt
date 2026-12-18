@@ -41,6 +41,33 @@ class ExamSessionSaveOutboxTest {
     }
 
     @Test
+    fun zeroQuestionTimedExamCanReplaySubjectLogsAfterDailyStageAlreadyCommitted() {
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val logPrefs = context.getSharedPreferences("yks_subject_study_logs", Context.MODE_PRIVATE)
+        logPrefs.edit().putString("entries", "{corrupt").commit()
+
+        val timer = FocusSessionRepository(context)
+        val exam = ExamSessionRepository(context)
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 0L, running = false)
+        exam.recordSplit("Matematik · Limit")
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 60_000L, running = false)
+
+        val first = exam.saveToToday(questionCount = 0)
+        assertEquals(FocusSessionRepository.SaveResult.JournalError::class.java, first::class.java)
+        assertEquals(1, StudyRepository(context).get(today)!!.studyMinutes)
+        assertEquals(0, StudyRepository(context).get(today)!!.questionCount)
+
+        logPrefs.edit().putString("entries", "[]").commit()
+        val retry = ExamSessionRepository(context).saveToToday(questionCount = 0)
+
+        assertTrue(retry is FocusSessionRepository.SaveResult.Saved)
+        assertEquals(1, StudyRepository(context).get(today)!!.studyMinutes)
+        assertEquals(1, StudySessionLogRepository(context).recent().size)
+        assertTrue(!context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+            .contains("pending_exam_save_v1"))
+    }
+
+    @Test
     fun unresolvedFocusDailySaveBlocksCreationOfExamOutbox() {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE).edit()
