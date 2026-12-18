@@ -142,12 +142,14 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
 
     YksCard(modifier = modifier, highlighted = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !showExamTimer, enabled = !examStore.hasPendingSave(), onClick = {
+            FilterChip(selected = !showExamTimer,
+                enabled = !examStore.hasPendingSave() && !store.hasPendingDailySaveOperation(), onClick = {
                 state = store.snapshot()
                 showExamTimer = false
                 autoBreakArmed = state.elapsedMs > 0L && !state.completed && !state.stopwatch
             }, label = { Text("Odak") }, colors = choiceColors, modifier = Modifier.weight(1f))
-            FilterChip(selected = showExamTimer, enabled = !examStore.hasPendingSave(), onClick = {
+            FilterChip(selected = showExamTimer,
+                enabled = !examStore.hasPendingSave() && !store.hasPendingDailySaveOperation(), onClick = {
                 examState = examStore.snapshot()
                 state = store.snapshot()
                 if (!state.running && state.elapsedMs == 0L &&
