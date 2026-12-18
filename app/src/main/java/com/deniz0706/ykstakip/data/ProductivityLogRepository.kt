@@ -54,6 +54,15 @@ class ProductivityLogRepository(context: Context) {
         durationMillis: Long,
         questionCount: Int = 0,
         sessionId: String = "focus:$startedAtMillis"
+    ): Boolean = synchronized(WRITE_LOCK) {
+        addLocked(startedAtMillis, durationMillis, questionCount, sessionId)
+    }
+
+    private fun addLocked(
+        startedAtMillis: Long,
+        durationMillis: Long,
+        questionCount: Int,
+        sessionId: String
     ): Boolean {
         val minutes = (durationMillis / 60_000L).toInt()
         if (minutes <= 0) return true
@@ -98,6 +107,7 @@ class ProductivityLogRepository(context: Context) {
     }
 
     companion object {
+        private val WRITE_LOCK = Any()
         private const val KEY_SESSIONS = "sessions"
         private const val KEY_APPLIED_SESSIONS = "applied_session_ids"
         private const val MAX_SESSIONS = 1000
