@@ -229,13 +229,18 @@ class ExamSessionRepository(context: Context) {
         }.getOrNull()
     }
 
-    fun saveToToday(questionCount: Int = 0): FocusSessionRepository.SaveResult {
-        val pending = if (prefs.contains(KEY_PENDING_EXAM_SAVE)) {
-            readPendingExamSave() ?: return FocusSessionRepository.SaveResult.JournalError
-        } else {
-            runCatching { createPendingExamSave(questionCount) }
-                .getOrElse { return FocusSessionRepository.SaveResult.JournalError }
+    private fun getOrCreatePendingExamSave(questionCount: Int, exam: Exam? = null): PendingExamSave? =
+        synchronized(OUTBOX_WRITE_LOCK) {
+            if (prefs.contains(KEY_PENDING_EXAM_SAVE)) {
+                readPendingExamSave()
+            } else {
+                runCatching { createPendingExamSave(questionCount, exam) }.getOrNull()
+            }
         }
+
+    fun saveToToday(questionCount: Int = 0): FocusSessionRepository.SaveResult {
+        val pending = getOrCreatePendingExamSave(questionCount)
+            ?: return FocusSessionRepository.SaveResult.JournalError
         return applyPendingSave(pending)
     }
 
@@ -245,12 +250,8 @@ class ExamSessionRepository(context: Context) {
      * before replaying the journal stages.
      */
     suspend fun saveExamAndJournal(exam: Exam): FocusSessionRepository.SaveResult {
-        val pending = if (prefs.contains(KEY_PENDING_EXAM_SAVE)) {
-            readPendingExamSave() ?: return FocusSessionRepository.SaveResult.JournalError
-        } else {
-            runCatching { createPendingExamSave(exam.totalQuestions, exam) }
-                .getOrElse { return FocusSessionRepository.SaveResult.JournalError }
-        }
+        val pending = getOrCreatePendingExamSave(exam.totalQuestions, exam)
+            ?: return FocusSessionRepository.SaveResult.JournalError
         val frozenExam = pending.exam ?: return FocusSessionRepository.SaveResult.JournalError
         if (frozenExam.id != exam.id) return FocusSessionRepository.SaveResult.JournalError
         return try {
@@ -509,7 +510,10 @@ class ExamSessionRepository(context: Context) {
         return snapshot()
     }
 
-    companion object { private const val KEY_PENDING_EXAM_SAVE = "pending_exam_save_v1" }
+    companion object {
+        private val OUTBOX_WRITE_LOCK = Any()
+        private const val KEY_PENDING_EXAM_SAVE = "pending_exam_save_v1"
+    }
 
     private fun readSplits(): List<Split> = try {
         val array = JSONArray(prefs.getString("splits", "[]"))
