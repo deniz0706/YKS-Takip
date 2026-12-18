@@ -8,6 +8,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -90,4 +93,31 @@ class StudySessionLogRepositoryTest {
         ))
         assertTrue(repository.recent().isEmpty())
     }
+    @Test
+    fun concurrentRetriesAcrossRepositoryInstancesAppendOneSegment() {
+        val entry = StudySessionLogRepository.Entry("2026-12-17", "Matematik", "Limit", 240_000L)
+        val ready = CountDownLatch(2)
+        val start = CountDownLatch(1)
+        val successes = AtomicInteger(0)
+        val first = StudySessionLogRepository(context)
+        val second = StudySessionLogRepository(context)
+
+        val workers = listOf(first, second).map { repository ->
+            Thread {
+                ready.countDown()
+                if (start.await(5, TimeUnit.SECONDS) &&
+                    repository.addAll(listOf(entry), "exam-save:concurrent")) {
+                    successes.incrementAndGet()
+                }
+            }.apply { start() }
+        }
+
+        assertTrue(ready.await(5, TimeUnit.SECONDS))
+        start.countDown()
+        workers.forEach { it.join(5_000) }
+
+        assertEquals(2, successes.get())
+        assertEquals(1, first.recent().size)
+    }
+
 }
