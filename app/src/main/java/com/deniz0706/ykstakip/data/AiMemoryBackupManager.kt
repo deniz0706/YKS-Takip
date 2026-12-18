@@ -52,7 +52,7 @@ object AiMemoryBackupManager {
     /** Imports consented AI memories from JSON into SharedPreferences, merging with existing. */
     fun importJson(context: Context, raw: String): Parsed {
         val obj = JSONObject(raw)
-        require(obj.get("schema") == SCHEMA) { "Bu AI hafıza yedeği değil." }
+        require(obj.has("schema") && obj.get("schema") == SCHEMA) { "Bu AI hafıza yedeği değil." }
         val version = obj.get("version")
         require(version is Number && version.toDouble() == 1.0) {
             "Bilinmeyen AI hafıza yedek sürümü."
