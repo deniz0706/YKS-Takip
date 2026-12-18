@@ -497,7 +497,12 @@ class ExamSessionRepository(context: Context) {
         result
     } catch (_: Exception) { emptyMap() }
 
-    private fun incrementAttentionErrorCount(outcomeId: String, operationId: String): Int? {
+    private fun incrementAttentionErrorCount(outcomeId: String, operationId: String): Int? =
+        synchronized(OUTBOX_WRITE_LOCK) {
+            incrementAttentionErrorCountLocked(outcomeId, operationId)
+        }
+
+    private fun incrementAttentionErrorCountLocked(outcomeId: String, operationId: String): Int? {
         val json = try {
             JSONObject(prefs.getString("attention_error_counts", "{}") ?: "{}")
         } catch (_: Exception) { return null }
