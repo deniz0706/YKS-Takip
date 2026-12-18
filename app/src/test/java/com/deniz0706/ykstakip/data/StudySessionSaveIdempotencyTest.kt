@@ -81,6 +81,21 @@ class StudySessionSaveIdempotencyTest {
         assertEquals(originalLedger, prefs.getString("applied_session_operations", null))
     }
     @Test
+    fun appliedMinuteStageWithoutItsDateBlocksWritesAndPreservesLedger() {
+        repository.save(StudyDay("2026-12-17", 12, 90))
+        val originalDays = prefs.getString("study_days", null)
+        val malformedLedger = """[{"id":"exam-save:missing-date","questionsApplied":true,"minutesApplied":true}]"""
+        prefs.edit().putString("applied_session_operations", malformedLedger).commit()
+
+        assertEquals(
+            StudyRepository.SessionApplyResult.JournalError,
+            StudyRepository(context).applySession("2026-12-18", 0, 0, "exam-save:missing-date")
+        )
+        assertEquals(originalDays, prefs.getString("study_days", null))
+        assertEquals(malformedLedger, prefs.getString("applied_session_operations", null))
+    }
+
+    @Test
     fun concurrentRetriesAcrossRepositoryInstancesApplyDailyTotalsOnce() {
         val first = StudyRepository(context)
         val second = StudyRepository(context)
