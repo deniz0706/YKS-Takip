@@ -80,8 +80,8 @@ fun PremiumStatisticsScreen(
     obp: Double?,
     targetTyt: Float?,
     targetAyt: Float?,
-    previouslyPlaced: Boolean,
-    onPreviouslyPlacedChange: (Boolean) -> Unit
+    previouslyPlaced: Boolean = false,
+    onPreviouslyPlacedChange: (Boolean) -> Unit = {}
 ) {
     val c = MaterialTheme.colorScheme
     var selectedRange by remember { mutableStateOf("10") }
