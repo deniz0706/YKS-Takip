@@ -32,20 +32,49 @@ class StudyResourceRepository(context: Context) {
 
     fun getAll(): List<StudyResource> = try {
         val array = JSONArray(prefs.getString(KEY_ITEMS, "[]"))
-        (0 until array.length()).map { index ->
+        val resources = (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
-            val pages = item.optInt("totalPages").coerceAtLeast(0)
-            val tests = item.optInt("totalTests").coerceAtLeast(0)
+            fun intValue(key: String, default: Int? = null): Int {
+                if (!item.has(key)) return requireNotNull(default) { "Eksik alan: $key" }
+                val value = item.get(key)
+                require(value is Number) { "Geçersiz alan: $key" }
+                val numeric = value.toDouble()
+                require(numeric.isFinite() && numeric % 1.0 == 0.0 &&
+                    numeric >= Int.MIN_VALUE && numeric <= Int.MAX_VALUE) {
+                    "Geçersiz alan: $key"
+                }
+                return value.toInt()
+            }
+            val idValue = item.get("id")
+            require(idValue is Number && idValue.toDouble().isFinite() &&
+                idValue.toDouble() > 0 && idValue.toDouble() % 1.0 == 0.0) {
+                "Geçersiz kaynak kimliği."
+            }
+            val titleValue = item.get("title")
+            require(titleValue is String && titleValue.isNotBlank()) {
+                "Geçersiz kaynak başlığı."
+            }
+            val pages = intValue("totalPages")
+            val completedPages = intValue("completedPages")
+            val tests = intValue("totalTests", 0)
+            val completedTests = intValue("completedTests", 0)
+            require(pages >= 0 && completedPages in 0..pages &&
+                tests >= 0 && completedTests in 0..tests) {
+                "Geçersiz kaynak ilerlemesi."
+            }
             StudyResource(
-                id = item.optLong("id"),
-                title = item.optString("title"),
+                id = idValue.toLong(),
+                title = titleValue,
                 totalPages = pages,
-                completedPages = item.optInt("completedPages").coerceIn(0, pages),
+                completedPages = completedPages,
                 totalTests = tests,
-                completedTests = item.optInt("completedTests").coerceIn(0, tests)
+                completedTests = completedTests
             )
-        }.filter { it.title.isNotBlank() }.sortedBy { it.title.lowercase() }
-            .also { writeGuard.markReadable() }
+        }
+        require(resources.map { it.id }.distinct().size == resources.size) {
+            "Tekrarlanan kaynak kimliği."
+        }
+        resources.sortedBy { it.title.lowercase() }.also { writeGuard.markReadable() }
     } catch (_: Exception) {
         writeGuard.markUnreadable()
         emptyList()
