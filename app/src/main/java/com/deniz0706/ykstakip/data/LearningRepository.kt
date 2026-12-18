@@ -477,6 +477,10 @@ class LearningRepository(context: Context) {
         LearningPhotoOwnership.unreferenced(q.photos, remaining).forEach { photo(it).delete() }
     }
 
+    /** Exposed to backup code so unreadable fallbacks are never exported as complete data. */
+    fun hasUnreadableData(): Boolean =
+        outcomesWriteGuard.isBlocked || questionsWriteGuard.isBlocked
+
     fun photo(name: String): File = File(photoDir, File(name).name)
     fun newCameraPhoto(): Pair<String, File> {
         val name = UUID.randomUUID().toString() + ".jpg"
