@@ -147,6 +147,7 @@ class ExamSessionRepository(context: Context) {
             key.startsWith("$activeScope|") && key.substringAfterLast("|") in activeSubjects
         }
         val reasonsByKey = readWrongOutcomeReasonsStrict()
+        readCorrectOutcomeIdsStrict() // This store is cleared only after the whole save commits.
         val wrongReasons = linkedMapOf<String, String>()
         selectedByKey.forEach { (key, ids) ->
             ids.forEach { id -> wrongReasons[id] = reasonsByKey[key]?.get(id) ?: "BILGI" }
@@ -359,6 +360,18 @@ class ExamSessionRepository(context: Context) {
 
     private fun readWrongOutcomeIdsStrict(): Map<String, Set<String>> {
         val json = JSONObject(prefs.getString("wrong_outcomes", "{}") ?: "{}")
+        val result = linkedMapOf<String, Set<String>>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val array = json.getJSONArray(key)
+            result[key] = (0 until array.length()).map { array.getString(it) }.toSet()
+        }
+        return result
+    }
+
+    private fun readCorrectOutcomeIdsStrict(): Map<String, Set<String>> {
+        val json = JSONObject(prefs.getString("correct_outcomes", "{}") ?: "{}")
         val result = linkedMapOf<String, Set<String>>()
         val keys = json.keys()
         while (keys.hasNext()) {
