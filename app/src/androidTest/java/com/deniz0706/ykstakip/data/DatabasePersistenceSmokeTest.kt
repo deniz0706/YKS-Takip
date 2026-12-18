@@ -21,8 +21,6 @@ class DatabasePersistenceSmokeTest {
         val databaseFile = context.getDatabasePath("yks_takip.db")
 
         assertSame(firstDatabase, secondDatabase)
-        assertTrue(databaseFile.exists())
-        assertTrue(databaseFile.length() > 0L)
 
         val id = System.currentTimeMillis()
         val exam = Exam(
@@ -38,6 +36,9 @@ class DatabasePersistenceSmokeTest {
         try {
             writer.saveExam(exam)
             assertTrue(reader.getAllExams().first().any { it.id == id })
+            // SQLDelight creates the database file lazily when the first query executes.
+            assertTrue(databaseFile.exists())
+            assertTrue(databaseFile.length() > 0L)
         } finally {
             writer.deleteExam(id)
         }
