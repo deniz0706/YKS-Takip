@@ -106,7 +106,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.1")
 
     implementation("androidx.navigation:navigation-compose:2.8.2")
-    implementation("androidx.navigation:navigation-fragment-ktx:2.8.2")
+    implementation("androidx.navigation:navigation-fragment-ktx:2.10.2")
 
     implementation("androidx.sqlite:sqlite:2.4.0")
     implementation("com.squareup.sqldelight:runtime:1.5.5")
