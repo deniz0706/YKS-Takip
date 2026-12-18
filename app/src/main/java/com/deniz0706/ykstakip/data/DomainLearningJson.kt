@@ -27,12 +27,14 @@ private fun JSONObject.intField(name: String, default: Int = 0): Int {
     return value.toInt()
 }
 
-private fun JSONObject.stringListField(name: String): List<String> {
+private fun JSONObject.stringListField(name: String, filterBlank: Boolean = false): List<String> {
     if (!has(name)) return emptyList()
     val array = get(name) as? JSONArray ?: error("Geçersiz alan: $name")
-    return (0 until array.length()).map { index ->
+    val values = (0 until array.length()).map { index ->
         array.get(index) as? String ?: error("Geçersiz $name öğesi.")
-    }.filter { it.isNotBlank() }.distinct()
+    }
+    if (!filterBlank) require(values.all { it.isNotBlank() }) { "Boş $name öğesi." }
+    return if (filterBlank) values.filter { it.isNotBlank() }.distinct() else values
 }
 
 /** JSON serialization for domain LearningOutcome, preserving the legacy on-disk format exactly. */
@@ -69,7 +71,7 @@ fun LearningOutcome.Companion.fromJson(json: JSONObject): LearningOutcome {
         reviewLevel = json.intField("reviewLevel"),
         lastReviewedDate = json.stringField("lastReviewedDate", ""),
         custom = json.booleanField("custom"),
-        completedSubtopics = json.stringListField("completedSubtopics"),
+        completedSubtopics = json.stringListField("completedSubtopics", filterBlank = true),
         completedDate = json.stringField("completedDate", "")
     )
     require(outcome.id.isNotBlank() && outcome.wrongCount >= 0 &&
