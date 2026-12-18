@@ -5,7 +5,6 @@ import com.deniz0706.ykstakip.data.local.DatabaseHolder
 import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -19,12 +18,7 @@ class DatabasePersistenceSmokeTest {
         val firstDatabase = DatabaseHolder.get(context)
         val secondDatabase = DatabaseHolder.get(context)
 
-        val learningRepository = SqlLearningRepository(context)
-        learningRepository.getOutcomes().first()
-        learningRepository.getQuestions().first()
-
         assertSame(firstDatabase, secondDatabase)
-        assertTrue(context.getDatabasePath("yks_takip.db").exists())
 
         val id = System.currentTimeMillis()
         val exam = Exam(
@@ -40,6 +34,10 @@ class DatabasePersistenceSmokeTest {
         try {
             writer.saveExam(exam)
             assertTrue(reader.getAllExams().first().any { it.id == id })
+            // SQLDelight creates the database file lazily on the first repository query.
+            val databaseFile = context.getDatabasePath("yks_takip.db")
+            assertTrue(databaseFile.exists())
+            assertTrue(databaseFile.length() > 0L)
         } finally {
             writer.deleteExam(id)
         }
