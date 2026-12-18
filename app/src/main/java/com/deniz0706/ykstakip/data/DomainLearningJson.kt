@@ -95,7 +95,7 @@ fun QuestionCard.toJson(): JSONObject = JSONObject().apply {
 
 fun QuestionCard.Companion.fromJson(json: JSONObject): QuestionCard {
     val statusName = json.stringField("status", QuestionStatus.GERI_DON.name)
-    val status = QuestionStatus.entries.firstOrNull { it.name == statusName }
+    val status = QuestionStatus.values().firstOrNull { it.name == statusName }
         ?: error("Geçersiz soru durumu.")
     val card = QuestionCard(
         id = json.stringField("id"),
