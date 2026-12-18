@@ -66,7 +66,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var branchResultSaving by remember { mutableStateOf(false) }
     var customDurationDialog by remember { mutableStateOf(false) }
     var manualTimeDialog by remember { mutableStateOf(false) }
-    var showExamTimer by remember { mutableStateOf(false) }
+    var showExamTimer by remember { mutableStateOf(examStore.hasPendingSave()) }
     var autoBreakArmed by remember { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, store) {
@@ -142,7 +142,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
 
     YksCard(modifier = modifier, highlighted = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !showExamTimer, onClick = {
+            FilterChip(selected = !showExamTimer, enabled = !examStore.hasPendingSave(), onClick = {
                 state = store.snapshot()
                 showExamTimer = false
                 autoBreakArmed = state.elapsedMs > 0L && !state.completed && !state.stopwatch
@@ -249,14 +249,14 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     examState = examStore.snapshot()
                     message = null; savedSuccessfully = false
                 },
-                enabled = !state.completed && !state.limitReached && !(showExamTimer && examStore.hasPendingSave()),
+                enabled = !state.completed && !state.limitReached && !examStore.hasPendingSave(),
                 modifier = Modifier.weight(1f),
                 fullWidth = false
             )
             YksOutlineButton(
                 text = "✓ Kaydet",
                 onClick = {
-                    if (showExamTimer && examStore.hasPendingSave()) {
+                    if (examStore.hasPendingSave()) {
                         if (pendingSaveInProgress) return@YksOutlineButton
                         pendingSaveInProgress = true
                         coroutineScope.launch {
@@ -336,7 +336,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         }
                     }
                 },
-                enabled = !state.running && !pendingSaveInProgress && (state.elapsedMs > 0L || (showExamTimer && examStore.hasPendingSave())),
+                enabled = !state.running && !pendingSaveInProgress && (state.elapsedMs > 0L || examStore.hasPendingSave()),
                 modifier = Modifier.weight(1f)
             )
         }
