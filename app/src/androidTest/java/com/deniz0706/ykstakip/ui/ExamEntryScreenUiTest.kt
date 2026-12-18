@@ -5,12 +5,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.ui.history.ExamEntryScreen
 import com.deniz0706.ykstakip.ui.theme.YksTheme
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
@@ -31,7 +34,7 @@ class ExamEntryScreenUiTest {
             YksTheme {
                 ExamEntryScreen(
                     onBack = {},
-                    onSave = { saved.set(it) }
+                    onSave = { exam, finished -> saved.set(exam); finished(true) }
                 )
             }
         }
@@ -49,11 +52,34 @@ class ExamEntryScreenUiTest {
         }
     }
     @Test
+    fun rapidDoubleTapSubmitsOnlyOnceWhileSaveIsPending() {
+        val saveCalls = AtomicInteger(0)
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(
+                    onBack = {},
+                    onSave = { _, _ -> saveCalls.incrementAndGet() }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Deneme adı *").performTextInput("Çift Tıklama")
+        composeRule.onNodeWithText("Denemeyi Kaydet").performTouchInput {
+            click()
+            click()
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(1, saveCalls.get())
+        }
+    }
+
+    @Test
     fun composite_subject_can_be_split_into_child_subject_results() {
         val saved = AtomicReference<Exam?>(null)
         composeRule.setContent {
             YksTheme {
-                ExamEntryScreen(onBack = {}, onSave = { saved.set(it) })
+                ExamEntryScreen(onBack = {}, onSave = { exam, finished -> saved.set(exam); finished(true) })
             }
         }
 
@@ -75,7 +101,7 @@ class ExamEntryScreenUiTest {
         val saved = AtomicReference<Exam?>(null)
         composeRule.setContent {
             YksTheme {
-                ExamEntryScreen(onBack = {}, onSave = { saved.set(it) })
+                ExamEntryScreen(onBack = {}, onSave = { exam, finished -> saved.set(exam); finished(true) })
             }
         }
 
@@ -98,7 +124,7 @@ class ExamEntryScreenUiTest {
         val saved = AtomicReference<Exam?>(null)
         composeRule.setContent {
             YksTheme {
-                ExamEntryScreen(onBack = {}, onSave = { saved.set(it) }, initialType = ExamType.AYT)
+                ExamEntryScreen(onBack = {}, onSave = { exam, finished -> saved.set(exam); finished(true) }, initialType = ExamType.AYT)
             }
         }
 
@@ -118,7 +144,7 @@ class ExamEntryScreenUiTest {
     fun subject_net_updates_live_and_answer_values_are_bounded() {
         composeRule.setContent {
             YksTheme {
-                ExamEntryScreen(onBack = {}, onSave = {})
+                ExamEntryScreen(onBack = {}, onSave = { _, finished -> finished(true) })
             }
         }
 
@@ -137,7 +163,7 @@ class ExamEntryScreenUiTest {
             YksTheme {
                 ExamEntryScreen(
                     onBack = {},
-                    onSave = { saved.set(it) }
+                    onSave = { exam, finished -> saved.set(exam); finished(true) }
                 )
             }
         }
