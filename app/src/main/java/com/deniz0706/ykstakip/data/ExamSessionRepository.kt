@@ -279,7 +279,10 @@ class ExamSessionRepository(context: Context) {
     private fun applyPendingSave(pending: PendingExamSave): FocusSessionRepository.SaveResult {
         val result = timer.saveToToday(pending.questionCount, pending.operationId, pending.date)
         if (result is FocusSessionRepository.SaveResult.Saved) {
-            if (!studyLogs.addAll(pending.segments, pending.operationId)) {
+            val appliedDate = StudyRepository(app).sessionAppliedDate(pending.operationId)
+                ?: pending.date
+            val datedSegments = pending.segments.map { it.copy(date = appliedDate) }
+            if (!studyLogs.addAll(datedSegments, pending.operationId)) {
                 return FocusSessionRepository.SaveResult.JournalError
             }
             pending.wrongReasons.forEach { (id, reason) ->
