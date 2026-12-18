@@ -52,6 +52,36 @@ class StudyRepository(context: Context) {
      * questions twice. A daily-limit result keeps the time stage pending while
      * preserving the already-applied question stage.
      */
+    private data class SessionOperationStage(
+        val questionsApplied: Boolean,
+        val minutesApplied: Boolean,
+        val minutesDate: String?
+    )
+
+    private fun readSessionOperationStages(): MutableMap<String, SessionOperationStage>? = try {
+        val raw = prefs.getString(KEY_SESSION_OPERATIONS, "[]") ?: "[]"
+        val array = JSONArray(raw)
+        val parsed = mutableMapOf<String, SessionOperationStage>()
+        for (index in 0 until array.length()) {
+            val item = array.getJSONObject(index)
+            parsed[item.getString("id")] = SessionOperationStage(
+                questionsApplied = item.optBoolean("questionsApplied"),
+                minutesApplied = item.optBoolean("minutesApplied"),
+                minutesDate = item.optString("minutesDate").takeIf { it.isNotBlank() }
+            )
+        }
+        parsed
+    } catch (_: Exception) {
+        writeGuard.markUnreadable()
+        null
+    }
+
+    /** Date on which this operation's minutes were actually committed. */
+    fun sessionAppliedDate(operationId: String): String? {
+        val stages = readSessionOperationStages() ?: return null
+        return stages[operationId]?.takeIf { it.minutesApplied }?.minutesDate
+    }
+
     fun applySession(
         date: String,
         questionCount: Int,
@@ -62,28 +92,16 @@ class StudyRepository(context: Context) {
         require(questionCount >= 0 && studyMinutes >= 0)
         val current = getAll().toMutableList()
         if (writeGuard.isBlocked) return SessionApplyResult.JournalError
-        val operationStages = try {
-            val raw = prefs.getString(KEY_SESSION_OPERATIONS, "[]") ?: "[]"
-            val array = JSONArray(raw)
-            val parsed = mutableMapOf<String, Pair<Boolean, Boolean>>()
-            for (index in 0 until array.length()) {
-                val item = array.getJSONObject(index)
-                parsed[item.getString("id")] =
-                    item.optBoolean("questionsApplied") to item.optBoolean("minutesApplied")
-            }
-            parsed
-        } catch (_: Exception) {
-            writeGuard.markUnreadable()
-            return SessionApplyResult.JournalError
-        }
-        val stage = operationStages[operationId] ?: (false to false)
-        if (stage.second) return SessionApplyResult.AlreadyApplied
+        val operationStages = readSessionOperationStages()
+            ?: return SessionApplyResult.JournalError
+        val stage = operationStages[operationId] ?: SessionOperationStage(false, false, null)
+        if (stage.minutesApplied) return SessionApplyResult.AlreadyApplied
 
         val index = current.indexOfFirst { it.date == date }
         val previous = if (index >= 0) current[index] else StudyDay(date, 0, 0)
-        val questionsToAdd = if (stage.first) 0 else questionCount
+        val questionsToAdd = if (stage.questionsApplied) 0 else questionCount
         val fits = FocusSessionSaveMath.fitsDailyLimit(previous.studyMinutes, studyMinutes)
-        val minutesToAdd = if (fits && !stage.second) studyMinutes else 0
+        val minutesToAdd = if (fits && !stage.minutesApplied) studyMinutes else 0
         if (index >= 0) {
             current[index] = previous.copy(
                 questionCount = previous.questionCount + questionsToAdd,
@@ -97,12 +115,17 @@ class StudyRepository(context: Context) {
         }
 
         val nextStages = operationStages.toMutableMap()
-        nextStages[operationId] = (stage.first || questionCount > 0) to (stage.second || fits)
+        nextStages[operationId] = SessionOperationStage(
+            questionsApplied = stage.questionsApplied || questionCount > 0,
+            minutesApplied = stage.minutesApplied || fits,
+            minutesDate = if (fits) date else stage.minutesDate
+        )
         val operationsJson = JSONArray().apply {
             nextStages.forEach { (id, flags) ->
                 put(JSONObject().put("id", id)
-                    .put("questionsApplied", flags.first)
-                    .put("minutesApplied", flags.second))
+                    .put("questionsApplied", flags.questionsApplied)
+                    .put("minutesApplied", flags.minutesApplied)
+                    .put("minutesDate", flags.minutesDate))
             }
         }.toString()
         val daysJson = JSONArray().apply {
