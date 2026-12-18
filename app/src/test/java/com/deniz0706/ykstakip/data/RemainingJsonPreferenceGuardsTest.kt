@@ -47,6 +47,22 @@ class RemainingJsonPreferenceGuardsTest {
     }
 
     @Test
+    fun validStudyResourceRecoveryReenablesWrites() {
+        val store = prefs("yks_study_resources")
+        val repository = StudyResourceRepository(context)
+        store.edit().putString("items", "{corrupt-study-resources").commit()
+        assertTrue(repository.getAll().isEmpty())
+        store.edit().putString(
+            "items",
+            """[{"id":1,"title":"Fizik","totalPages":100,"completedPages":20,"totalTests":5,"completedTests":1}]"""
+        ).commit()
+
+        assertEquals("Fizik", repository.getAll().single().title)
+        repository.save(StudyResource(2L, "Matematik", 200, 0, 0, 0))
+        assertEquals(2, repository.getAll().size)
+    }
+
+    @Test
     fun malformedBackupTargetsBlockAddAndDeleteWithoutReplacingRawJson() {
         val store = prefs("yks_backup_targets")
         val original = "{corrupt-backup-targets"
@@ -61,6 +77,22 @@ class RemainingJsonPreferenceGuardsTest {
             repository.delete(1L)
         }
         assertEquals(original, store.getString("targets", null))
+    }
+
+    @Test
+    fun validBackupTargetRecoveryReenablesWrites() {
+        val store = prefs("yks_backup_targets")
+        val repository = BackupTargetRepository(context)
+        store.edit().putString("targets", "{corrupt-backup-targets").commit()
+        assertTrue(repository.getAll().isEmpty())
+        store.edit().putString(
+            "targets",
+            """[{"id":1,"name":"Bilgisayar","targetRank":10000,"mode":"SAY"}]"""
+        ).commit()
+
+        assertEquals("Bilgisayar", repository.getAll().single().name)
+        repository.save(BackupTarget(2L, "İTÜ", 5000, "SAY"))
+        assertEquals(2, repository.getAll().size)
     }
 
     @Test
