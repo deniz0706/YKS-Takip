@@ -92,6 +92,24 @@ class RemainingJsonPreferenceGuardsTest {
     }
 
     @Test
+    fun verifiedLearningArchiveCanReplaceCorruptStoresAndReenableWrites() {
+        val store = prefs("yks_learning_journal")
+        store.edit()
+            .putString("outcomes", "{corrupt-outcomes")
+            .putString("questions", "{corrupt-questions")
+            .commit()
+        val repository = LearningRepository(context)
+        val restored = LearningSeed.starter.take(1)
+
+        assertTrue(repository.persistRestoredSnapshot(restored, emptyList()))
+        assertTrue(store.getString("outcomes", null) != "{corrupt-outcomes")
+        assertEquals("[]", store.getString("questions", null))
+        repository.addOutcome("TYT", "Matematik", "Sayılar", "Geri yükleme sonrası kayıt")
+
+        assertTrue(repository.outcomes().any { it.title == "Geri yükleme sonrası kayıt" })
+    }
+
+    @Test
     fun malformedLearningQuestionsBlockAddAndUpdateAndPreserveMigrationState() {
         val store = prefs("yks_learning_journal")
         val original = "{corrupt-questions"
