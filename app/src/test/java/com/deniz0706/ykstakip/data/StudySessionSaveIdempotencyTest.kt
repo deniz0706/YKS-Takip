@@ -46,8 +46,6 @@ class StudySessionSaveIdempotencyTest {
         repository.save(StudyDay("2026-12-17", 5, 1440))
 
         val limited = repository.applySession("2026-12-17", 10, 30, "exam-save:limit")
-        val nextDay = repository.applySession("2026-12-18", 10, 30, "exam-save:limit")
-        val duplicate = repository.applySession("2026-12-18", 10, 30, "exam-save:limit")
 
         assertEquals(StudyRepository.SessionApplyResult.DailyLimit, limited)
         val pendingDate = repository.sessionAppliedDate("exam-save:limit")
@@ -55,6 +53,9 @@ class StudySessionSaveIdempotencyTest {
             "Minutes must remain pending after the 1,440-minute cap; date=$pendingDate ledger=" + prefs.getString("applied_session_operations", null),
             pendingDate == null
         )
+
+        val nextDay = repository.applySession("2026-12-18", 10, 30, "exam-save:limit")
+        val duplicate = repository.applySession("2026-12-18", 10, 30, "exam-save:limit")
         assertEquals(StudyRepository.SessionApplyResult.Saved, nextDay)
         assertEquals("2026-12-18", repository.sessionAppliedDate("exam-save:limit"))
         assertEquals(StudyRepository.SessionApplyResult.AlreadyApplied, duplicate)
