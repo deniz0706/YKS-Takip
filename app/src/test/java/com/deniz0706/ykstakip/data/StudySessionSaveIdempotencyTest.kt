@@ -52,7 +52,7 @@ class StudySessionSaveIdempotencyTest {
         assertEquals(StudyRepository.SessionApplyResult.DailyLimit, limited)
         val pendingDate = repository.sessionAppliedDate("exam-save:limit")
         assertTrue(
-            "Minutes must remain pending after the 1,440-minute cap; date=$pendingDate ledger=${prefs.getString("applied_session_operations", null)}",
+            "Minutes must remain pending after the 1,440-minute cap; date=$pendingDate ledger=" + prefs.getString("applied_session_operations", null),
             pendingDate == null
         )
         assertEquals(StudyRepository.SessionApplyResult.Saved, nextDay)
