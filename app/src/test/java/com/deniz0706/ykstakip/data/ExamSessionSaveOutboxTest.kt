@@ -12,6 +12,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
@@ -170,6 +173,45 @@ class ExamSessionSaveOutboxTest {
         assertEquals(corrupt, sessionPrefs.getString("correct_outcomes", null))
         assertTrue(!sessionPrefs.contains("pending_exam_save_v1"))
         assertEquals(60_000L, timer.snapshot().elapsedMs)
+    }
+
+    @Test
+    fun concurrentFullExamRetriesShareOneOutboxAndOneSetOfRecords() = runBlocking {
+        val timer = FocusSessionRepository(context)
+        val examSession = ExamSessionRepository(context)
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 0L, running = false)
+        examSession.recordSplit("Matematik · Limit")
+        timer.restoreSession(durationMinutes = 60, elapsedMs = 120_000L, running = false)
+
+        val exam = Exam(
+            id = System.currentTimeMillis() + 20_000L,
+            title = "Concurrent outbox test",
+            date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+            type = ExamType.TYT,
+            subjects = listOf(SubjectResult("Matematik", 30, 5, 5, 40))
+        )
+
+        val results = coroutineScope {
+            val first = async(Dispatchers.IO) {
+                ExamSessionRepository(context).saveExamAndJournal(exam)
+            }
+            val second = async(Dispatchers.IO) {
+                ExamSessionRepository(context).saveExamAndJournal(exam)
+            }
+            listOf(first.await(), second.await())
+        }
+
+        assertTrue(results.all { it is FocusSessionRepository.SaveResult.Saved })
+        val today = exam.date
+        assertEquals(40, StudyRepository(context).get(today)!!.questionCount)
+        assertEquals(2, StudyRepository(context).get(today)!!.studyMinutes)
+        assertEquals(1, StudySessionLogRepository(context).recent().size)
+
+        val sqlRepo = SqlExamRepository.getInstance(context)
+        assertEquals(1, sqlRepo.getAllExams().first().count { it.id == exam.id })
+        assertTrue(!context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+            .contains("pending_exam_save_v1"))
+        sqlRepo.deleteExam(exam.id)
     }
 
 }
