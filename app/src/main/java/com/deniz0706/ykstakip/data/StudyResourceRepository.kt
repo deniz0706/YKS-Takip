@@ -52,7 +52,6 @@ class StudyResourceRepository(context: Context) {
     }
 
     fun save(resource: StudyResource) {
-        writeGuard.requireWritable()
         require(resource.title.isNotBlank())
         require(resource.totalPages >= 0 && resource.totalTests >= 0)
         val current = getAll().toMutableList()
@@ -62,7 +61,6 @@ class StudyResourceRepository(context: Context) {
     }
 
     fun delete(id: Long) {
-        writeGuard.requireWritable()
         persist(getAll().filterNot { it.id == id })
     }
 
