@@ -51,6 +51,7 @@ class ExamEntryScreenUiTest {
             assertEquals(120, exam.totalQuestions)
         }
     }
+
     @Test
     fun rapidDoubleTapSubmitsOnlyOnceWhileSaveIsPending() {
         val saveCalls = AtomicInteger(0)
@@ -96,6 +97,7 @@ class ExamEntryScreenUiTest {
         composeRule.onNodeWithText("Deneme adı *").performTextInput("Tekrar Denemesi")
         composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Denemeyi Kaydet").assertIsEnabled()
         composeRule.onNodeWithText("Denemeyi Kaydet").performClick()
 
         composeRule.runOnIdle {
