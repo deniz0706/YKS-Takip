@@ -35,7 +35,10 @@ class StudySessionLogRepository(context: Context) {
      * transaction, so a retry after process death cannot duplicate a segment.
      * A null operationId preserves the legacy append behavior for existing callers.
      */
-    fun addAll(entries: List<Entry>, operationId: String? = null): Boolean {
+    fun addAll(entries: List<Entry>, operationId: String? = null): Boolean =
+        synchronized(WRITE_LOCK) { addAllInternal(entries, operationId) }
+
+    private fun addAllInternal(entries: List<Entry>, operationId: String?): Boolean {
         if (writeGuard.isBlocked) return false
         val normalizedOperationId = operationId?.trim()?.takeIf { it.isNotEmpty() }
         val existing = runCatching { readStrict() }.getOrElse {
@@ -117,6 +120,7 @@ class StudySessionLogRepository(context: Context) {
     private fun paceKey(subject: String) = "pace_target:$subject"
 
     companion object {
+        private val WRITE_LOCK = Any()
         private const val KEY_ENTRIES = "entries"
         private const val KEY_APPLIED_OPERATIONS = "applied_operations"
         private const val MAX_ENTRIES = 300
