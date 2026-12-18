@@ -98,7 +98,10 @@ class AiMemoryRepository(context: Context) {
     }
 
     private fun readAll(): List<Memory> {
-        val raw = prefs.getString(KEY_MEMORIES, null) ?: return emptyList()
+        val raw = prefs.getString(KEY_MEMORIES, null) ?: run {
+            writeGuard.markReadable()
+            return emptyList()
+        }
         val loaded = try {
             val array = JSONArray(raw)
             (0 until array.length()).map { index ->
