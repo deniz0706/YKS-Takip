@@ -1200,6 +1200,13 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                         ),
                         style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant
                     )
+                    if (selectedMode == "EA" || selectedMode == "SÖZ") {
+                        Text(
+                            "Deneysel tahmin · EA/SÖZ katsayıları resmî sıralama dağılımlarıyla eşleştirilmiş olsa da farklı net profillerinde tarihsel sonuçlarla henüz kalibre edilmedi. Tercih kararı için tek başına kullanma.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.tertiary
+                        )
+                    }
                     if (projectedRank != null) {
                         val numberFormat = java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR"))
                         Text(
