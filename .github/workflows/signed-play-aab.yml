@@ -106,7 +106,7 @@ jobs:
           BUNDLETOOL_VERSION="1.17.2"
           BUNDLETOOL="$RUNNER_TEMP/bundletool-all-$BUNDLETOOL_VERSION.jar"
           curl --fail --location --silent --show-error \
-            "https://repo1.maven.org/maven2/com/android/tools/build/bundletool/$BUNDLETOOL_VERSION/bundletool-$BUNDLETOOL_VERSION.jar" \
+            "https://github.com/google/bundletool/releases/download/$BUNDLETOOL_VERSION/bundletool-all-$BUNDLETOOL_VERSION.jar" \
             --output "$BUNDLETOOL"
           java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base > "$RUNNER_TEMP/base-manifest.xml"
 
