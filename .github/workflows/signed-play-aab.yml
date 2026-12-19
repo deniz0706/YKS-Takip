@@ -1,0 +1,126 @@
+name: Signed Play AAB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-play-aab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate required release secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.YKS_RELEASE_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.YKS_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.YKS_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.YKS_RELEASE_KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ secrets.YKS_RELEASE_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD EXPECTED_CERT_SHA256; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required GitHub Actions secret for release signing: ${name}"
+              exit 1
+            fi
+          done
+          normalized="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$normalized" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::YKS_RELEASE_CERT_SHA256 must be a SHA-256 certificate fingerprint."
+            exit 1
+          fi
+          echo "Required signing inputs are present."
+
+      - name: Restore existing Play upload keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.YKS_RELEASE_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.YKS_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.YKS_RELEASE_KEY_ALIAS }}
+          EXPECTED_CERT_SHA256: ${{ secrets.YKS_RELEASE_CERT_SHA256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="$RUNNER_TEMP/yks-play-upload.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          LC_ALL=C keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          ACTUAL_CERT_SHA256="$(
+            LC_ALL=C keytool -list -v -keystore "$KEYSTORE_PATH" \
+              -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null \
+              | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}'
+          )"
+          EXPECTED="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [[ -z "$ACTUAL_CERT_SHA256" || "$ACTUAL_CERT_SHA256" != "$EXPECTED" ]]; then
+            echo "::error::The supplied keystore certificate does not match YKS_RELEASE_CERT_SHA256. Refusing to sign."
+            exit 1
+          fi
+          echo "YKS_RELEASE_KEYSTORE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "Existing upload-key certificate fingerprint verified."
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build signed Android App Bundle
+        env:
+          YKS_RELEASE_STORE_PASSWORD: ${{ secrets.YKS_RELEASE_STORE_PASSWORD }}
+          YKS_RELEASE_KEY_ALIAS: ${{ secrets.YKS_RELEASE_KEY_ALIAS }}
+          YKS_RELEASE_KEY_PASSWORD: ${{ secrets.YKS_RELEASE_KEY_PASSWORD }}
+        run: gradle --no-daemon :app:bundleRelease
+
+      - name: Verify AAB signature, package and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          test -s "$AAB"
+          jarsigner -verify -verbose "$AAB" >/dev/null
+          ARTIFACT_CERT_SHA256="$(
+            LC_ALL=C keytool -printcert -jarfile "$AAB" 2>/dev/null \
+              | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}'
+          )"
+          EXPECTED_CERT_SHA256="$(printf '%s' "${{ secrets.YKS_RELEASE_CERT_SHA256 }}" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [[ -z "$ARTIFACT_CERT_SHA256" || "$ARTIFACT_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]]; then
+            echo "::error::The produced AAB is not signed by the configured existing upload key."
+            exit 1
+          fi
+
+          BUNDLETOOL_VERSION="1.17.2"
+          BUNDLETOOL="$RUNNER_TEMP/bundletool-all-$BUNDLETOOL_VERSION.jar"
+          curl --fail --location --silent --show-error \
+            "https://repo1.maven.org/maven2/com/android/tools/build/bundletool/$BUNDLETOOL_VERSION/bundletool-$BUNDLETOOL_VERSION.jar" \
+            --output "$BUNDLETOOL"
+          java -jar "$BUNDLETOOL" dump manifest --bundle="$AAB" --module=base > "$RUNNER_TEMP/base-manifest.xml"
+
+          EXPECTED_VERSION_CODE="$((1000 + GITHUB_RUN_NUMBER))"
+          EXPECTED_VERSION_NAME="4.0.${GITHUB_RUN_NUMBER}"
+          grep -F 'package="com.deniz0706.ykstakip"' "$RUNNER_TEMP/base-manifest.xml"
+          grep -F "android:versionCode=\"$EXPECTED_VERSION_CODE\"" "$RUNNER_TEMP/base-manifest.xml"
+          grep -F "android:versionName=\"$EXPECTED_VERSION_NAME\"" "$RUNNER_TEMP/base-manifest.xml"
+          echo "AAB signature, package ID, versionCode and versionName verified."
+
+      - name: Upload signed Play AAB
+        uses: actions/upload-artifact@v7
+        with:
+          name: YKS-Takip-Play-AAB
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
