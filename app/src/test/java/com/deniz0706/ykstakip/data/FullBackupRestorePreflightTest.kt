@@ -193,6 +193,9 @@ class FullBackupRestorePreflightTest {
                 com.deniz0706.ykstakip.data.repository.SqlExamRepository
                     .getInstance(context).getAllExams().first()
             }
+            val learningRepository = LearningRepository.getInstance(context)
+            val learningOutcomesBefore = learningRepository.outcomes()
+            val learningQuestionsBefore = learningRepository.questions()
             val photosDir = java.io.File(context.filesDir, "review_photos")
             val photosBefore = photosDir.walkTopDown().filter { it.isFile }
                 .associate { it.relativeTo(photosDir).path to it.readBytes().toList() }
@@ -212,6 +215,8 @@ class FullBackupRestorePreflightTest {
                     .getInstance(context).getAllExams().first()
             }
             assertEquals(examsBefore, examsAfter)
+            assertEquals(learningOutcomesBefore, learningRepository.outcomes())
+            assertEquals(learningQuestionsBefore, learningRepository.questions())
             val photosAfter = photosDir.walkTopDown().filter { it.isFile }
                 .associate { it.relativeTo(photosDir).path to it.readBytes().toList() }
             assertEquals(photosBefore, photosAfter)
