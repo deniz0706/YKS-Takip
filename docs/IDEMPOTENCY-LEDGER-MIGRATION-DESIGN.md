@@ -34,13 +34,18 @@ The pending exam-save payload is stored separately as `pending_exam_save_v1`. It
 
 ## 3. Database selection
 
-The Android app has a process-wide SQLDelight 1.5.5 database, opened by `DatabaseHolder` as the on-disk file `yks_takip.db`. Its app schema already contains a `study_days` table. The app module's Gradle configuration still declares SQLDelight 1.5.5.
+The Android app has a SQLDelight 1.5.5 database, opened by `DatabaseHolder` as `yks_takip.db`, and its schema includes `study_days`. However, **the #121 timer/session write path does not currently use that table**:
 
-The newer KMP `:core:database` module uses SQLDelight 2.4.1 and a separate schema/driver setup. It is not automatically the same database as the app's `yks_takip.db`.
+- `ExamSessionRepository.applyPendingSave()` calls `FocusSessionRepository.saveToToday()`.
+- That path calls the legacy `StudyRepository`, which stores both `KEY_STUDY_DAYS` and `KEY_SESSION_OPERATIONS` in the `yks_takip_study` SharedPreferences file and commits those two values together.
+- `SqlStudyRepository` is a separate SQLDelight-backed path used by other study-history operations. Its existence does not make it the storage owner for the timer/session stages.
+- The newer KMP `:core:database` module uses SQLDelight 2.4.1 and a separate schema/driver setup.
 
-**Proposal:** for the first migration, extend the already-used Android app database and its existing migration chain. Do not move these repositories to `:core:database` or upgrade SQLDelight as part of this work. A later KMP consolidation can be a separate project after parity and migration strategy are proven.
+Therefore, the database choice is **not yet settled for an end-to-end transactional migration**. Simply adding operation tables to `yks_takip.db` would split the timer's daily-study effect from its stage ledger and would not satisfy atomicity.
 
-Before implementation, verify the generated schema version and migration files on the exact integration base. Do not assume the presence of a table in `schema.sq` means existing installations have already received it.
+**Required architecture decision before Phase A schema work:** either (a) explicitly migrate the timer's daily-study effect and all required replay state into the same SQLDelight database transaction, including a lossless bridge with the separate `SqlStudyRepository` path, or (b) retain the current SharedPreferences effect+ledger pair together until a complete storage consolidation can move both. Do not move only the dedupe marker.
+
+Do not move these repositories to `:core:database` or upgrade SQLDelight as part of this work. A later KMP consolidation can be a separate project after parity and migration strategy are proven. Verify the generated schema version and migration files on the exact integration base before any schema change.
 
 ## 4. Proposed durable model
 
@@ -68,15 +73,16 @@ Keep stage state explicit. Do not store an opaque JSON blob as the only source o
 
 ### Business effects
 
-For each effect, its row and corresponding operation stage must be committed in the **same SQLite transaction**:
-- Daily study row + question/minute stage.
-- Subject/topic segment rows + segment stage.
-- Productivity session row + productivity stage.
-- Learning outcome wrong-count change + learning stage.
-- Attention counter change + attention stage.
-- Exam parent/subject rows + exam-save completion record.
+The current implementation already commits several effect+ledger pairs together, but in SharedPreferences rather than SQLite:
 
-If an effect remains in SharedPreferences while its dedupe marker moves to SQLite (or vice versa), there is still a crash window and the migration has not achieved atomic idempotency. Either migrate the effect into the same database in that phase or explicitly retain the existing atomic SharedPreferences pair until its effect can move too.
+- Daily study JSON + question/minute stage JSON are committed by one `StudyRepository` preferences edit.
+- Subject/topic entries + `applied_operations` are written through one `StudySessionLogRepository` preferences edit.
+- Productivity session rows + `applied_session_ids` are committed together.
+- Learning outcomes + `applied_wrong_operations` are committed together.
+- Attention error counts + `attention_applied_operations` are committed together.
+- Exam parent/subject rows are written through SQLDelight, while the pending exam outbox and completed-save IDs are in SharedPreferences. This is a cross-store orchestration boundary; retry safety depends on re-upserting the same exam identity and replaying each downstream stage idempotently.
+
+These existing same-store pairs should not be described as currently having a per-write crash window between effect and ledger. The immediate issue is unbounded ledger growth and fragmented storage. A future SQLite cutover must move each business effect and its dedupe state together in one transaction. Moving only the ledger is prohibited.
 
 ## 5. Critical daily-limit behavior
 
@@ -111,14 +117,16 @@ Migration must be idempotent: rerunning any step after process death must not du
 
 ## 7. Phased implementation plan
 
-### Phase A: database plumbing and migration tests
+### Phase A: storage ownership and migration tests
+- Map every read/write path for daily study history and confirm how `StudyRepository` and `SqlStudyRepository` are reconciled in the shipped app.
 - Confirm schema/migration version and current app DB creation path.
-- Add only the operation/stage tables and repository-level tests.
-- Test duplicate insert, conflicting import, corrupt source, interrupted import, restart and re-run.
+- Decide whether the first production cutover can safely unify the timer's daily-study effect and stage ledger in the existing Android database. If not, keep that pair together in SharedPreferences for this release.
+- Add schema only after the ownership decision; test duplicate insert, conflicting import, corrupt source, interrupted import, restart and re-run.
 - No production repository cutover yet.
 
 ### Phase B: daily study + session stages
-- Move `study_days` effect and `applied_session_operations` into one SQLite transaction.
+- If SQL cutover is selected, move both the timer's daily-study effect and `applied_session_operations` into one SQLite transaction, and reconcile the separate `SqlStudyRepository` path without overwriting or losing existing study days.
+- Otherwise retain the existing same-SharedPreferences atomic pair and define a separate safe retention strategy; do not pretend the SQLite table owns this path.
 - Preserve separate question/minute stages and actual minutes date.
 - Add tests for same-day cap, next-day retry, process recreation, concurrent repository instances and exactly-once questions.
 
