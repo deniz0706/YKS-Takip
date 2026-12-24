@@ -32,6 +32,19 @@ The visible subject log is capped at 300 entries and productivity history at 1,0
 
 The pending exam-save payload is stored separately as `pending_exam_save_v1`. It must remain durable and resumable until every stage is complete.
 
+### Replay-source map and candidate retirement points
+
+| Ledger | Known replay source | Earliest candidate retirement point | Remaining proof needed |
+|---|---|---|---|
+| `completed_exam_save_ids_v1` | A later `saveExamAndJournal()` call with the same exam ID; this check is not limited to an active outbox. | Only after the exam's durable business record itself can prove its journal was completed, or a documented replay horizon expires. | Verify exam deletion, re-import, backup/restore and downgrade behavior. Do not prune based only on the pending outbox being empty. |
+| `attention_applied_operations` | Replaying `pending_exam_save_v1` and its `wrongReasons`. | After every downstream stage for that pending exam save is complete and the outbox is durably cleared. | Confirm there is no other caller/replay source and that backup restore cannot resurrect an older outbox without matching dedupe state. |
+| `applied_session_operations` | The active `save_operation_id` in FocusSessionRepository, plus the operation ID retained in the pending exam-save payload. | For a standalone focus save, after timer cleanup is durably committed; for an exam save, only after the exam outbox and all later stages complete. | Verify every caller and the order of timer cleanup versus outbox completion. Preserve partial question/minute stages until then. |
+| `applied_operations` | Replaying subject/topic segments from `pending_exam_save_v1`. | After all segments are committed and the exam outbox is durably cleared. | Confirm no import/restore path can replay those segments independently. |
+| `applied_session_ids` | The pending productivity segment fields in FocusSessionRepository (`pending_productivity_segment_id` and its payload). | After the productivity row+ID commit succeeds and the pending segment payload is durably cleared. | Check backup/restore consistency and all pause/retry paths before deleting the ID. |
+| `applied_wrong_operations` | Replaying wrong outcomes from `pending_exam_save_v1`. | After all learning updates complete and the exam outbox is durably cleared. | Confirm no other caller/replay source and backup/restore consistency. |
+
+These are candidate lifecycle boundaries, not authorization to prune. The current code does not yet perform this coordinated retirement. In particular, exam completion is replayable by exam ID even when no pending outbox exists, so it needs a durable completion marker on the exam/business record or another explicit policy.
+
 ## 3. Database selection
 
 The Android app has a SQLDelight 1.5.5 database, opened by `DatabaseHolder` as `yks_takip.db`, and its schema includes `study_days`. However, **the #121 timer/session write path does not currently use that table**:
