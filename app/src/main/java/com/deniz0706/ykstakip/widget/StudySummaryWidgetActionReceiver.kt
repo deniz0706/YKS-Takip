@@ -24,14 +24,21 @@ class StudySummaryWidgetActionReceiver : BroadcastReceiver() {
         }
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val repository = StudyRepository(context)
-        val current = repository.get(today)
-        repository.save(
-            StudyDay(
-                date = today,
-                questionCount = (current?.questionCount ?: 0) + increment,
-                studyMinutes = current?.studyMinutes ?: 0
+        val saved = runCatching {
+            val current = repository.get(today)
+            check(!repository.hasUnreadableLegacyData()) {
+                "Çalışma geçmişi okunamadı; widget sayacı güvenli biçimde durduruldu."
+            }
+            repository.save(
+                StudyDay(
+                    date = today,
+                    questionCount = (current?.questionCount ?: 0) + increment,
+                    studyMinutes = current?.studyMinutes ?: 0
+                )
             )
-        )
-        StudySummaryWidgetProvider.updateAll(context)
+        }.isSuccess
+        if (saved) {
+            runCatching { StudySummaryWidgetProvider.updateAll(context) }
+        }
     }
 }

@@ -48,6 +48,19 @@ class StudySummaryWidgetReceiverSecurityTest {
         assertEquals(7, repository.get(today)?.questionCount)
     }
 
+    @Test fun corruptStudyHistoryDoesNotCrashOrOverwriteOriginalWidgetData() {
+        val preferences = context.getSharedPreferences("yks_takip_study", Context.MODE_PRIVATE)
+        val corruptValue = "{not-valid-json"
+        preferences.edit().putString("study_days", corruptValue).commit()
+
+        StudySummaryWidgetActionReceiver().onReceive(
+            context,
+            Intent(StudySummaryWidgetActions.ADD_25)
+        )
+
+        assertEquals(corruptValue, preferences.getString("study_days", null))
+    }
+
     @Test fun privateWidgetActionReceiverKeepsWidgetShortcutsWorking() {
         StudySummaryWidgetActionReceiver().onReceive(
             context,
