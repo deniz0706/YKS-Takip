@@ -1,0 +1,175 @@
+# Idempotency Ledger Migration Design
+
+Status: design proposal only. No application code or user data is changed by this document.
+
+Related: #137, PR #121, #116–#119.
+
+## 1. Goal and non-negotiable guarantees
+
+Replace unbounded SharedPreferences JSON operation-ID arrays with durable, queryable idempotency records. A retry after process death, app restart, date rollover, or a failed downstream stage must not duplicate a business effect.
+
+The migration must:
+- Preserve every existing operation ID and every pending outbox payload.
+- Keep partial-stage retry semantics, especially questions committed on one date while minutes remain pending and are applied on a later date.
+- Never delete legacy keys until migration and post-migration verification are complete.
+- Block destructive writes when legacy data is malformed or incomplete.
+- Avoid changing ranking, OBP, net calculation, or TYT/AYT duration rules.
+
+## 2. Current state confirmed on the PR #121 branch
+
+Six unbounded SharedPreferences idempotency ledgers were found:
+
+| Key | Repository | Protected effect |
+|---|---|---|
+| `completed_exam_save_ids_v1` | `ExamSessionRepository` | Prevents a completed exam save from replaying. |
+| `attention_applied_operations` | `ExamSessionRepository` | Prevents duplicate attention-error counter increments. |
+| `applied_session_operations` | `StudyRepository` | Tracks question/minute stages for a focus/exam save. |
+| `applied_operations` | `StudySessionLogRepository` | Prevents duplicate subject/topic segment appends. |
+| `applied_session_ids` | `ProductivityLogRepository` | Prevents duplicate productivity session rows after pause/retry. |
+| `applied_wrong_operations` | `LearningRepository` | Prevents duplicate learning-outcome wrong-count updates. |
+
+The visible subject log is capped at 300 entries and productivity history at 1,000 entries. Those display limits do not bound the separate idempotency sets.
+
+The pending exam-save payload is stored separately as `pending_exam_save_v1`. It must remain durable and resumable until every stage is complete.
+
+## 3. Database selection
+
+The Android app has a process-wide SQLDelight 1.5.5 database, opened by `DatabaseHolder` as the on-disk file `yks_takip.db`. Its app schema already contains a `study_days` table. The app module's Gradle configuration still declares SQLDelight 1.5.5.
+
+The newer KMP `:core:database` module uses SQLDelight 2.4.1 and a separate schema/driver setup. It is not automatically the same database as the app's `yks_takip.db`.
+
+**Proposal:** for the first migration, extend the already-used Android app database and its existing migration chain. Do not move these repositories to `:core:database` or upgrade SQLDelight as part of this work. A later KMP consolidation can be a separate project after parity and migration strategy are proven.
+
+Before implementation, verify the generated schema version and migration files on the exact integration base. Do not assume the presence of a table in `schema.sq` means existing installations have already received it.
+
+## 4. Proposed durable model
+
+Use a single operation record plus per-stage records. Names below are conceptual and may be adjusted to match the repository's SQLDelight naming conventions.
+
+### operation_records
+
+- `operation_id TEXT PRIMARY KEY`
+- `operation_type TEXT NOT NULL`
+- `created_at_epoch_ms INTEGER NOT NULL`
+- `completed_at_epoch_ms INTEGER NULL`
+- `status TEXT NOT NULL` (pending / partially_applied / completed)
+- `source_exam_id INTEGER NULL UNIQUE` (for one-shot exam-save identity where applicable)
+
+### operation_stages
+
+- `operation_id TEXT NOT NULL`
+- `stage_key TEXT NOT NULL`
+- `status TEXT NOT NULL`
+- `applied_date TEXT NULL`
+- `PRIMARY KEY(operation_id, stage_key)`
+- Foreign key to `operation_records`
+
+Keep stage state explicit. Do not store an opaque JSON blob as the only source of truth for stage completion.
+
+### Business effects
+
+For each effect, its row and corresponding operation stage must be committed in the **same SQLite transaction**:
+- Daily study row + question/minute stage.
+- Subject/topic segment rows + segment stage.
+- Productivity session row + productivity stage.
+- Learning outcome wrong-count change + learning stage.
+- Attention counter change + attention stage.
+- Exam parent/subject rows + exam-save completion record.
+
+If an effect remains in SharedPreferences while its dedupe marker moves to SQLite (or vice versa), there is still a crash window and the migration has not achieved atomic idempotency. Either migrate the effect into the same database in that phase or explicitly retain the existing atomic SharedPreferences pair until its effect can move too.
+
+## 5. Critical daily-limit behavior
+
+The current flow intentionally allows:
+1. Questions to be committed on the original day.
+2. Minutes to remain pending if adding them would exceed the daily cap.
+3. The same operation ID to be retried on a later date.
+4. Minutes to be committed on the later date without adding questions again.
+
+The SQL transaction must preserve these independent stages. A later-date retry must:
+- Observe the question stage as already applied.
+- Add zero questions.
+- Apply the pending minutes to the retry date only if the existing daily-limit rule allows it.
+- Record the actual minutes date.
+- Mark the minute stage complete in the same transaction as the daily row update.
+
+Do not collapse this into a single completed boolean.
+
+## 6. Lossless migration protocol
+
+Use a versioned, restartable migration state machine:
+
+1. **Preflight:** read every legacy key strictly. Validate JSON shape, IDs, stage flags, dates, and payloads. If any source is malformed, preserve all source keys and block migration writes with a visible diagnostic. Never coerce corrupt data to an empty collection.
+2. **Snapshot:** capture the exact raw legacy values and a migration version marker. Do not clear or rewrite the source keys.
+3. **Import:** insert all operation records and stage rows transactionally using conflict handling that verifies an existing row matches the imported identity/state. Conflicting content is a hard error, not an overwrite.
+4. **Verify:** compare source and destination counts and identities, including partially applied stages and pending outbox IDs. Verify each pending payload still resolves to the same operation ID.
+5. **Dual-read / single-write transition:** after verification, repositories read the SQL ledger and write business effects + stage state in one DB transaction. Keep legacy keys untouched as a recovery snapshot.
+6. **Soak and rollback window:** collect diagnostics and test upgrade/restart paths. Do not delete legacy keys in the first release.
+7. **Retirement:** remove legacy keys only in a later, explicitly reviewed migration after the supported rollback window and proof that no old app version can resume using them.
+
+Migration must be idempotent: rerunning any step after process death must not duplicate rows or advance a stage twice.
+
+## 7. Phased implementation plan
+
+### Phase A: database plumbing and migration tests
+- Confirm schema/migration version and current app DB creation path.
+- Add only the operation/stage tables and repository-level tests.
+- Test duplicate insert, conflicting import, corrupt source, interrupted import, restart and re-run.
+- No production repository cutover yet.
+
+### Phase B: daily study + session stages
+- Move `study_days` effect and `applied_session_operations` into one SQLite transaction.
+- Preserve separate question/minute stages and actual minutes date.
+- Add tests for same-day cap, next-day retry, process recreation, concurrent repository instances and exactly-once questions.
+
+### Phase C: exam save + subject segments
+- Commit exam parent/subjects and exam-save operation status transactionally.
+- Move subject/topic log rows and their operation stage into the same database.
+- Preserve pending exam payload until every downstream effect is complete.
+- Verify that an interrupted save resumes from the first incomplete stage.
+
+### Phase D: learning + attention + productivity
+- Move the learning outcome and attention counter effects into SQL tables before moving their dedupe records.
+- Move productivity session rows with their operation stage.
+- Keep independent feature migrations isolated and reversible.
+
+### Phase E: retention and compaction
+- Prefer a compact durable unique key/tombstone over deleting completed identities.
+- If compaction is necessary, prove an operation can no longer be replayed by any supported app version or pending outbox before removing payload/stage detail.
+- Retain minimal unique identity for as long as the associated business object can be retried or imported.
+- Benchmark large histories and indexed lookups. Avoid loading/parsing the full ledger for every write.
+
+## 8. Required acceptance tests
+
+- Existing install with all six legacy keys migrates without losing any ID.
+- Each migration step can be interrupted and rerun.
+- Malformed JSON or conflicting destination records preserve legacy data and block destructive writes.
+- Replaying a completed operation changes no business row.
+- Process death after each individual stage resumes from the first incomplete stage.
+- Daily-limit partial operation adds questions once and minutes on the later eligible date once.
+- Concurrent repository instances cannot both apply the same operation.
+- Subject log truncation and productivity history retention do not remove dedupe protection.
+- Exam save can resume after the exam SQL transaction but before journal stages finish.
+- Learning and attention effects cannot be committed twice.
+- Performance remains acceptable with a large historical operation set.
+- Existing backup/import behavior remains compatible and protected user data is unchanged.
+
+## 9. Out of scope
+
+- Ranking engine or calibration changes.
+- OBP behavior.
+- Net calculation.
+- TYT/AYT exam durations.
+- Dependency/toolchain upgrades.
+- KMP database consolidation.
+- Deleting user data or automatically clearing legacy SharedPreferences keys.
+- Declaring physical process-death or device acceptance complete based only on Robolectric tests.
+
+## 10. Release gate
+
+Do not merge a production cutover until:
+- All phases that are included in the release have their business effects and idempotency state in the same transaction boundary.
+- Upgrade tests cover an existing installation with populated legacy data.
+- Instrumented device tests cover app restart/process death and retry.
+- Rollback behavior is documented.
+- The user-facing data export/backup path is checked against the new storage.
