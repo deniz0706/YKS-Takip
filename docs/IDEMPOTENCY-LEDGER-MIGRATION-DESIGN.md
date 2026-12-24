@@ -232,6 +232,21 @@ The current backup tests do not yet prove the required full-archive behaviors:
 - `StudyBackupManagerTest` covers section parsing and validation, not full import/rollback behavior with a pending `StudyRepository` stage ledger.
 - No `FullBackupManagerTest` is present in the inspected test tree. In particular, there is no end-to-end test of export → prepareImport → merge, duplicate ZIP import, merge rollback, or import interruption.
 
+### Recommended restore conflict policy (proposal, not implemented)
+
+Use a **destination preflight rejection** for any in-flight study/exam timer operation, rather than trying to union or selectively preserve individual ledgers. Run this check at the very start of `FullBackupManager.merge()`, before `LegacyDataMigrator.ensureMigrationReadyForWrites()` and before any preference/DB write. If the destination has an active or unsaved timer, a pending productivity outbox, a pending daily-save operation, or a pending exam-save outbox, reject the import with a clear Turkish message asking the user to finish/retry/save the local session first, then retry the restore.
+
+At minimum, the preflight must treat the destination as busy if any of these are present:
+
+- `yks_exam_session_v1`: `pending_exam_save_v1` exists, even if its JSON is malformed. Presence is enough to avoid destroying/replaying an uncertain operation.
+- `yks_focus_session`: `save_operation_id` exists; `pending_productivity_segment_id` exists; `started_at` is positive; `accumulated` is positive; or an active `segment_id` exists. These cover an unfinished daily save, paused productivity outbox, and an active/paused-but-unsaved focus timer that the imported timer fields could overwrite or mismatch with local segment metadata.
+
+This is intentionally conservative: a configured but unused timer (duration/stopwatch preference only, zero elapsed, no started/segment/outbox keys) does not block restore. A source archive may still be created while the source device has in-flight work, but that in-flight outbox is not transferred; it remains on the source device and must be completed there. The archive transfers completed business data, not an in-flight transaction.
+
+Do not try to fix the conflict by independently unioning `sessions` and `applied_session_ids`: the visible productivity list is capped at 1,000 while the ID ledger is not, and the current data model does not retain a one-to-one mapping from every historical ID to a visible row. A naive union cannot prove the paired state. Rejecting a busy destination is the smallest safe import-contract change. If a future product requirement demands importing into a busy destination, design a separately scoped, restartable reconciliation transaction with explicit operation ownership and tests.
+
+Preflight rejection must be side-effect free: assert no preferences, SQL exam rows, study days, learning outcomes, or photo files change when it rejects. The check itself must not call repository constructors or methods that can flush/replay pending work. It should inspect the relevant destination SharedPreferences state read-only.
+
 Add the following concrete fixtures/assertions before any ledger-retirement or backup-contract change:
 
 | Scenario | Fixture | Required assertion |
