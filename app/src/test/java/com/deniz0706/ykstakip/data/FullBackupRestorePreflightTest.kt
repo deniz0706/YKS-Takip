@@ -132,12 +132,6 @@ class FullBackupRestorePreflightTest {
 
         val learningJson = """{"format":"yks-learning-archive","version":1,"outcomes":[],"questions":[]}"""
         try {
-            java.util.zip.ZipOutputStream(learningArchive.outputStream()).use { zip ->
-                zip.putNextEntry(java.util.zip.ZipEntry("learning.json"))
-                zip.write(learningJson.toByteArray(Charsets.UTF_8))
-                zip.closeEntry()
-            }
-
             val manifest = org.json.JSONObject().apply {
                 put("schema", "yks_takip_full_backup")
                 put("version", 3)
