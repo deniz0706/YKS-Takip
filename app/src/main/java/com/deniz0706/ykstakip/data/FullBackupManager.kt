@@ -271,7 +271,12 @@ object FullBackupManager {
         val app = context.applicationContext
         // Reject destination-local in-flight work before migration, repository construction,
         // snapshots, or any write. The archive intentionally does not carry replay outboxes.
-        FullBackupRestorePreflight.ensureNoPendingSessionOperations(app)
+        try {
+            FullBackupRestorePreflight.ensureNoPendingSessionOperations(app)
+        } catch (error: IOException) {
+            prepared.discard()
+            throw error
+        }
         LegacyDataMigrator.ensureMigrationReadyForWrites(app)
         val examRepository = SqlExamRepository.getInstance(app)
         val studyRepository = StudyRepository(app)
