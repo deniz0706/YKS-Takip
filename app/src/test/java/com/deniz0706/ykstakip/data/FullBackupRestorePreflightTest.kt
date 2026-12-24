@@ -130,8 +130,13 @@ class FullBackupRestorePreflightTest {
         val focusJson = FocusSessionBackupManager.exportJson(context)
         val examJson = ExamSessionBackupManager.exportJson(context)
 
-        LearningArchiveManager(context).exportTo(android.net.Uri.fromFile(learningArchive))
         try {
+            java.util.zip.ZipOutputStream(learningArchive.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("learning.json"))
+                zip.write("""{"format":"yks-learning-archive","version":1,"outcomes":[],"questions":[]}""".toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+
             val manifest = org.json.JSONObject().apply {
                 put("schema", "yks_takip_full_backup")
                 put("version", 3)
