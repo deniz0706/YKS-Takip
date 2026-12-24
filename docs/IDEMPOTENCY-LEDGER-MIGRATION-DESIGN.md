@@ -264,3 +264,8 @@ Add the following concrete fixtures/assertions before any ledger-retirement or b
 | Android platform restore | Populated app data with pending outboxes and all six ledgers, backed up/restored on supported API/OEM combinations | Compare paired business effects, pending payloads and dedupe IDs after restore; XML allow-list review alone is insufficient. |
 
 The full-archive import currently snapshots preference files for exception rollback, but this is not a process-death transaction: a crash between merge stages bypasses the catch/restore block. The release gate must either test/document this limitation and prohibit conflicting pending-state imports, or introduce a separate restartable import transaction design. Do not fold that broader import transaction redesign into the idempotency-ledger schema migration without a separately scoped decision.
+
+
+## Follow-up: Full ZIP restore conflict tracked separately
+
+The concrete destination-side pending-operation conflict in the selective, merge-only FullBackupManager ZIP is tracked as [#139](https://github.com/deniz0706/YKS-Takip/issues/139). That issue owns the read-only preflight at the start of `FullBackupManager.merge()` and real ZIP/no-write regression tests. Keep this design PR documentation-only: do not implement the restore guard or change application code here. The ledger migration must still account for backup/restore and downgrade replay sources before any retention or retirement policy is approved.
