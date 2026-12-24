@@ -45,6 +45,31 @@ The pending exam-save payload is stored separately as `pending_exam_save_v1`. It
 
 These are candidate lifecycle boundaries, not authorization to prune. The current code does not yet perform this coordinated retirement. In particular, exam completion is replayable by exam ID even when no pending outbox exists, so it needs a durable completion marker on the exam/business record or another explicit policy.
 
+### Backup, restore and downgrade findings (PR #121 source audit)
+
+There are two different backup systems, and they must not be conflated:
+
+1. **Android Auto Backup / device transfer:** the app manifest has `allowBackup=true`; both legacy `backup_rules.xml` and Android 12+ `data_extraction_rules.xml` exclude only `ai_secret_store.xml`. Thus app SharedPreferences (including the operation ledgers and pending outboxes) are eligible for platform backup/restore, alongside app database/files subject to Android's backup behavior. This preserves same-device app-state relationships when the platform restores a consistent app-data snapshot, but it is not a portable guarantee across every OEM/Android version or an explicit app-level transaction snapshot.
+2. **User-created FullBackupManager ZIP (schema v3):** it exports selected business data/configuration, not the complete SharedPreferences files. The import is merge-only and leaves many target-local keys untouched.
+
+Exact v3 coverage observed:
+- `yks_productivity_sessions` is in `FeaturePrefsBackupManager.PREFERENCE_FILES`; its whole allow-listed preference file is exported/imported, so `sessions` and `applied_session_ids` travel together in that feature section.
+- `yks_takip_study` exports only the `study_days` business rows through `StudyBackupManager`; `applied_session_operations` and pending import rollback snapshots are not in the ZIP. Restore merges study days and does not replace the local stage ledger.
+- `yks_learning_journal` exports learning outcomes/questions/photos through `LearningArchiveManager`; `applied_wrong_operations` is not in the ZIP.
+- `yks_exam_session_v1` exports exam type, duration, migration flag and splits only; it does not export `pending_exam_save_v1`, `completed_exam_save_ids_v1`, `attention_error_counts`, or `attention_applied_operations`.
+- `yks_focus_session` exports timer duration/accumulated/running-start/carry fields only; it does not export `save_operation_id`, `save_operation_date`, question/minute carry-stage fields, or the pending productivity segment payload.
+
+This means a user-created ZIP is **not a complete replay-state backup**. That is acceptable only if the product explicitly treats pending operations as device-local and ensures the exported business snapshot cannot be combined with a conflicting target-local pending operation. The current merge preserves target-local pending keys rather than replacing them, so tests must cover importing a ZIP while the target has pending focus/productivity/exam work. In particular, `FocusSessionBackupManager.importJson()` writes active timer fields without clearing target-local pending segment/save-operation fields; define and test the intended conflict behavior before changing this contract.
+
+The restore rollback snapshot in `FullBackupManager` captures several preference files including `yks_takip_study`, `yks_focus_session` and `yks_exam_session_v1`, but that is an in-memory rollback safety net for the import operation, not an exported backup of all keys. `LearningArchiveManager` owns its own learning/photo rollback.
+
+Required new tests before ledger retirement:
+- Export/restore a device with pending exam save, pending focus save, pending productivity segment and partial question/minute stage; document which are intentionally omitted from the ZIP and prove no loss or duplicate effect on either source or destination.
+- Import a ZIP into a destination that already has a pending local operation and active timer; verify no conflicting state is silently combined.
+- Confirm feature-data export/import keeps productivity rows and their applied IDs paired, including old v1/v2 ZIP compatibility.
+- Verify Android backup/restore behavior with a populated app-data snapshot on supported Android API levels; do not treat XML configuration alone as a physical restore test.
+- Verify app downgrade/upgrade behavior with pending outboxes and old app versions. Do not prune an ID merely because a user ZIP omits it.
+
 ## 3. Database selection
 
 The Android app has a SQLDelight 1.5.5 database, opened by `DatabaseHolder` as `yks_takip.db`, and its schema includes `study_days`. However, **the #121 timer/session write path does not currently use that table**:
