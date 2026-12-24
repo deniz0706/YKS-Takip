@@ -1,91 +1,98 @@
-# YKS Takip 4.0 — Mimari Dönüşüm Kaydı
+# YKS Takip 4.0 — Güncel Mimari Envanter
 
-> Durum: İlk envanter / keşif aşaması; 4.0 çalışma dalı. Bu belge bir teknoloji geçişini henüz başlatmaz; mevcut sistemi koruyarak kararları kanıtla vermek için başlangıç kaydıdır.
+> Son gözden geçirme: 24 Aralık 2026. Referans: `main` commit `e1c2b1e9294b222b3910b9756714e9afe60d290a`.
+>
+> Bu belge teknoloji seçimini kilitlemez ve yeniden yazım başlatmaz. Amaç, güncel kod tabanını doğru tarif etmek ve veri/iş mantığını koruyarak ilerlemek.
 
-## Değişmez ürün hedefleri
+## Değişmez ürün ve geçiş ilkeleri
 
-- Android ilk dağıtım hedefidir; iOS ilk günden mimari hedef olarak desteklenmelidir.
-- Web sürümü bu çalışmanın kapsamında değildir.
+- Android ilk dağıtım hedefidir; iOS mimari hedef olarak desteklenir. Web sürümü bu çalışmanın kapsamında değildir.
 - Uygulama ve kullanıcı arayüzü Türkçe kalır.
-- Mevcut kullanıcı verileri, fotoğraflar, sınav kayıtları, çalışma geçmişi, ayarlar ve yedekler kaybolamaz.
-- TYT/AYT hesapları, OBP davranışı ve sıralama motoru karakterizasyon testleri olmadan değiştirilemez.
-- Eski uygulama, yeni uygulama doğrulanana kadar çalışan referans ve geri dönüş noktası olarak kalır.
-- Teknoloji seçimi popülerliğe göre değil; iOS/Android kapsamı, UI kalitesi, performans, erişilebilirlik, bakım maliyeti, test edilebilirlik ve yayınlama gerçeklerine göre yapılır.
+- Mevcut sınav kayıtları, çalışma geçmişi, öğrenme kayıtları, fotoğraflar, ayarlar ve yedekler kaybolamaz.
+- TYT/AYT net hesabı, OBP davranışı, süre hesapları ve sıralama motoru karakterizasyon testleri ve açık onay olmadan değiştirilemez.
+- Eski uygulama, yeni sürüm doğrulanana kadar çalışan referans ve geri dönüş noktasıdır.
+- Bir branch'in CI başarısı, gerçek cihazda veri koruma veya imza uyumluluğu kanıtı değildir.
 
-## Main dalında ilk incelemede görülenler
+## Güncel modül ve teknoloji envanteri
 
-İncelenen referans: `main` — `93f7f044717d10b4c54014d6fbfc7a72bd9fbfeb`.
+| Modül | Mevcut sorumluluk / hedef |
+|---|---|
+| `:app` | Android uygulaması, mevcut ekranlar, Android yaşam döngüsü ve platforma özgü entegrasyonlar |
+| `:domain` | Kotlin Multiplatform domain modelleri, repository sözleşmeleri ve use-case katmanı; Android/JVM/iOS hedefleri |
+| `:core:domain` | Ortak sınav, net, analiz ve zaman hesaplama modelleri/kuralları; Android/JVM/iOS hedefleri |
+| `:core:database` | SQLDelight 2.4.1 tabanlı ortak veri katmanı; Android, JVM ve iOS sürücüleri |
+| `:composeApp` | Compose Multiplatform modülü; Android/JVM/iOS hedefleri ve ortak UI bileşenleri |
 
-### Mevcut yapı
+### Build araç zinciri (güncel main)
 
-- Tek Android Gradle modülü: `:app`.
-- Kotlin 2.0.21, Android Gradle Plugin 8.7.3, Java 17 hedefi.
-- Jetpack Compose ve klasik XML/ViewBinding/Fragment yapısı birlikte bulunuyor. Bu nedenle arayüz tamamen Compose'a geçmiş değil.
-- `compileSdk 35`, `minSdk 26`, `targetSdk 35`.
-- Android uygulaması şu an tek gerçek istemci platformu; mevcut Gradle projesinde iOS/Kotlin Multiplatform modülü yok.
-- CI, GitHub Actions üzerinden Android APK derlemesi yapıyor.
+- Kotlin Gradle plugin ailesi: 2.3.10 (Android, Multiplatform, Compose compiler ve Serialization).
+- Android Gradle Plugin: 8.10.1.
+- Android CI Gradle sürümü: 8.11.1; Java: 17.
+- Android SDK: compileSdk 35, targetSdk 35, minSdk 26.
+- Uygulama kimliği: `com.deniz0706.ykstakip` (değiştirilemez).
+- CI sürüm kimliği: `versionCode = 1000 + GITHUB_RUN_NUMBER`; sürüm adı 2.0 branch'i dışında `4.0.<run_number>`. Yerel sürüm adı `4.0-dev`.
 
-### Veri ve iş mantığı
+**Uyumluluk notu:** Kotlin 2.5.0 yükseltmesi mevcut Gradle 8.11.1 ile doğrudan uyumlu değildir; Kotlin 2.5.0 için minimum Gradle 8.14 gerekir. Bu yükseltme, Kotlin plugin ailesi ve AGP/KMP entegrasyonu birlikte planlanmadan yapılmamalıdır.
 
-- Sınav, çalışma ve öğrenme kayıtlarının önemli bölümü SharedPreferences içinde JSON olarak tutuluyor.
-- Veri erişimi `ExamRepository`, `StudyRepository`, `LearningRepository` gibi Android Context/SharedPreferences bağımlı sınıflara bağlı.
-- Öğrenme verileriyle ilişkili fotoğraflar uygulamanın özel dosya alanında saklanıyor.
-- Tam yedekleme/geri yükleme ve çeşitli eski veri biçimleri için migrasyonlar mevcut.
-- Room/SQLite tabanlı bir uygulama veritabanı bu incelemede görülmedi.
-- Bu nedenle SQL'e geçiş bir teknoloji etiketi eklemek değil; veri modeli, migrasyon, fotoğraf sahipliği, geri yükleme ve geriye uyumluluk işi olarak ele alınmalı.
+## Paylaşılan kodun gerçek kapsamı
 
-### Kritik alanlar
+- `:domain`, `:core:domain` ve `:core:database` için iOS hedefleri tanımlıdır.
+- `:composeApp` Android, JVM ve iOS framework hedeflerini tanımlar. Common UI kaynaklarında `YksTakipApp` ve `SharedExamTrendCard` bulunur.
+- Bu, tüm Android ekranlarının iOS'a taşındığı veya App Store'a dağıtılabilir bir iOS uygulamasının hazır olduğu anlamına gelmez. Native iOS uygulama kabuğu, uçtan uca özellik paritesi, gerçek iOS cihaz testi ve yayın süreci ayrıca doğrulanmalıdır.
+- Android ana ekran/navigation ve uygulama akışları hâlâ `:app` modülündedir. Ortak Compose modülü şu an tam uygulama yerine sınırlı bir paylaşılan UI dilimidir.
 
-- Sıralama tahmini ve resmî sıralama lookup kodu ayrı Kotlin dosyalarında ve birim testleriyle korunuyor. Yeni uygulamaya geçişte önce mevcut davranışı sabitleyen test vektörleri çıkarılmalı.
-- Odak/sınav zamanlayıcısı ortaklaştırılmış durumda; kayıt aritmetiği ve eski zamanlayıcı migrasyonu için testler var.
-- AI istemcisi şu anda Android uygulaması içinde NVIDIA uyumlu HTTP API'sine doğrudan istek gönderebiliyor. Kullanıcı API anahtarı Android Keystore destekli depoda saklanıyor. Ürünün kendi ortak API anahtarını APK'ya koymak güvenli değildir; ürün tarafından sağlanan AI erişimi için sunucu tarafı gateway gerekir.
-- AI, veri erişimi ve fotoğraf gönderimi yeni mimaride açık izin, veri minimizasyonu, kota ve sağlayıcıdan bağımsız adaptörlerle tasarlanmalı.
+## Veri katmanı ve migrasyon durumu
 
-## Teknoloji kararı: henüz kilitlenmedi
+- Ortak `:core:database` modülü SQLDelight 2.4.1 ve platform sürücülerini içerir.
+- Android `:app` modülünde eski SQLDelight 1.5.5 plugin/runtime bağımlılıkları da bulunur. İki veri katmanı sürümünü tek ve tamamlanmış bir migrasyon gibi sunmamak gerekir.
+- Android uygulamasında SharedPreferences/JSON kullanan eski ayar, öğrenme, plan, çalışma ve yedekleme akışları hâlâ vardır. Android'e özgü repository ve backup sınıfları `:app` içinde yaşamaya devam eder.
+- Öğrenme fotoğraflarının sahipliği ve eski JSON biçimleri migrasyon açısından kritik. Yeni veritabanının varlığı, tüm eski verilerin taşındığı veya tüm yedeklerin fotoğrafları kapsadığı anlamına gelmez.
+- Legacy verinin açılışta taşınması için PR #130 açık ve merge edilmemiştir. Bu nedenle güncel `main` için “legacy migrasyon tamamlandı” denemez.
+- Kullanıcı verisini bozuk JSON karşısında boş listeyle değiştirerek kaydetmek yasaktır. Okunamayan ham veri korunmalı, yazma açıkça başarısız olmalı ve tekrar deneme yolu bulunmalıdır.
 
-iOS hedefi nedeniyle çapraz platform seçenekleri gerçek bir teknik denemeyle karşılaştırılacak:
+## Kritik iş mantığı ve korunan alanlar
 
-1. **Flutter + Dart:** Tek UI kod tabanı ve Android/iOS tutarlılığı. Özel platform özellikleri için native köprüler gerekebilir.
-2. **Kotlin Multiplatform + Compose Multiplatform:** Kotlin/domain bilgisini yeniden kullanma ve Compose UI paylaşımı. Mevcut Android projesinin modülerleştirilmesi ve platform bağımlılıklarının ayrıştırılması gerekir.
-3. **Native ayrı istemciler:** Android ve iOS için ayrı UI; ortak backend ve mümkünse ortak sözleşmeler. En fazla platform özgürlüğü, daha yüksek geliştirme/ bakım maliyeti.
+- Ortak domain katmanında sınav, net, ders analitiği, çalışma günü ve zaman hesapları için KMP kaynakları vardır.
+- Android sıralama tahmincisi `:app` içindedir. Güncel main'de TYT ve SAY AYT tahmini bulunur; EA/SÖZ tahminleri PR #92'de deneysel olarak geliştirilmektedir ve henüz main'e alınmış, tarihsel profil verileriyle kalibre edilmiş özellik değildir.
+- OBP ve önceki yıl yerleşme etkisi korunmalıdır. Yeni katsayı veya sıralama modeli değişikliği, tarihsel resmî örneklerle düşük/orta/yüksek profil doğrulaması olmadan kalibre kabul edilmemelidir.
+- Sınav oturumu, günlük soru toplamı, ders süreleri, çalışma geçmişi ve yedekler arasında tutarlılık gerekir. PR #99/#121 ve bağlı veri bütünlüğü işleri henüz main'e merge edilmemiştir.
+- AI istemcisi Android uygulamasında platforma özgü servis olarak bulunur. Sağlayıcı anahtarı, kişisel veri gönderimi, açık rıza, kota ve iptal davranışı ayrı güvenlik/ürün işleri olarak ele alınmalıdır.
 
-Karar, küçük bir dikey dilim üzerinde şu ölçütlerle verilecek: gerçek ekran kalitesi, erişilebilirlik, grafik/animasyon, offline-first veri, bildirim/widget entegrasyonu, fotoğraf seçimi ve dosya yönetimi, performans, test ve CI, iOS derleme/yayınlama yolu. Sırf mevcut Kotlin emeği var diye KMP seçilmeyecek; sırf Flutter popüler diye de Flutter seçilmeyecek.
+## CI, imzalama ve yayın durumu
 
-## Güvenli dönüşüm planı
+- Android CI JVM/KMP testlerini, Android unit testlerini ve debug APK derlemesini çalıştırır. Ayrı workflow'larda iOS hedef derlemesi ve Android emulator instrumentation testleri de doğrulanır.
+- CI/emülatör başarısı fiziksel tablette install-over-update, mevcut verinin korunması, widget davranışı, cold-start veya process-death retry testinin yerine geçmez.
+- Güncel main'deki debug/preview imza parmak izi, cihazda kurulu APK'nın sertifikasını kanıtlamaz. Kurulu APK'nın sertifikası ayrıca doğrulanmadan debug APK mevcut uygulamanın üzerine yüklenmemelidir.
+- Production imzalı AAB workflow'u PR #134'te açık taslak olarak bulunur; merge, mevcut Play upload keystore doğrulaması, güvenli Actions secret kurulumu ve gerçek AAB/Play Console kontrolü tamamlanmış değildir.
+- Kullanıcının mevcut uygulaması kaldırılmamalı, uygulama verisi temizlenmemeli ve imza uyumluluğu bilinmeyen APK ile üzerine kurulum denenmemelidir.
 
-1. **Envanter:** Main, tüm mevcut branch'ler, PR/commit geçmişi, özellikler, veri anahtarları, fotoğraf dosyaları, migrasyonlar, testler ve CI.
-2. **Karakterizasyon:** Mevcut sıralama, net, OBP, süre, istatistik ve yedekleme davranışları için sabit test vektörleri ve örnek veri setleri.
-3. **Platform spike:** Flutter ve Kotlin Multiplatform/Compose Multiplatform için aynı küçük ekran + veri akışı prototipi; iOS build yolu doğrulanmadan platform kararı yok.
-4. **Hedef mimari:** UI, domain/use-case, repository arayüzleri, yerel veri, senkronizasyon ve platform adaptörlerini ayır.
-5. **Veri migrasyonu:** Mevcut JSON/SharedPreferences ve fotoğraf dosyalarından yeni şemaya kontrollü, tekrar çalıştırılabilir, doğrulamalı ve geri alınabilir aktarım.
-6. **Dikey dilimlerle taşıma:** Önce bir özellik uçtan uca taşınır; eski ve yeni sonuçlar karşılaştırılır. Sonra diğer özellikler.
-7. **Parite ve yayın:** Özellik eşitliği, cihaz testleri, Android dağıtımı ve iOS için macOS/Xcode + Apple Developer gereksinimleri tamamlanmadan eski uygulama emekliye ayrılmaz.
+## Teknoloji kararı ve güvenli dönüşüm planı
 
-## İlk keşif bulguları ve açık işler
+Teknoloji seçimi Flutter, Kotlin Multiplatform/Compose Multiplatform veya native ayrı istemciler arasında yalnızca küçük ama gerçek bir dikey dilimle karşılaştırılmalıdır. Mevcut KMP modülleri var diye tüm uygulamanın KMP'ye taşındığı varsayılmamalıdır.
 
-- [x] Main dalı ve mevcut proje ağacı ilk kez incelendi.
-- [x] Son main commit ve Android CI durumu kontrol edildi.
-- [x] Tek modüllü Android/Compose + XML karma yapı belirlendi.
-- [x] JSON/SharedPreferences veri depolaması ve AI istemcisinin mevcut konumu örnek dosyalardan doğrulandı.
-- [ ] Tüm dosya/özellik envanterini tamamla.
-- [ ] Branch'lerde main'e girmemiş değerli özellikleri ve çakışmaları belirle.
-- [ ] Tüm SharedPreferences dosya adları/anahtarları ve JSON şemalarını çıkar.
-- [ ] Yedekleme kapsamını fotoğraf dosyaları ve migrasyonlarla birlikte doğrula.
-- [ ] Sıralama motoru için sabit giriş/çıkış karakterizasyon seti oluştur.
-- [ ] Flutter ve KMP/Compose Multiplatform prototiplerini aynı kabul ölçütleriyle karşılaştır.
-- [ ] Teknoloji kararını kanıtlarla ADR olarak kaydet.
+1. **Envanter:** Modüller, ekranlar, repository'ler, preference anahtarları, JSON şemaları, SQLDelight şemaları, fotoğraf dosyaları, yedekler ve CI.
+2. **Karakterizasyon:** Net, OBP, süre, sıralama, günlük soru sayısı ve veri migrasyonu için sabit test vektörleri.
+3. **Platform spike:** Aynı ekran/veri akışını Android ve gerçek iOS build hedefinde doğrula; iOS uygulama kabuğu ve dağıtım yolunu ayrıca kanıtla.
+4. **Veri geçişi:** JSON/SharedPreferences, eski SQLDelight ve fotoğraf dosyalarından yeni şemaya tekrar çalıştırılabilir, doğrulamalı ve hata halinde veri koruyan migrasyon.
+5. **Dikey dilimler:** Her özelliği uçtan uca taşı; eski ve yeni çıktıları karşılaştır; fiziksel cihazda test et.
+6. **Yayın:** İmza, sürüm numarası, yedekleme/geri yükleme ve mağaza kontrolleri doğrulanmadan eski uygulamayı emekliye ayırma.
 
-## Güvenlik notları
+## Açık envanter işleri
 
-- API anahtarları, imzalama anahtarları, keystore dosyaları ve kişisel kullanıcı yedekleri repoya eklenmez.
-- Bu branch yalnızca mimari dokümantasyon ve keşif kayıtları içerir; çalışan uygulama kodu değiştirilmez.
-- Main dalı ve mevcut APK, yeni sürüm doğrulanana kadar korunur.
+- [x] Güncel Gradle modülleri ve plugin sürümleri doğrulandı.
+- [x] KMP/iOS target tanımları ile ortak Compose kaynakları doğrulandı.
+- [x] Yeni SQLDelight 2.4.1 katmanı ile Android'deki eski 1.5.5 bağımlılıkları ayrıştırıldı.
+- [x] CI Gradle 8.11.1 ve Kotlin 2.5.0 minimum Gradle 8.14 uyumluluk engeli kaydedildi.
+- [ ] Tüm SharedPreferences dosya adlarını/anahtarlarını ve JSON şemalarını çıkar.
+- [ ] Her veri türü için yedekleme kapsamını, fotoğraf sahipliğini ve geri yükleme davranışını doğrula.
+- [ ] Legacy JSON → SQLDelight migrasyonunu fiziksel cihazda ve process-death senaryosunda doğrula.
+- [ ] Android ekranlarının ortak Compose/iOS paritesini ekran bazında ölç.
+- [ ] iOS native app kabuğu, gerçek cihaz testi ve dağıtım gereksinimlerini kanıtla.
+- [ ] Sıralama motoru için tarihsel resmî giriş/çıkış karakterizasyon setini tamamla.
+- [ ] Teknoloji kararını karşılaştırmalı prototip ve ADR ile kaydet.
 
+## Güvenlik ve veri koruma notları
 
-## 4.0 yayın kimliği ve güncelleme uyumluluğu
-
-- `applicationId` sabit kalır: `com.deniz0706.ykstakip`. Bu değer değiştirilirse Android bunu mevcut uygulamanın güncellemesi olarak tanımaz.
-- CI `versionCode` değeri `GITHUB_RUN_NUMBER + 1000` olarak üretilir; aynı Build APK workflow'unda her çalıştırmada artar. Yerel derlemelerde başlangıç değeri 1000'dir.
-- `versionName` CI'da `4.0.<run_number>`, yerel derlemede `4.0-dev` olur.
-- Preview APK'ları aynı sabit debug keystore ile imzalanmalıdır. Workflow SHA-256 sertifikasını `de8b0df1be51947b5c0afe7a19a5bfe4e8bfc5f3cf923f4cb4c493e423ab3f69` olarak doğrular; cache anahtarı değiştirilmemelidir.
-- Kurulu APK'nın sertifika izi bu değerle eşleşmeden cihazdaki mevcut kurulumun üzerine güncelleme garantisi verilmez. İmza uyuşmazlığında kaldırma/yeniden kurma önerilmez; önce mevcut veriler güvenli biçimde yedeklenmelidir.
+- API anahtarları, imzalama anahtarları, keystore dosyaları ve kişisel yedekler repoya eklenmez.
+- Protected ranking/OBP/net/time logic, eski veri uyumluluğu ve kullanıcı kayıtları açık onay olmadan değiştirilmez.
+- Bu envanter dokümanı uygulama kodunu veya kullanıcı verisini değiştirmez.
