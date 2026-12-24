@@ -173,6 +173,10 @@ object FullBackupManager {
 
     fun prepareImport(context: Context, source: Uri): PreparedImport {
         val app = context.applicationContext
+        // Check before constructing LearningArchiveManager, whose repository setup
+        // may run legacy migrations. merge() repeats the check for state changes
+        // that occur after the archive has been prepared.
+        FullBackupRestorePreflight.ensureNoPendingSessionOperations(app)
         val stage = File(app.cacheDir, "full-backup-import-${UUID.randomUUID()}")
         if (!stage.mkdirs()) throw IOException("Geçici yedek klasörü açılamadı.")
         try {
