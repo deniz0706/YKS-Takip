@@ -11,6 +11,17 @@ val appVersionFamily = if (ciBranchName == "2.0") "2.0" else "4.0"
 val appVersionCode = 1000 + (ciRunNumber ?: 0)
 val appVersionName = ciRunNumber?.let { "$appVersionFamily.$it" } ?: "4.0-dev"
 
+val releaseKeystorePath = System.getenv("YKS_RELEASE_KEYSTORE")
+val releaseStorePassword = System.getenv("YKS_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("YKS_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("YKS_RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseKeystorePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.deniz0706.ykstakip"
     compileSdk = 35
@@ -34,11 +45,22 @@ android {
                 keyPassword = "android"
             }
         }
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = file(requireNotNull(releaseKeystorePath))
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
