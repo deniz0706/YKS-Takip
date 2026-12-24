@@ -302,6 +302,58 @@ class LearningRepository(context: Context) {
             nextReviewDate = LocalDate.now().plusDays(1).toString(), reviewLevel = 0
         ) }
     }
+
+    /** Idempotent wrong-outcome update used by replayable exam-save operations. */
+    fun markWrong(id: String, operationId: String): Boolean =
+        synchronized(WRONG_OPERATION_LOCK) { markWrongOperationLocked(id, operationId) }
+
+    private fun markWrongOperationLocked(id: String, operationId: String): Boolean {
+        require(id.isNotBlank() && operationId.isNotBlank())
+        // Validate the source before calling outcomes(), whose legacy read
+        // behavior intentionally falls back to the seeded catalog.
+        try {
+            val raw = prefs.getString("outcomes", "[]") ?: "[]"
+            val array = JSONArray(raw)
+            for (index in 0 until array.length()) {
+                LearningOutcome.fromJson(array.getJSONObject(index))
+            }
+        } catch (_: Exception) {
+            return false
+        }
+        val key = "$operationId:$id"
+        val applied = try {
+            val array = JSONArray(prefs.getString("applied_wrong_operations", "[]") ?: "[]")
+            (0 until array.length()).map { array.getString(it) }.toMutableSet()
+        } catch (_: Exception) {
+            return false
+        }
+        if (key in applied) return true
+        val current = outcomes()
+        val existing = current.firstOrNull { it.id == id } ?: return true
+        val updated = existing.copy(
+            completed = false,
+            completedDate = "",
+            wrongCount = existing.wrongCount + 1,
+            reviewRequested = false,
+            nextReviewDate = LocalDate.now().plusDays(1).toString(),
+            reviewLevel = 0
+        )
+        val next = current.map { if (it.id == id) updated else it }
+        applied.add(key)
+        val defaults = LearningSeed.starter.associateBy { it.id }
+        val changed = next.filter { defaults[it.id] != it }
+        val saved = prefs.edit()
+            .putString("outcomes", JSONArray(changed.map { it.toJson() }).toString())
+            .putString("applied_wrong_operations", JSONArray().apply {
+                applied.forEach { put(it) }
+            }.toString())
+            .commit()
+        // The durable outcome + operation ledger commit is authoritative.
+        // Reminder scheduling is best-effort and must not turn a committed
+        // idempotent write into an apparent failure (or trigger a duplicate retry).
+        if (saved) runCatching { ReviewReminderScheduler.schedule(app, updated) }
+        return saved
+    }
     fun requestReview(id: String) {
         updateOutcome(id) { it.copy(reviewRequested = true, nextReviewDate = LocalDate.now().toString()) }
     }
@@ -449,6 +501,7 @@ class LearningRepository(context: Context) {
             .forEach { photo(it).delete() }
     }
     companion object {
+        private val WRONG_OPERATION_LOCK = Any()
         @Volatile private var instance: LearningRepository? = null
 
         /** Reuse the migrated repository across screens; create it on Dispatchers.IO. */
