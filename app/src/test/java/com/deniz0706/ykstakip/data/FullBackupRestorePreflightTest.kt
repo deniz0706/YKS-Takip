@@ -123,14 +123,14 @@ class FullBackupRestorePreflightTest {
         // Build source-side feature data first. These values would overwrite the
         // destination's sessions and applied IDs if merge were allowed to proceed.
         productivityPrefs.edit()
-            .putString("sessions", """[{"id":"source-session"}]""")
-            .putString("applied_session_ids", """["source-session"]""")
+            .putString("sessions", "[{"id":"source-session"}]")
+            .putString("applied_session_ids", "["source-session"]")
             .commit()
         val featureData = FeaturePrefsBackupManager.exportJson(context)
         val focusJson = FocusSessionBackupManager.exportJson(context)
         val examJson = ExamSessionBackupManager.exportJson(context)
 
-        val learningJson = """{"format":"yks-learning-archive","version":1,"outcomes":[],"questions":[]}"""
+        LearningArchiveManager(context).exportTo(android.net.Uri.fromFile(learningArchive))
         try {
             val manifest = org.json.JSONObject().apply {
                 put("schema", "yks_takip_full_backup")
@@ -163,8 +163,8 @@ class FullBackupRestorePreflightTest {
 
             // Destination-side values differ from the archive and include an outbox.
             productivityPrefs.edit()
-                .putString("sessions", """[{"id":"destination-session"}]""")
-                .putString("applied_session_ids", """["destination-session"]""")
+                .putString("sessions", "[{"id":"destination-session"}]")
+                .putString("applied_session_ids", "["destination-session"]")
                 .commit()
             focusPrefs.edit()
                 .putString("pending_productivity_segment_id", "destination-pending-id")
@@ -210,8 +210,8 @@ class FullBackupRestorePreflightTest {
             val photosAfter = photosDir.walkTopDown().filter { it.isFile }
                 .associate { it.relativeTo(photosDir).path to it.readBytes().toList() }
             assertEquals(photosBefore, photosAfter)
-            assertEquals("""[{"id":"destination-session"}]""", productivityPrefs.getString("sessions", null))
-            assertEquals("""["destination-session"]""", productivityPrefs.getString("applied_session_ids", null))
+            assertEquals("[{"id":"destination-session"}]", productivityPrefs.getString("sessions", null))
+            assertEquals("["destination-session"]", productivityPrefs.getString("applied_session_ids", null))
         } finally {
             archive.delete()
             learningArchive.delete()
