@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlinx.coroutines.flow.first
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -115,8 +116,8 @@ class FullBackupRestorePreflightTest {
 
     @Test
     fun fullZipMergeRejectsDestinationPendingProductivityOutboxBeforeAnyBusinessWrite() {
-        val archive = java.io.File(context.cacheDir, "restore-preflight-\${System.nanoTime()}.zip")
-        val learningArchive = java.io.File(context.cacheDir, "restore-learning-\${System.nanoTime()}.zip")
+        val archive = java.io.File(context.cacheDir, "restore-preflight.zip")
+        val learningArchive = java.io.File(context.cacheDir, "restore-learning.zip")
         val productivityPrefs = context.getSharedPreferences("yks_productivity_sessions", Context.MODE_PRIVATE)
 
         // Build source-side feature data first. These values would overwrite the
@@ -162,6 +163,10 @@ class FullBackupRestorePreflightTest {
                 entry("learning.zip", learningArchive.readBytes())
             }
 
+            // Prepare the archive while the destination is idle. A pending operation
+            // created after preparation must still be caught by merge()'s second guard.
+            val prepared = FullBackupManager.prepareImport(context, android.net.Uri.fromFile(archive))
+
             // Destination-side values differ from the archive and include an outbox.
             productivityPrefs.edit()
                 .putString("sessions", """[{"id":"destination-session"}]""")
@@ -193,7 +198,6 @@ class FullBackupRestorePreflightTest {
             val photosBefore = photosDir.walkTopDown().filter { it.isFile }
                 .associate { it.relativeTo(photosDir).path to it.readBytes().toList() }
 
-            val prepared = FullBackupManager.prepareImport(context, android.net.Uri.fromFile(archive))
             val error = org.junit.Assert.assertThrows(java.io.IOException::class.java) {
                 FullBackupManager.merge(context, prepared)
             }
