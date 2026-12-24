@@ -228,4 +228,120 @@ class FullBackupRestorePreflightTest {
         }
     }
 
+    @Test
+    fun fullZipPrepareRejectsPendingExamSaveWithoutChangingDestination() {
+        assertFullZipPrepareRejectionWithoutWrites {
+            examPrefs.edit().putString("pending_exam_save_v1", "pending-exam").commit()
+        }
+    }
+
+    @Test
+    fun fullZipPrepareRejectsActiveFocusSegmentWithoutChangingDestination() {
+        assertFullZipPrepareRejectionWithoutWrites {
+            focusPrefs.edit()
+                .putString("segment_id", "active-segment")
+                .putString("segment_date", "2026-12-24")
+                .putLong("started_at", 1234L)
+                .commit()
+        }
+    }
+
+    private fun assertFullZipPrepareRejectionWithoutWrites(configurePending: () -> Unit) {
+        val archive = createMinimalFullBackupV3Archive()
+        try {
+            configurePending()
+            val preferenceNames = (
+                listOf(
+                    "yks_takip_prefs", "yks_takip_study", "yks_takip_study_plan",
+                    "yks_focus_session", "yks_exam_session_v1",
+                    "ai_coach_long_term_memory", "yks_learning_journal"
+                ) + FeaturePrefsBackupManager.PREFERENCE_FILES
+            ).distinct()
+            val preferencesBefore = preferenceNames.associateWith { name ->
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).all.toMap()
+            }
+            val studyDaysBefore = StudyRepository(context).getAll()
+            val examsBefore = kotlinx.coroutines.runBlocking {
+                com.deniz0706.ykstakip.data.repository.SqlExamRepository
+                    .getInstance(context).getAllExams().first()
+            }
+            val photosDir = java.io.File(context.filesDir, "review_photos")
+            val photosBefore = photosDir.walkTopDown().filter { it.isFile }
+                .associate { it.relativeTo(photosDir).path to it.readBytes().toList() }
+
+            val error = assertThrows(IOException::class.java) {
+                FullBackupManager.prepareImport(context, android.net.Uri.fromFile(archive))
+            }
+            assertTrue(error.message.orEmpty().contains("oturumu"))
+
+            val preferencesAfter = preferenceNames.associateWith { name ->
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).all.toMap()
+            }
+            assertEquals(preferencesBefore, preferencesAfter)
+            assertEquals(studyDaysBefore, StudyRepository(context).getAll())
+            val examsAfter = kotlinx.coroutines.runBlocking {
+                com.deniz0706.ykstakip.data.repository.SqlExamRepository
+                    .getInstance(context).getAllExams().first()
+            }
+            assertEquals(examsBefore, examsAfter)
+            val photosAfter = photosDir.walkTopDown().filter { it.isFile }
+                .associate { it.relativeTo(photosDir).path to it.readBytes().toList() }
+            assertEquals(photosBefore, photosAfter)
+        } finally {
+            archive.delete()
+        }
+    }
+
+    private fun createMinimalFullBackupV3Archive(): java.io.File {
+        val archive = java.io.File(
+            context.cacheDir,
+            "restore-preflight-${java.util.UUID.randomUUID()}.zip"
+        )
+        val learningArchive = java.io.File(
+            context.cacheDir,
+            "restore-learning-${java.util.UUID.randomUUID()}.zip"
+        )
+        try {
+            java.util.zip.ZipOutputStream(learningArchive.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("learning.json"))
+                zip.write(
+                    """{"format":"yks-learning-archive","version":1,"outcomes":[],"questions":[]}"""
+                        .toByteArray(Charsets.UTF_8)
+                )
+                zip.closeEntry()
+            }
+            val manifest = org.json.JSONObject().apply {
+                put("schema", "yks_takip_full_backup")
+                put("version", 3)
+                put("examCount", 0)
+                put("studyDayCount", 0)
+                put("learningOutcomeCount", 0)
+                put("learningQuestionCount", 0)
+                put("photoCount", 0)
+            }.toString()
+            java.util.zip.ZipOutputStream(archive.outputStream()).use { zip ->
+                fun entry(name: String, value: String) {
+                    zip.putNextEntry(java.util.zip.ZipEntry(name))
+                    zip.write(value.toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+                }
+                entry("manifest.json", manifest)
+                entry("exams.json", "[]")
+                entry("study.json", StudyBackupManager.exportJson(emptyList()))
+                entry("focus_session.json", FocusSessionBackupManager.exportJson(context))
+                entry("exam_session.json", ExamSessionBackupManager.exportJson(context))
+                entry("feature_data.json", FeaturePrefsBackupManager.exportJson(context))
+                zip.putNextEntry(java.util.zip.ZipEntry("learning.zip"))
+                zip.write(learningArchive.readBytes())
+                zip.closeEntry()
+            }
+            return archive
+        } catch (e: Exception) {
+            archive.delete()
+            throw e
+        } finally {
+            learningArchive.delete()
+        }
+    }
+
 }
