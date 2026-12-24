@@ -142,9 +142,11 @@ Migration must be idempotent: rerunning any step after process death must not du
 - Keep independent feature migrations isolated and reversible.
 
 ### Phase E: retention and compaction
-- Prefer a compact durable unique key/tombstone over deleting completed identities.
-- If compaction is necessary, prove an operation can no longer be replayed by any supported app version or pending outbox before removing payload/stage detail.
-- Retain minimal unique identity for as long as the associated business object can be retried or imported.
+- **A SQL table or a compact tombstone per operation is still unbounded** if one identity is retained for every operation forever. Database migration alone does not satisfy the bounded-storage goal.
+- The current code does not establish a maximum replay age for all six operation types. Do not invent a TTL or prune by count/date.
+- For each operation type, prove whether its identity can be represented by an existing durable business key (for example, a stable exam identity) without allowing replay to reapply a side effect. If not, retain the dedupe identity until a separately reviewed replay-horizon policy exists.
+- Any TTL/compaction proposal must cover pending outboxes, old backups/imports, app downgrade/rollback, and supported old app versions. If any of those can replay an old operation, its identity cannot expire.
+- Until those proofs exist, report storage as queryable but not bounded, and keep #137 open.
 - Benchmark large histories and indexed lookups. Avoid loading/parsing the full ledger for every write.
 
 ## 8. Required acceptance tests
