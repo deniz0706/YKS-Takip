@@ -135,15 +135,19 @@ class FocusSessionRepository(context: Context) {
         if (minutes > MAX_MINUTES) return SaveResult.DailyLimit
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val previous = studyRepository.get(date)
+        if (studyRepository.hasUnreadableLegacyData()) return SaveResult.JournalError
         val merged = StudyTimeAddition.add(previous, date, minutes) ?: return SaveResult.DailyLimit
-        studyRepository.save(merged)
-        return SaveResult.Saved(minutes, 0)
+        return runCatching {
+            studyRepository.save(merged)
+            SaveResult.Saved(minutes, 0)
+        }.getOrElse { SaveResult.JournalError }
     }
 
     sealed class SaveResult {
         data class Saved(val loggedMinutes: Int, val carriedSeconds: Int) : SaveResult()
         object NoTime : SaveResult()
         object DailyLimit : SaveResult()
+        object JournalError : SaveResult()
     }
 
     /**
@@ -152,31 +156,51 @@ class FocusSessionRepository(context: Context) {
      * the next session saved on the SAME day rather than rounded away or inflated.
      * A successful save clears the session; failed saves leave its time intact.
      */
-    fun saveToToday(): SaveResult {
+    fun saveToToday(questionCount: Int = 0): SaveResult {
         val session = pause()
-        if (session.elapsedMs <= 0L) return SaveResult.NoTime
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val previous = studyRepository.get(date) ?: StudyDay(date, 0, 0)
+        if (studyRepository.hasUnreadableLegacyData()) return SaveResult.JournalError
+
+        val questions = questionCount.coerceAtLeast(0)
+        if (session.elapsedMs <= 0L) {
+            if (questions == 0) return SaveResult.NoTime
+            return runCatching {
+                studyRepository.save(previous.copy(questionCount = previous.questionCount + questions))
+                SaveResult.Saved(0, 0)
+            }.getOrElse { SaveResult.JournalError }
+        }
+
         val remainder = if (prefs.getString("carry_date", null) == date) {
             prefs.getLong("carry_ms", 0L).coerceIn(0L, 59_999L)
         } else 0L
         val breakdown = FocusSessionSaveMath.split(session.elapsedMs, remainder)
         val wholeMinutes = breakdown.loggedMinutes
         val remainingMs = breakdown.remainingMs
-        val previous = studyRepository.get(date) ?: StudyDay(date, 0, 0)
         if (!FocusSessionSaveMath.fitsDailyLimit(previous.studyMinutes, wholeMinutes)) {
+            if (questions > 0) {
+                val questionsSaved = runCatching {
+                    studyRepository.save(previous.copy(questionCount = previous.questionCount + questions))
+                }.isSuccess
+                if (!questionsSaved) return SaveResult.JournalError
+            }
             return SaveResult.DailyLimit
         }
-        if (wholeMinutes > 0) {
-            studyRepository.save(previous.copy(
-                studyMinutes = previous.studyMinutes + wholeMinutes
-            ))
-        }
-        prefs.edit()
-            .putString("carry_date", date)
-            .putLong("carry_ms", remainingMs)
-            .putLong("accumulated", 0L)
-            .remove("started_at")
-            .apply()
-        return SaveResult.Saved(wholeMinutes, (remainingMs / 1000L).toInt())
+
+        return runCatching {
+            if (wholeMinutes > 0 || questions > 0) {
+                studyRepository.save(previous.copy(
+                    questionCount = previous.questionCount + questions,
+                    studyMinutes = previous.studyMinutes + wholeMinutes
+                ))
+            }
+            prefs.edit()
+                .putString("carry_date", date)
+                .putLong("carry_ms", remainingMs)
+                .putLong("accumulated", 0L)
+                .remove("started_at")
+                .apply()
+            SaveResult.Saved(wholeMinutes, (remainingMs / 1000L).toInt())
+        }.getOrElse { SaveResult.JournalError }
     }
 }

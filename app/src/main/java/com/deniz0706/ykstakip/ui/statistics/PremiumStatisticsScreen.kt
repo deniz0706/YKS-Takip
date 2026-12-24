@@ -181,7 +181,7 @@ fun PremiumStatisticsScreen(
 
         item {
             PremiumIntelligenceCard(
-                exams = fullExams,
+                exams = exams,
                 window = selectedWindow
             )
         }

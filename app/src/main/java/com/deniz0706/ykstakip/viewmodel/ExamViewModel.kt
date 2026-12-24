@@ -27,10 +27,8 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
         _exams.value = repository.getAllExams().first()
     }
 
-    fun deleteExam(id: Long) {
-        viewModelScope.launch {
-            repository.deleteExam(id)
-        }
+    suspend fun deleteExam(id: Long) {
+        repository.deleteExam(id)
     }
 
     fun refresh() {
