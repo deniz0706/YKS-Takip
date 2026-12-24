@@ -112,4 +112,112 @@ class FullBackupRestorePreflightTest {
         assertTrue(examPrefs.all.isEmpty())
         assertTrue(focusPrefs.all.isEmpty())
     }
+
+    @Test
+    fun fullZipMergeRejectsDestinationPendingProductivityOutboxBeforeAnyBusinessWrite() {
+        val archive = java.io.File(context.cacheDir, "restore-preflight-\${System.nanoTime()}.zip")
+        val learningArchive = java.io.File(context.cacheDir, "restore-learning-\${System.nanoTime()}.zip")
+        val productivityPrefs = context.getSharedPreferences("yks_productivity_sessions", Context.MODE_PRIVATE)
+
+        // Build source-side feature data first. These values would overwrite the
+        // destination's sessions and applied IDs if merge were allowed to proceed.
+        productivityPrefs.edit()
+            .putString("sessions", """[{"id":"source-session"}]""")
+            .putString("applied_session_ids", """["source-session"]""")
+            .commit()
+        val featureData = FeaturePrefsBackupManager.exportJson(context)
+        val focusJson = FocusSessionBackupManager.exportJson(context)
+        val examJson = ExamSessionBackupManager.exportJson(context)
+
+        val learningJson = """{"format":"yks-learning-archive","version":1,"outcomes":[],"questions":[]}"""
+        try {
+            java.util.zip.ZipOutputStream(learningArchive.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("learning.json"))
+                zip.write(learningJson.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+
+            val manifest = org.json.JSONObject().apply {
+                put("schema", "yks_takip_full_backup")
+                put("version", 3)
+                put("examCount", 0)
+                put("studyDayCount", 0)
+                put("learningOutcomeCount", 0)
+                put("learningQuestionCount", 0)
+                put("photoCount", 0)
+            }.toString()
+            java.util.zip.ZipOutputStream(archive.outputStream()).use { zip ->
+                fun entry(name: String, bytes: ByteArray) {
+                    zip.putNextEntry(java.util.zip.ZipEntry(name))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
+                fun entry(name: String, value: String) = entry(name, value.toByteArray(Charsets.UTF_8))
+                entry("manifest.json", manifest)
+                entry("exams.json", "[]")
+                entry("study.json", StudyBackupManager.exportJson(emptyList()))
+                entry("focus_session.json", focusJson)
+                entry("exam_session.json", examJson)
+                entry("feature_data.json", featureData)
+                entry("learning.zip", learningArchive.readBytes())
+            }
+
+            // Destination-side values differ from the archive and include an outbox.
+            productivityPrefs.edit()
+                .putString("sessions", """[{"id":"destination-session"}]""")
+                .putString("applied_session_ids", """["destination-session"]""")
+                .commit()
+            focusPrefs.edit()
+                .putString("pending_productivity_segment_id", "destination-pending-id")
+                .putLong("pending_productivity_started_at", 1234L)
+                .putLong("pending_productivity_duration", 60_000L)
+                .putInt("pending_productivity_questions", 7)
+                .commit()
+
+            val preferenceNames = (
+                listOf(
+                    "yks_takip_prefs", "yks_takip_study", "yks_takip_study_plan",
+                    "yks_focus_session", "yks_exam_session_v1",
+                    "ai_coach_long_term_memory", "yks_learning_journal"
+                ) + FeaturePrefsBackupManager.PREFERENCE_FILES
+            ).distinct()
+            val preferencesBefore = preferenceNames.associateWith { name ->
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).all.toMap()
+            }
+            val studyDaysBefore = StudyRepository(context).getAll()
+            val examsBefore = kotlinx.coroutines.runBlocking {
+                com.deniz0706.ykstakip.data.repository.SqlExamRepository
+                    .getInstance(context).getAllExams().first()
+            }
+            val photosDir = java.io.File(context.filesDir, "review_photos")
+            val photosBefore = photosDir.walkTopDown().filter { it.isFile }
+                .associate { it.relativeTo(photosDir).path to it.readBytes().toList() }
+
+            val prepared = FullBackupManager.prepareImport(context, android.net.Uri.fromFile(archive))
+            val error = org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+                FullBackupManager.merge(context, prepared)
+            }
+            assertTrue(error.message.orEmpty().contains("oturumu"))
+
+            val preferencesAfter = preferenceNames.associateWith { name ->
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).all.toMap()
+            }
+            assertEquals(preferencesBefore, preferencesAfter)
+            assertEquals(studyDaysBefore, StudyRepository(context).getAll())
+            val examsAfter = kotlinx.coroutines.runBlocking {
+                com.deniz0706.ykstakip.data.repository.SqlExamRepository
+                    .getInstance(context).getAllExams().first()
+            }
+            assertEquals(examsBefore, examsAfter)
+            val photosAfter = photosDir.walkTopDown().filter { it.isFile }
+                .associate { it.relativeTo(photosDir).path to it.readBytes().toList() }
+            assertEquals(photosBefore, photosAfter)
+            assertEquals("""[{"id":"destination-session"}]""", productivityPrefs.getString("sessions", null))
+            assertEquals("""["destination-session"]""", productivityPrefs.getString("applied_session_ids", null))
+        } finally {
+            archive.delete()
+            learningArchive.delete()
+        }
+    }
+
 }
