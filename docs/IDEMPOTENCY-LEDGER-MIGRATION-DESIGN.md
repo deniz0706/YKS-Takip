@@ -59,7 +59,7 @@ Exact v3 coverage observed:
 - `yks_exam_session_v1` exports exam type, duration, migration flag and splits only; it does not export `pending_exam_save_v1`, `completed_exam_save_ids_v1`, `attention_error_counts`, or `attention_applied_operations`.
 - `yks_focus_session` exports timer duration/accumulated/running-start/carry fields only; it does not export `save_operation_id`, `save_operation_date`, question/minute carry-stage fields, or the pending productivity segment payload.
 
-This means a user-created ZIP is **not a complete replay-state backup**. That is acceptable only if the product explicitly treats pending operations as device-local and ensures the exported business snapshot cannot be combined with a conflicting target-local pending operation. The current merge preserves target-local pending keys rather than replacing them, so tests must cover importing a ZIP while the target has pending focus/productivity/exam work. In particular, `FocusSessionBackupManager.importJson()` writes active timer fields without clearing target-local pending segment/save-operation fields; define and test the intended conflict behavior before changing this contract.
+This means a user-created ZIP is **not a complete replay-state backup**. That is acceptable only if the product explicitly treats pending operations as device-local and ensures the exported business snapshot cannot be combined with a conflicting target-local pending operation. The merge is not uniformly target-local-preserving. `FocusSessionBackupManager.importJson()` writes the imported timer fields without clearing target-local pending segment/save-operation fields. Separately, `FeaturePrefsBackupManager.importJson()` writes every allow-listed key present in the archive into the destination preference file, overwriting same-named destination keys without clearing absent keys. Since `yks_productivity_sessions` includes both `sessions` and `applied_session_ids`, an imported archive can replace the destination's productivity rows/ledger while a destination-local pending productivity payload remains in `yks_focus_session`. That cross-file combination can make a still-pending local segment appear unapplied and allow it to append again. This is a concrete unresolved conflict, not merely a hypothetical target-local-key concern. Define the intended import policy (reject, defer, or safely reconcile conflicting pending operations) and test it before changing this contract.
 
 The restore rollback snapshot in `FullBackupManager` captures several preference files including `yks_takip_study`, `yks_focus_session` and `yks_exam_session_v1`, but that is an in-memory rollback safety net for the import operation, not an exported backup of all keys. `LearningArchiveManager` owns its own learning/photo rollback.
 
@@ -221,3 +221,31 @@ Do not merge a production cutover until:
 - Instrumented device tests cover app restart/process death and retry.
 - Rollback behavior is documented.
 - The user-facing data export/backup path is checked against the new storage.
+
+### Existing test coverage audit (PR #138 branch)
+
+The current backup tests do not yet prove the required full-archive behaviors:
+
+- `FullBackupV1MigrationTest` does not construct/import a real v1 or v2 archive for its compatibility assertions. Its version tests assert hard-coded set membership and boolean expressions; the `makeV1Zip()` helper is empty. The one real archive test checks that a malformed nested learning ZIP is rejected before settings are applied.
+- `FocusSessionBackupManagerTest` and `ExamSessionBackupManagerTest` exercise their section serializers directly against the same preference context. They do not exercise a full ZIP merge into a destination that already has pending local outboxes.
+- The feature-preference test checks one `review_xp_ledger` round trip. It does not test `yks_productivity_sessions` with `sessions` + `applied_session_ids`, nor a destination-local pending productivity segment.
+- `StudyBackupManagerTest` covers section parsing and validation, not full import/rollback behavior with a pending `StudyRepository` stage ledger.
+- No `FullBackupManagerTest` is present in the inspected test tree. In particular, there is no end-to-end test of export → prepareImport → merge, duplicate ZIP import, merge rollback, or import interruption.
+
+Add the following concrete fixtures/assertions before any ledger-retirement or backup-contract change:
+
+| Scenario | Fixture | Required assertion |
+|---|---|---|
+| Source pending exam save | Source has `pending_exam_save_v1`, completed IDs and attention ledger; export ZIP | ZIP omission is explicit; source outbox/ledgers remain unchanged; destination never fabricates completion from the imported exam rows alone. |
+| Source partial daily stage | Source has question stage applied, minute stage pending, plus matching study day | ZIP imports only study-day business rows; it does not claim to transfer the pending stage. A later source retry adds no questions twice; destination behavior remains governed by its own local stage ledger. |
+| Source pending focus save | Source has `save_operation_id`, save date and partial question/minute carry fields | These fields are absent from the ZIP; source retry after export remains exactly-once. |
+| Source pending productivity segment | Source has pending segment ID/payload in focus prefs and matching productivity session ledger | ZIP section coverage is explicit; source retry remains exactly-once. |
+| Destination pending productivity + imported source feature data | Destination has pending productivity segment in `yks_focus_session`; source ZIP has `yks_productivity_sessions` with different `sessions` and `applied_session_ids` | Import must not silently combine imported rows/IDs with the destination pending payload. Assert the chosen conflict policy and prove no duplicate or lost segment after retry. |
+| Destination pending focus/exam operation + imported active timer/session config | Destination has pending operation fields; source ZIP has active timer config | Either reject/defer the conflicting section or prove the resulting state is coherent; never silently pair source timer values with destination operation payload. |
+| Duplicate import | Import the same v1, v2 and v3 ZIP twice | Business rows are not duplicated; existing local progress wins according to documented merge rules; pending local outboxes remain safe. |
+| Rollback after late failure | Force learning merge to fail after settings, focus, exam, feature prefs, study and exam writes | All captured preference files, study rows, exams and photo files return to the exact pre-import state; verify commit failures are surfaced. |
+| Process interruption during merge | Terminate between each ordered merge stage, then relaunch | Document current non-atomic behavior or add a restartable import journal; no partially imported archive may be reported as fully restored. |
+| Real v1/v2 compatibility | Build representative historical ZIP fixtures with only the sections actually present in each version | `prepareImport` and `merge` accept the real archives and preserve missing optional destination data. Do not substitute constant-only version assertions. |
+| Android platform restore | Populated app data with pending outboxes and all six ledgers, backed up/restored on supported API/OEM combinations | Compare paired business effects, pending payloads and dedupe IDs after restore; XML allow-list review alone is insufficient. |
+
+The full-archive import currently snapshots preference files for exception rollback, but this is not a process-death transaction: a crash between merge stages bypasses the catch/restore block. The release gate must either test/document this limitation and prohibit conflicting pending-state imports, or introduce a separate restartable import transaction design. Do not fold that broader import transaction redesign into the idempotency-ledger schema migration without a separately scoped decision.
