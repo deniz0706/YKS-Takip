@@ -777,7 +777,7 @@ fun LearningHubPanel(
                                     }, color = c.onSurface, style = MaterialTheme.typography.bodyMedium)
                                     val linked = available[card.outcomeId]
                                     Text(linked?.let { "${it.examType} · ${it.subject} · ${it.title}" }
-                                        ?: "Eski soru kaydı",
+                                        ?: "Bağlı konu bulunamadı",
                                         color = c.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelSmall)
                                 }
