@@ -246,6 +246,34 @@ class FullBackupRestorePreflightTest {
         }
     }
 
+    @Test
+    fun fullZipPrepareRejectsEveryPendingFocusOperationKeyWithoutChangingDestination() {
+        val pendingKeys = listOf(
+            "save_operation_id",
+            "save_operation_date",
+            "pending_productivity_segment_id",
+            "pending_productivity_started_at",
+            "pending_productivity_duration",
+            "pending_productivity_questions",
+            "segment_id",
+            "segment_date",
+            "questions_at_start"
+        )
+        pendingKeys.forEach { key ->
+            assertFullZipPrepareRejectionWithoutWrites {
+                focusPrefs.edit().putString(key, "pending-value").commit()
+            }
+            focusPrefs.edit().clear().commit()
+        }
+
+        listOf("started_at", "accumulated").forEach { key ->
+            assertFullZipPrepareRejectionWithoutWrites {
+                focusPrefs.edit().putLong(key, 1L).commit()
+            }
+            focusPrefs.edit().clear().commit()
+        }
+    }
+
     private fun assertFullZipPrepareRejectionWithoutWrites(configurePending: () -> Unit) {
         val archive = createMinimalFullBackupV3Archive()
         try {
