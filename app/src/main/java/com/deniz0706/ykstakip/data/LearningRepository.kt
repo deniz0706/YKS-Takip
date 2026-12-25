@@ -430,9 +430,6 @@ class LearningRepository(context: Context) {
             }.toString())
             .commit()
         // The durable outcome + operation ledger commit is authoritative.
-        // Reminder scheduling is best-effort and must not turn a committed
-        // idempotent write into an apparent failure (or trigger a duplicate retry).
-        if (saved) runCatching { ReviewReminderScheduler.schedule(app, updated) }
         return saved
     }
     fun requestReview(id: String) {
