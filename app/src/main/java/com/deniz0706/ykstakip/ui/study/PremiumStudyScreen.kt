@@ -137,9 +137,6 @@ fun PremiumStudyScreen(
                     selected = section,
                     onSelect = { section = it }
                 )
-                TextButton(onClick = onRequestReviewNotifications) {
-                    Text("Tekrar bildirimlerini yenile")
-                }
             }
             LearningHubPanel(
                 outcomes = learningOutcomes,
