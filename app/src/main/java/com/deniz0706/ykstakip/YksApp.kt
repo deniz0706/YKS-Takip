@@ -1,6 +1,8 @@
 package com.deniz0706.ykstakip
 
 import android.app.Application
+import android.app.NotificationManager
+import android.os.Build
 import android.util.Log
 import com.deniz0706.ykstakip.data.LegacyDataMigrator
 import com.deniz0706.ykstakip.data.ThemeManager
@@ -29,6 +31,14 @@ class YksApp : Application() {
         // previously posted notifications left by older app versions.
         runCatching { WorkManager.getInstance(this).cancelAllWork() }
         runCatching { NotificationManagerCompat.from(this).cancelAll() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                getSystemService(NotificationManager::class.java).apply {
+                    deleteNotificationChannel("learning_review_reminders")
+                    deleteNotificationChannel("streak_protection")
+                }
+            }
+        }
 
         // Migration is also non-critical for rendering the first screen. The
         // migration marker is committed only after every step succeeds, allowing
