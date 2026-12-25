@@ -146,8 +146,9 @@ object LearningKitapsecMigration {
         if (source.subject != "Eski Kayıtlar") return source.copy(custom = true)
         val parts = source.id.split('|')
         val hasStructuredId = parts.size >= 3 &&
-            (parts[0] in setOf("unit", "expanded") && parts.getOrNull(1) in setOf("TYT", "AYT") ||
-                parts[0] in setOf("TYT", "AYT"))
+            (parts[0] in setOf("unit", "expanded") &&
+                (parts.getOrNull(1) == "TYT" || parts.getOrNull(1) == "AYT") ||
+                parts[0] == "TYT" || parts[0] == "AYT")
         val subjectFromId = if (hasStructuredId) {
             if (parts[0] in setOf("unit", "expanded")) parts.getOrNull(2).orEmpty()
             else parts.getOrNull(1).orEmpty()
