@@ -141,8 +141,39 @@ object LearningKitapsecMigration {
         return Destination(id, child)
     }
 
-    private fun retainAsCustomTopic(source: LearningOutcome): LearningOutcome =
-        source.copy(custom = true)
+
+    private fun retainAsCustomTopic(source: LearningOutcome): LearningOutcome {
+        if (source.subject != "Eski Kayıtlar") return source.copy(custom = true)
+        val parts = source.id.split('|')
+        val hasStructuredId = parts.size >= 3 &&
+            (parts[0] in setOf("unit", "expanded") && parts.getOrNull(1) in setOf("TYT", "AYT") ||
+                parts[0] in setOf("TYT", "AYT"))
+        val subjectFromId = if (hasStructuredId) {
+            if (parts[0] in setOf("unit", "expanded")) parts.getOrNull(2).orEmpty()
+            else parts.getOrNull(1).orEmpty()
+        } else ""
+        val titleFromId = if (hasStructuredId) {
+            when (parts[0]) {
+                "unit" -> parts.drop(3).joinToString("|")
+                "expanded" -> parts.getOrNull(3).orEmpty()
+                else -> parts.getOrNull(2).orEmpty()
+            }
+        } else ""
+        val titleParts = source.title.split(':', limit = 2)
+        val knownSubjects = setOf("Türkçe", "Matematik", "Geometri", "Fizik", "Kimya",
+            "Biyoloji", "Tarih", "Coğrafya", "Felsefe", "Din Kültürü", "Edebiyat",
+            "Tarih-1", "Tarih-2", "Coğrafya-1", "Coğrafya-2")
+        val subject = subjectFromId.ifBlank {
+            titleParts.firstOrNull()?.trim()?.takeIf { it in knownSubjects } ?: "Diğer"
+        }
+        return source.copy(
+            subject = subject,
+            topic = subject,
+            title = titleFromId.ifBlank { titleParts.getOrNull(1)?.trim().orEmpty() }
+                .ifBlank { source.title },
+            custom = true
+        )
+    }
 
     fun convert(recorded: List<LearningOutcome>, linked: List<QuestionCard>): Result {
         val saved = linkedMapOf<String, LearningOutcome>()
@@ -152,7 +183,7 @@ object LearningKitapsecMigration {
         // Process each persisted progress entry only once. Retain unknown entries.
         for (old in recorded) {
             if (old.custom) {
-                saved[old.id] = old
+                saved[old.id] = retainAsCustomTopic(old)
                 continue
             }
             val dest = destination(old)
