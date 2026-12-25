@@ -8,8 +8,8 @@ import java.util.Locale
 /**
  * Offline migration to Kitapsec's hierarchy.
  *
- * Uncertain matches are ARCHIVED under 'Eski Kayıtlar' with their original ID,
- * never silently attached to an unrelated topic. Question IDs/photo paths survive.
+ * Uncertain matches remain ordinary custom topics under their original subject.
+ * Question IDs and photo paths are retained without a separate archive bucket.
  */
 object LearningKitapsecMigration {
     data class Result(
@@ -28,7 +28,7 @@ object LearningKitapsecMigration {
         s.lowercase(Locale.forLanguageTag("tr")), Normalizer.Form.NFKC
     ).replace(Regex("[^\\p{L}\\p{N}]"), "")
 
-    // Map only unambiguous older titles. Any uncertain mapping stays in archive.
+    // Map only unambiguous older titles. Uncertain matches remain custom topics.
     private val aliases = mapOf(
         "TYT|Türkçe|Noktalama" to "Noktalama İşaretleri",
         "TYT|Türkçe|Sözcükte Yapı" to "Sözcükte Yapı/Ekler",
@@ -141,12 +141,8 @@ object LearningKitapsecMigration {
         return Destination(id, child)
     }
 
-    private fun archive(source: LearningOutcome): LearningOutcome = source.copy(
-        subject = "Eski Kayıtlar",
-        topic = "Önceki Konu Listesi",
-        title = "${source.subject}: ${source.title}",
-        custom = true
-    )
+    private fun retainAsCustomTopic(source: LearningOutcome): LearningOutcome =
+        source.copy(custom = true)
 
     fun convert(recorded: List<LearningOutcome>, linked: List<QuestionCard>): Result {
         val saved = linkedMapOf<String, LearningOutcome>()
@@ -161,7 +157,7 @@ object LearningKitapsecMigration {
             }
             val dest = destination(old)
             if (dest == null) {
-                saved[old.id] = archive(old)
+                saved[old.id] = retainAsCustomTopic(old)
                 continue
             }
             conversions[old.id] = dest.id
@@ -201,7 +197,7 @@ object LearningKitapsecMigration {
             // the replacement covers a different syllabus scope. This avoids
             // both data loss and a falsely completed replacement unit.
             if (old.completed && !equivalent && dest.child == null) {
-                saved[old.id] = archive(old)
+                saved[old.id] = retainAsCustomTopic(old)
             }
         }
 
@@ -211,18 +207,20 @@ object LearningKitapsecMigration {
                 val old = previous[card.outcomeId]
                 val dest = old?.let { destination(it) }
                 if (dest != null) dest.id else {
-                    // Archive a question whose prior unit is no longer in the
-                    // new curriculum; NEVER drop the image links or question.
+                    // Keep question-only legacy topics as ordinary custom
+                    // topics. Their IDs and photo references remain unchanged.
                     if (card.outcomeId !in saved) {
+                        val parts = card.outcomeId.split('|')
                         val guessed = old ?: LearningOutcome(
                             id = card.outcomeId,
-                            examType = card.outcomeId.split('|').getOrNull(1)
+                            examType = parts.getOrNull(1)
                                 ?.takeIf { it in setOf("TYT", "AYT") } ?: "TYT",
-                            subject = "Eski Konular",
-                            topic = "Önceki Konu Listesi",
-                            title = "Eski konu (${card.outcomeId.take(36)})"
+                            subject = parts.getOrNull(2)?.takeIf { it.isNotBlank() } ?: "Diğer",
+                            topic = parts.getOrNull(2)?.takeIf { it.isNotBlank() } ?: "Diğer",
+                            title = parts.drop(3).joinToString("|").ifBlank { "Kişisel konu" },
+                            custom = true
                         )
-                        saved[card.outcomeId] = archive(guessed)
+                        saved[card.outcomeId] = retainAsCustomTopic(guessed)
                     }
                     card.outcomeId
                 }
