@@ -121,9 +121,15 @@ class AiMemoryRepository(context: Context) {
                     }
                     return value.toLong()
                 }
-                val id = stringValue("id")
+                // Older stores allowed a missing/blank ID and assigned one in memory.
+                // Keep that legacy behavior while still rejecting malformed record content.
+                val id = if (!item.has("id") || item.isNull("id")) {
+                    UUID.randomUUID().toString()
+                } else {
+                    item.optString("id").ifBlank { UUID.randomUUID().toString() }
+                }
                 val content = stringValue("content").trim()
-                require(id.isNotBlank() && content.isNotBlank()) { "Boş AI hafıza kaydı." }
+                require(content.isNotBlank()) { "Boş AI hafıza kaydı." }
                 Memory(
                     id = id,
                     category = stringValue("category", "Not"),

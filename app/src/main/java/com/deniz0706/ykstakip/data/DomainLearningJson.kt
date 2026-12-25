@@ -33,7 +33,6 @@ private fun JSONObject.stringListField(name: String, filterBlank: Boolean = fals
     val values = (0 until array.length()).map { index ->
         array.get(index) as? String ?: error("Geçersiz $name öğesi.")
     }
-    if (!filterBlank) require(values.all { it.isNotBlank() }) { "Boş $name öğesi." }
     return if (filterBlank) values.filter { it.isNotBlank() }.distinct() else values
 }
 

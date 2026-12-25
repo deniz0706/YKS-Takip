@@ -103,6 +103,16 @@ class AiMemoryBackupManagerTest {
         assertEquals(original, prefs.getString("memories_v1", null))
     }
 
+    @Test fun legacyMemoryWithoutIdKeepsItsContentAndReceivesAnId() {
+        val prefs = context.getSharedPreferences("ai_coach_long_term_memory", Context.MODE_PRIVATE)
+        prefs.edit().putString("memories_v1", """[{"content":"Eski biçimde kaydedilmiş not"}]""").commit()
+
+        val memory = AiMemoryRepository(context).all().single()
+
+        assertTrue(memory.id.isNotBlank())
+        assertEquals("Eski biçimde kaydedilmiş not", memory.content)
+    }
+
     @Test fun missingSchemaIsRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             AiMemoryBackupManager.importJson(context, """{"version":1,"memories":[]}""")
