@@ -56,7 +56,7 @@ class LearningKitapsecMigrationTest {
         assertTrue(migrated.completed)
     }
 
-    @Test fun removedTopicAndItsQuestionAreArchivedNotDeleted() {
+    @Test fun removedTopicAndItsQuestionRemainAsCustomTopic() {
         val old = LearningOutcome(
             id = "unit|TYT|Tarih|OldLegacyTitle",
             examType = "TYT",
@@ -79,7 +79,9 @@ class LearningKitapsecMigrationTest {
         assertEquals(old.id, result.questions.single().outcomeId)
         assertEquals(listOf("old-photo.jpg"), result.questions.single().photos)
         val archived = result.outcomes.single { it.id == old.id }
-        assertEquals("Eski Kayıtlar", archived.subject)
+        assertEquals("Tarih", archived.subject)
+        assertEquals("OldLegacyTitle", archived.title)
+        assertTrue(archived.custom)
         assertEquals(3, archived.wrongCount)
     }
 
@@ -119,6 +121,54 @@ class LearningKitapsecMigrationTest {
         assertEquals("Anlam Bilgisi", migrated.topic)
         assertTrue(migrated.completed)
         assertTrue(!migrated.custom)
+    }
+
+    @Test fun randomIdLegacyBucketRowBecomesOrdinaryCustomTopic() {
+        val old = LearningOutcome(
+            id = "legacy-custom-42",
+            examType = "TYT",
+            subject = "Eski Kayıtlar",
+            topic = "Önceki Konu Listesi",
+            title = "Tarih: İlk Türk Devletleri",
+            wrongCount = 2,
+            custom = true
+        )
+        val migrated = LearningCurriculumMigration.convert(listOf(old), emptyList())
+            .outcomes.single()
+        assertEquals("Tarih", migrated.subject)
+        assertEquals("Tarih", migrated.topic)
+        assertEquals("İlk Türk Devletleri", migrated.title)
+        assertEquals(2, migrated.wrongCount)
+        assertTrue(migrated.custom)
+    }
+
+    @Test fun importedLegacyBucketRowsAreNormalizedWithoutDroppingQuestions() {
+        val old = LearningOutcome(
+            id = "legacy-custom-zip-7",
+            examType = "AYT",
+            subject = "Eski Kayıtlar",
+            topic = "Önceki Konu Listesi",
+            title = "Fizik: Optik",
+            wrongCount = 4,
+            custom = true
+        )
+        val question = QuestionCard(
+            id = "zip-old-question",
+            outcomeId = old.id,
+            title = "Fotoğraflı soru",
+            notes = "",
+            status = QuestionStatus.COZULEMEDI,
+            createdAt = "2026-10-17",
+            dueDate = "2026-10-18",
+            photos = listOf("zip-photo.jpg")
+        )
+        val result = LearningKitapsecMigration.convert(listOf(old), listOf(question))
+        val retained = result.outcomes.single()
+        assertEquals("Fizik", retained.subject)
+        assertEquals("Optik", retained.title)
+        assertEquals(4, retained.wrongCount)
+        assertEquals(old.id, result.questions.single().outcomeId)
+        assertEquals(listOf("zip-photo.jpg"), result.questions.single().photos)
     }
 
     @Test fun userCreatedTopicsRemainUntouched() {

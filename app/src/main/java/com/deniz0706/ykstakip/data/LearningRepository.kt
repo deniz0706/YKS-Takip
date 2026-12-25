@@ -24,30 +24,10 @@ class LearningRepository(context: Context) {
         migrateMebVerifiedUnitsOnce()
         migrateMebUnitNamesV2Once()
         migrateKitapsecOnce()
-        archiveRemovedAytScienceOnce()
         migrateSuppliedCurriculumOnce()
+        restoreLegacyArchiveRowsOnce()
     }
 
-    private fun archiveRemovedAytScienceOnce() {
-        if (prefs.getBoolean("learning_science_ayt_separation_v1", false)) return
-        val rawOutcomes = prefs.getString("outcomes", "[]") ?: "[]"
-        val rawQuestions = prefs.getString("questions", "[]") ?: "[]"
-        val saved = try {
-            val a = JSONArray(rawOutcomes)
-            (0 until a.length()).map { LearningOutcome.fromJson(a.getJSONObject(it)) }
-        } catch (_: Exception) { return }
-        val cards = try {
-            val a = JSONArray(rawQuestions)
-            (0 until a.length()).map { QuestionCard.fromJson(a.getJSONObject(it)) }
-        } catch (_: Exception) { return }
-        val after = LearningScienceSeparation.convert(saved, cards)
-        prefs.edit()
-            .putString("before_science_ayt_outcomes_v1", rawOutcomes)
-            .putString("before_science_ayt_questions_v1", rawQuestions)
-            .putString("outcomes", JSONArray(after.map { it.toJson() }).toString())
-            .putBoolean("learning_science_ayt_separation_v1", true)
-            .commit()
-    }
 
     /** One-time, transactional change of curriculum without deleting linked photos. */
     private fun migrateKitapsecOnce() {
@@ -185,6 +165,65 @@ class LearningRepository(context: Context) {
                 .putBoolean("learning_supplied_curriculum_v1", true)
                 .commit()
         ) { "Müfredat geçişi kaydedilemedi." }
+    }
+
+
+    /**
+     * One-time cleanup of the obsolete "Eski Kayıtlar" bucket.
+     * Stable legacy IDs recover the original subject/title. Records that cannot
+     * be mapped remain intact rather than being deleted; linked question IDs
+     * and photo paths are not changed.
+     */
+    private fun restoreLegacyArchiveRowsOnce() {
+        if (prefs.getBoolean("learning_legacy_bucket_removed_v1", false)) return
+        val raw = prefs.getString("outcomes", "[]") ?: "[]"
+        val recorded = try {
+            val array = JSONArray(raw)
+            (0 until array.length()).map { LearningOutcome.fromJson(array.getJSONObject(it)) }
+        } catch (_: Exception) {
+            return
+        }
+        var changed = false
+        val restored = recorded.map { item ->
+            if (item.subject != "Eski Kayıtlar") return@map item
+            val parts = item.id.split('|')
+            val validId = parts.size >= 3 &&
+                (parts[0] in setOf("unit", "expanded") &&
+                    (parts.getOrNull(1) == "TYT" || parts.getOrNull(1) == "AYT") ||
+                    parts[0] == "TYT" || parts[0] == "AYT")
+            val titleFromId = if (validId) {
+                when (parts[0]) {
+                    "expanded" -> parts.getOrNull(3).orEmpty()
+                    "unit" -> parts.drop(3).joinToString("|")
+                    else -> parts.getOrNull(2).orEmpty()
+                }
+            } else ""
+            val subjectFromId = if (validId) {
+                if (parts[0] in setOf("unit", "expanded")) parts.getOrNull(2).orEmpty()
+                else parts.getOrNull(1).orEmpty()
+            } else ""
+            val titleParts = item.title.split(":", limit = 2)
+            val subjectFromTitle = titleParts.firstOrNull()?.trim().orEmpty()
+            val titleFromText = titleParts.getOrNull(1)?.trim().orEmpty()
+            val subject = subjectFromId.ifBlank {
+                subjectFromTitle.takeIf { it in setOf(
+                    "Türkçe", "Matematik", "Geometri", "Fizik", "Kimya", "Biyoloji",
+                    "Tarih", "Coğrafya", "Felsefe", "Din Kültürü", "Edebiyat",
+                    "Tarih-1", "Tarih-2", "Coğrafya-1", "Coğrafya-2"
+                ) }.orEmpty()
+            }
+            val restoredSubject = subject.ifBlank { "Diğer" }
+            changed = true
+            item.copy(
+                subject = restoredSubject,
+                topic = restoredSubject,
+                title = titleFromId.ifBlank { titleFromText.ifBlank { item.title } },
+                custom = true
+            )
+        }
+        val edit = prefs.edit().putBoolean("learning_legacy_bucket_removed_v1", true)
+        if (changed) edit.putString("outcomes", JSONArray(restored.map { it.toJson() }).toString())
+        check(edit.commit()) { "Eski konu kayıtları dönüştürülemedi." }
     }
 
     private fun isValidImage(file: File): Boolean {

@@ -7,7 +7,7 @@ import java.util.Locale
 
 /**
  * Moves saved learning progress onto the supplied curriculum.
- * Unmatched old entries remain in "Eski Kayıtlar"; question/photo links are retained.
+ * Unmatched entries remain ordinary custom topics; question/photo links are retained.
  */
 object LearningCurriculumMigration {
     data class Result(
@@ -67,10 +67,10 @@ object LearningCurriculumMigration {
     }
 
     private fun sourceOf(record: LearningOutcome): Source? =
-        sourceFromId(record.id) ?: if (record.subject != "Eski Kayıtlar") {
+        sourceFromId(record.id) ?: run {
             val subject = subjectAliases[record.subject] ?: record.subject
             Source(record.examType, subject, record.title)
-        } else null
+        }
 
     private fun targetFor(
         source: Source,
@@ -97,6 +97,30 @@ object LearningCurriculumMigration {
         val remappedIds = mutableMapOf<String, String>()
 
         recorded.forEach { record ->
+            // Old bucket rows with custom/random IDs cannot be mapped by ID.
+            // Keep their text and question links, but move them out of the bucket.
+            if (record.custom && record.subject == "Eski Kayıtlar" &&
+                !record.id.startsWith("unit|") &&
+                !record.id.startsWith("expanded|") &&
+                !record.id.startsWith("TYT|") &&
+                !record.id.startsWith("AYT|")
+            ) {
+                val pieces = record.title.split(':', limit = 2)
+                val knownSubjects = setOf("Türkçe", "Matematik", "Geometri", "Fizik",
+                    "Kimya", "Biyoloji", "Tarih", "Coğrafya", "Felsefe",
+                    "Din Kültürü", "Edebiyat", "Tarih-1", "Tarih-2",
+                    "Coğrafya-1", "Coğrafya-2")
+                val subject = pieces.firstOrNull()?.trim()
+                    ?.takeIf { it in knownSubjects } ?: "Diğer"
+                saved[record.id] = record.copy(
+                    subject = subject,
+                    topic = subject,
+                    title = pieces.getOrNull(1)?.trim().orEmpty().ifBlank { record.title },
+                    custom = true
+                )
+                remappedIds[record.id] = record.id
+                return@forEach
+            }
             // User-created topics are not curriculum entries and must remain untouched.
             if (record.custom &&
                 !record.id.startsWith("unit|") &&
@@ -114,14 +138,15 @@ object LearningCurriculumMigration {
             }
 
             if (target == null) {
-                // Keep removed/ambiguous topics recoverable, including any linked questions.
-                val archived = if (record.subject == "Eski Kayıtlar") record else record.copy(
-                    subject = "Eski Kayıtlar",
-                    topic = "Önceki Müfredat",
-                    title = "${source?.subject ?: record.subject}: ${source?.title ?: record.title}",
+                // Keep removed/ambiguous topics as ordinary custom topics.
+                // Recover their original subject/title from the stable ID when possible.
+                val retained = record.copy(
+                    subject = source?.subject ?: record.subject,
+                    topic = source?.subject ?: record.topic,
+                    title = source?.title ?: record.title,
                     custom = true
                 )
-                saved[record.id] = archived
+                saved[record.id] = retained
                 remappedIds[record.id] = record.id
                 return@forEach
             }
@@ -156,14 +181,14 @@ object LearningCurriculumMigration {
                     target.id
                 } else {
                     // A question may be the only saved reference to a removed topic.
-                    // Create an archive row so its journal entry and photo links remain reachable.
+                    // Keep a custom topic row so its journal entry and photo links remain reachable.
                     if (source != null && card.outcomeId !in saved) {
                         saved[card.outcomeId] = LearningOutcome(
                             id = card.outcomeId,
                             examType = source.exam,
-                            subject = "Eski Kayıtlar",
-                            topic = "Önceki Müfredat",
-                            title = "${source.subject}: ${source.title}",
+                            subject = source.subject,
+                            topic = source.subject,
+                            title = source.title,
                             custom = true
                         )
                     }
