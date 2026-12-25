@@ -25,6 +25,7 @@ class LearningRepository(context: Context) {
         migrateMebUnitNamesV2Once()
         migrateKitapsecOnce()
         migrateSuppliedCurriculumOnce()
+        restoreLegacyArchiveRowsOnce()
     }
 
 
@@ -164,6 +165,56 @@ class LearningRepository(context: Context) {
                 .putBoolean("learning_supplied_curriculum_v1", true)
                 .commit()
         ) { "Müfredat geçişi kaydedilemedi." }
+    }
+
+
+    /**
+     * One-time cleanup of the obsolete "Eski Kayıtlar" bucket.
+     * Stable legacy IDs recover the original subject/title. Records that cannot
+     * be mapped remain intact rather than being deleted; linked question IDs
+     * and photo paths are not changed.
+     */
+    private fun restoreLegacyArchiveRowsOnce() {
+        if (prefs.getBoolean("learning_legacy_bucket_removed_v1", false)) return
+        val raw = prefs.getString("outcomes", "[]") ?: "[]"
+        val recorded = try {
+            val array = JSONArray(raw)
+            (0 until array.length()).map { LearningOutcome.fromJson(array.getJSONObject(it)) }
+        } catch (_: Exception) {
+            return
+        }
+        var changed = false
+        val restored = recorded.map { item ->
+            if (item.subject != "Eski Kayıtlar") return@map item
+            val parts = item.id.split('|')
+            val validId = parts.size >= 4 && parts[0] in setOf("unit", "expanded") &&
+                parts[1] in setOf("TYT", "AYT")
+            val titleFromId = if (validId) {
+                if (parts[0] == "expanded") parts[3] else parts.drop(3).joinToString("|")
+            } else ""
+            val subjectFromId = if (validId) parts[2] else ""
+            val titleParts = item.title.split(":", limit = 2)
+            val subjectFromTitle = titleParts.firstOrNull()?.trim().orEmpty()
+            val titleFromText = titleParts.getOrNull(1)?.trim().orEmpty()
+            val subject = subjectFromId.ifBlank {
+                subjectFromTitle.takeIf { it in setOf(
+                    "Türkçe", "Matematik", "Geometri", "Fizik", "Kimya", "Biyoloji",
+                    "Tarih", "Coğrafya", "Felsefe", "Din Kültürü", "Edebiyat",
+                    "Tarih-1", "Tarih-2", "Coğrafya-1", "Coğrafya-2"
+                ) }.orEmpty()
+            }
+            if (subject.isBlank()) return@map item
+            changed = true
+            item.copy(
+                subject = subject,
+                topic = subject,
+                title = titleFromId.ifBlank { titleFromText.ifBlank { item.title } },
+                custom = true
+            )
+        }
+        val edit = prefs.edit().putBoolean("learning_legacy_bucket_removed_v1", true)
+        if (changed) edit.putString("outcomes", JSONArray(restored.map { it.toJson() }).toString())
+        check(edit.commit()) { "Eski konu kayıtları dönüştürülemedi." }
     }
 
     private fun isValidImage(file: File): Boolean {
