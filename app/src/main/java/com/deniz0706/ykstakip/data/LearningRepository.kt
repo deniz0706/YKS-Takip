@@ -188,8 +188,9 @@ class LearningRepository(context: Context) {
             if (item.subject != "Eski Kayıtlar") return@map item
             val parts = item.id.split('|')
             val validId = parts.size >= 3 &&
-                (parts[0] in setOf("unit", "expanded") && parts.getOrNull(1) in setOf("TYT", "AYT") ||
-                    parts[0] in setOf("TYT", "AYT"))
+                (parts[0] in setOf("unit", "expanded") &&
+                    (parts.getOrNull(1) == "TYT" || parts.getOrNull(1) == "AYT") ||
+                    parts[0] == "TYT" || parts[0] == "AYT")
             val titleFromId = if (validId) {
                 when (parts[0]) {
                     "expanded" -> parts.getOrNull(3).orEmpty()
