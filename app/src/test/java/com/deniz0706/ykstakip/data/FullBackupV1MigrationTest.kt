@@ -132,9 +132,13 @@ class FullBackupV1MigrationTest {
         listOf(0, 4).forEach { version ->
             val archive = createFullBackupFixture(version)
             try {
-                assertThrows(java.io.IOException::class.java) {
+                var rejected = false
+                try {
                     FullBackupManager.prepareImport(context, Uri.fromFile(archive))
+                } catch (_: java.io.IOException) {
+                    rejected = true
                 }
+                assertTrue("Unsupported backup version $version must be rejected", rejected)
             } finally {
                 archive.delete()
             }
