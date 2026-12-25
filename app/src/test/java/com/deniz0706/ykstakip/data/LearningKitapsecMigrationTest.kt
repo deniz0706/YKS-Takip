@@ -142,6 +142,35 @@ class LearningKitapsecMigrationTest {
         assertTrue(migrated.custom)
     }
 
+    @Test fun importedLegacyBucketRowsAreNormalizedWithoutDroppingQuestions() {
+        val old = LearningOutcome(
+            id = "legacy-custom-zip-7",
+            examType = "AYT",
+            subject = "Eski Kayıtlar",
+            topic = "Önceki Konu Listesi",
+            title = "Fizik: Optik",
+            wrongCount = 4,
+            custom = true
+        )
+        val question = QuestionCard(
+            id = "zip-old-question",
+            outcomeId = old.id,
+            title = "Fotoğraflı soru",
+            notes = "",
+            status = QuestionStatus.COZULEMEDI,
+            createdAt = "2026-10-17",
+            dueDate = "2026-10-18",
+            photos = listOf("zip-photo.jpg")
+        )
+        val result = LearningKitapsecMigration.convert(listOf(old), listOf(question))
+        val retained = result.outcomes.single()
+        assertEquals("Fizik", retained.subject)
+        assertEquals("Optik", retained.title)
+        assertEquals(4, retained.wrongCount)
+        assertEquals(old.id, result.questions.single().outcomeId)
+        assertEquals(listOf("zip-photo.jpg"), result.questions.single().photos)
+    }
+
     @Test fun userCreatedTopicsRemainUntouched() {
         val custom = LearningOutcome(
             id = "user-topic-1",
