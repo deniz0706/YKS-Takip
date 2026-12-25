@@ -37,6 +37,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep physical-device test installs separate from the production app.
+            applicationIdSuffix = ".deviceTest"
+        }
         release {
             isMinifyEnabled = false
         }
