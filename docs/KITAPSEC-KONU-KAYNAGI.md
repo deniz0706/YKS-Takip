@@ -27,8 +27,8 @@ başlığı **YKS 2027 TYT AYT Konuları**.
 - İlk açılışta eski yerel Öğrenme Merkezi kayıtlarının ve soruların ham
   JSON kopyası uygulama içinde ayrı anahtarlarda saklanır.
 - Açık ve kesin isim eşleşmeleri yeni ünite kimliğine taşınır.
-- Belirsiz/yanlış birleştirme tehlikesi taşıyan kayıtlar **Eski Kayıtlar**
-  adlı ayrı derste tutulur; bağlı soru fotoğrafları silinmez.
+- Belirsiz eşleşmeler, yanlış bir konuya aktarılmadan özgün ders/konu kimliğiyle
+  kişisel konu olarak korunur; bağlı soru fotoğrafları silinmez.
 - Bir önceki *geniş* konu ile yeni *dar* konu aynı kapsam sanılmaz. Örneğin
   “Sayma ve Olasılık” ilerlemesi “Permütasyon ve Kombinasyon”u otomatik
   tamamlamaz. Yeni başlığın tüm alt konularının öğrenildiği güvenle
@@ -66,4 +66,4 @@ veriyordu. Bu nedenle ilk içe aktarımda TYT düzeyindeki giriş konuları yanl
 Bu ayrım **Kitapseç'in ham listesindeki sıralamayı filtreleyen pedagojik
 bir düzenlemedir**, resmî ÖSYM kapsamını birebir garanti etmez.
 Önceki sürümde yanlışlıkla AYT'ye yazılmış ilerleme ve fotoğraf bağlantıları
-"Eski Kayıtlar" bölümünde eski ID'leri korunarak arşivlenir.
+özgün ders altında kişisel konu olarak eski ID'leriyle korunur.
