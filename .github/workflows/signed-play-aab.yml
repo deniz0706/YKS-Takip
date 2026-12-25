@@ -2,6 +2,12 @@ name: Signed Android APK and Play AAB
 
 on:
   workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Integration branch to build for the physical-device test"
+        required: true
+        type: string
+        default: "integration/pr-129-133-dec24"
 
 permissions:
   contents: read
@@ -15,8 +21,22 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout integration source
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_ref }}
+
+      - name: Validate requested integration source
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$SOURCE_REF" != "integration/pr-129-133-dec24" ]]; then
+            echo "::error::This temporary signed test workflow only permits integration/pr-129-133-dec24."
+            exit 1
+          fi
+          echo "Building the approved PR #135 integration branch: $SOURCE_REF"
 
       - name: Setup Java
         uses: actions/setup-java@v6
