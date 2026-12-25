@@ -249,7 +249,6 @@ class LearningRepository(context: Context) {
             .putString("outcomes", JSONArray(changed.map { it.toJson() }).toString())
             .putString("questions", JSONArray(cards.map { it.toJson() }).toString())
             .commit()
-        if (saved) ReviewReminderScheduler.rescheduleAll(app, outcomes)
         return saved
     }
 
@@ -267,8 +266,6 @@ class LearningRepository(context: Context) {
     fun updateOutcome(id: String, transform: (LearningOutcome) -> LearningOutcome) {
         val updated = outcomes().map { if (it.id == id) transform(it) else it }
         saveOutcomes(updated)
-        updated.firstOrNull { it.id == id }?.let { ReviewReminderScheduler.schedule(app, it) }
-            ?: ReviewReminderScheduler.cancel(app, id)
     }
 
     fun setCompleted(id: String, checked: Boolean) {
@@ -330,7 +327,6 @@ class LearningRepository(context: Context) {
         val item = outcomes().find { it.id == id } ?: return
         if (!item.custom || questions().any { it.outcomeId == id }) return
         saveOutcomes(outcomes().filterNot { it.id == id })
-        ReviewReminderScheduler.cancel(app, id)
     }
 
     fun addQuestion(outcomeId: String, title: String, notes: String,
