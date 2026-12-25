@@ -203,11 +203,11 @@ class LearningRepository(context: Context) {
                     "Tarih-1", "Tarih-2", "Coğrafya-1", "Coğrafya-2"
                 ) }.orEmpty()
             }
-            if (subject.isBlank()) return@map item
+            val restoredSubject = subject.ifBlank { "Diğer" }
             changed = true
             item.copy(
-                subject = subject,
-                topic = subject,
+                subject = restoredSubject,
+                topic = restoredSubject,
                 title = titleFromId.ifBlank { titleFromText.ifBlank { item.title } },
                 custom = true
             )
