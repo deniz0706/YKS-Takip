@@ -65,7 +65,6 @@ fun NewStudyScreen(
     onQuestionCapture: (String) -> Unit,
     onQuestionGallery: (String) -> Unit,
     onQuestionPhotoRemove: (String, String) -> Unit,
-    onRequestReviewNotifications: () -> Unit,
     onEditToday: () -> Unit,
     onFocusSaved: () -> Unit,
     onEditDay: (String) -> Unit,
@@ -169,7 +168,6 @@ fun NewStudyScreen(
                     onQuestionCapture = onQuestionCapture,
                     onQuestionGallery = onQuestionGallery,
                     onQuestionPhotoRemove = onQuestionPhotoRemove,
-                    onRequestReviewNotifications = onRequestReviewNotifications
                 )
             } else {
                 AnalysisSection(
