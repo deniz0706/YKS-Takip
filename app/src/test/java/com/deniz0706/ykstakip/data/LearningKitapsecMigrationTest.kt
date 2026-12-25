@@ -56,7 +56,7 @@ class LearningKitapsecMigrationTest {
         assertTrue(migrated.completed)
     }
 
-    @Test fun removedTopicAndItsQuestionAreArchivedNotDeleted() {
+    @Test fun removedTopicAndItsQuestionRemainAsCustomTopic() {
         val old = LearningOutcome(
             id = "unit|TYT|Tarih|OldLegacyTitle",
             examType = "TYT",
@@ -79,7 +79,9 @@ class LearningKitapsecMigrationTest {
         assertEquals(old.id, result.questions.single().outcomeId)
         assertEquals(listOf("old-photo.jpg"), result.questions.single().photos)
         val archived = result.outcomes.single { it.id == old.id }
-        assertEquals("Eski Kayıtlar", archived.subject)
+        assertEquals("Tarih", archived.subject)
+        assertEquals("OldLegacyTitle", archived.title)
+        assertTrue(archived.custom)
         assertEquals(3, archived.wrongCount)
     }
 
