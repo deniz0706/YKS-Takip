@@ -12,6 +12,7 @@ on:
       - '4.2/**'
       - '4.3/**'
       - '4.4/**'
+      - 'test/**'
 
 permissions:
   contents: write
