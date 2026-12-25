@@ -325,7 +325,6 @@ private fun LearningSection(
     onQuestionCapture: (String) -> Unit,
     onQuestionGallery: (String) -> Unit,
     onQuestionPhotoRemove: (String, String) -> Unit,
-    onRequestReviewNotifications: () -> Unit
 ) {
     val c = MaterialTheme.colorScheme
     YksSection(title = "Öğrenme Kazanımları", detail = "Müfredat ilerlemeniz ve soru defteriniz")
