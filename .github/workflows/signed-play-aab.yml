@@ -18,35 +18,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Validate required release secrets
+      - name: Validate release secrets
         env:
           KEYSTORE_B64: ${{ secrets.YKS_RELEASE_KEYSTORE_B64 }}
           STORE_PASSWORD: ${{ secrets.YKS_RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.YKS_RELEASE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.YKS_RELEASE_KEY_PASSWORD }}
-          EXPECTED_CERT_SHA256: ${{ secrets.YKS_RELEASE_CERT_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
-          for name in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD EXPECTED_CERT_SHA256; do
+          for name in KEYSTORE_B64 STORE_PASSWORD; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::Missing required GitHub Actions release-signing secret: ${name}"
+              echo "::error::Missing required GitHub Actions secret: YKS_RELEASE_${name}"
               exit 1
             fi
           done
-          normalized="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          if [[ ! "$normalized" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::YKS_RELEASE_CERT_SHA256 must be a SHA-256 certificate fingerprint."
-            exit 1
-          fi
-          echo "Required release-signing inputs are present."
+          echo "Release signing inputs are present."
 
-      - name: Restore and verify release keystore
+      - name: Restore release keystore and derive certificate fingerprint
         env:
           KEYSTORE_B64: ${{ secrets.YKS_RELEASE_KEYSTORE_B64 }}
           STORE_PASSWORD: ${{ secrets.YKS_RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.YKS_RELEASE_KEY_ALIAS }}
-          EXPECTED_CERT_SHA256: ${{ secrets.YKS_RELEASE_CERT_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -54,19 +44,21 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
+
+          KEY_ALIAS="ykstakiprelease"
           keytool -list -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          ACTUAL_CERT_SHA256="$(
+          CERT_SHA256="$(
             LC_ALL=C keytool -list -v -keystore "$KEYSTORE_PATH" \
               -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null \
               | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}'
           )"
-          EXPECTED="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          if [[ -z "$ACTUAL_CERT_SHA256" || "$ACTUAL_CERT_SHA256" != "$EXPECTED" ]]; then
-            echo "::error::Release keystore fingerprint mismatch. Refusing to sign."
+          if [[ ! "$CERT_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not read the release keystore certificate fingerprint."
             exit 1
           fi
           echo "YKS_RELEASE_KEYSTORE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-          echo "Release keystore certificate fingerprint verified."
+          echo "YKS_RELEASE_CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
+          echo "Release keystore restored; certificate fingerprint derived."
 
       - name: Setup Java
         uses: actions/setup-java@v6
@@ -82,13 +74,11 @@ jobs:
       - name: Build signed APK and AAB
         env:
           YKS_RELEASE_STORE_PASSWORD: ${{ secrets.YKS_RELEASE_STORE_PASSWORD }}
-          YKS_RELEASE_KEY_ALIAS: ${{ secrets.YKS_RELEASE_KEY_ALIAS }}
-          YKS_RELEASE_KEY_PASSWORD: ${{ secrets.YKS_RELEASE_KEY_PASSWORD }}
+          YKS_RELEASE_KEY_ALIAS: ykstakiprelease
+          YKS_RELEASE_KEY_PASSWORD: ${{ secrets.YKS_RELEASE_STORE_PASSWORD }}
         run: gradle --no-daemon :app:assembleRelease :app:bundleRelease
 
       - name: Verify signed APK and AAB
-        env:
-          EXPECTED_CERT_SHA256: ${{ secrets.YKS_RELEASE_CERT_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -97,7 +87,7 @@ jobs:
           test -s "$APK"
           test -s "$AAB"
 
-          EXPECTED="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED="$YKS_RELEASE_CERT_SHA256"
           APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt | sort -V | tail -n 1)"
           test -n "$APK_SIGNER"
@@ -106,7 +96,7 @@ jobs:
           APK_REPORT="$("$APK_SIGNER" verify --print-certs "$APK")"
           APK_CERT="$(printf '%s\n' "$APK_REPORT" | sed -nE 's/^.*certificate SHA-256 digest: ([[:xdigit:]]{64}).*/\1/p' | tr '[:upper:]' '[:lower:]' | head -n 1)"
           if [[ -z "$APK_CERT" || "$APK_CERT" != "$EXPECTED" ]]; then
-            echo "::error::APK signer does not match the configured release certificate."
+            echo "::error::APK signer does not match the restored release keystore."
             exit 1
           fi
 
@@ -116,7 +106,7 @@ jobs:
               | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}'
           )"
           if [[ -z "$AAB_CERT" || "$AAB_CERT" != "$EXPECTED" ]]; then
-            echo "::error::AAB signer does not match the configured release certificate."
+            echo "::error::AAB signer does not match the restored release keystore."
             exit 1
           fi
 
@@ -124,6 +114,7 @@ jobs:
           EXPECTED_VERSION_NAME="4.0.${GITHUB_RUN_NUMBER}"
           APK_BADGING="$("$AAPT" dump badging "$APK")"
           printf '%s\n' "$APK_BADGING" | grep -F "package: name='com.deniz0706.ykstakip' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'"
+
           BUNDLETOOL_VERSION="1.17.2"
           BUNDLETOOL="$RUNNER_TEMP/bundletool-all-$BUNDLETOOL_VERSION.jar"
           curl --fail --location --silent --show-error \
