@@ -14,7 +14,7 @@ Bu dosya, uygulamayı geliştirirken kapsamın ve teknik kararların kaybolmamas
 
 - [x] **AI Koç → çalışma planı eylemi** (PR #31): Yapılandırılmış öneriyi doğrula, çakışmaları kontrol et ve yalnızca kullanıcı onayından sonra haftalık plana kaydet.
 - [x] **Deneme → konu → hata/tekrar defteri** (PR #33): Etiketleri benzersiz kazanımlara bağla, belirsiz eşleşmeleri engelle, deneme bağlamını tekrar kartına ekle ve aynı etiketi ikinci kez içe aktarma.
-- [x] **Aralıklı tekrar bildirimleri** (PR #35): 1–3–7–21 günlük tekrar aralığı, WorkManager ve kullanıcı kontrollü bildirim izni.
+- [x] **Bildirimsiz aralıklı tekrar** (PR #35, bildirimler PR #148 ile kaldırıldı): uygulama içi tekrar tarihleri ve konu değerlendirmesi.
 - [x] **Ana ekran çalışma widget’ı** (PR #36): Bugünkü soru, süre ve hedefi mevcut kayıt depolarından gösterir.
 - [x] **Deneme detay ekranı Compose geçişi** (PR #38): Ortak tasarım sistemi ve zayıf konudan öğrenme merkezine doğrudan bağlantı.
 - [x] **Tek dosyalık tam yedek** (PR #42): Denemeler, çalışma geçmişi, öğrenme kazanımları, soru kayıtları ve fotoğraflar; doğrulamalı ZIP ve birleştirerek geri yükleme.
@@ -42,11 +42,10 @@ Bu dosya, uygulamayı geliştirirken kapsamın ve teknik kararların kaybolmamas
 - [x] Aynı deneme etiketi ikinci kez içe aktarılmasın; mevcut fotoğraflı soru kayıtları korunmalı.
 - [x] Ders toplamındaki yanlış/boş sayısını konuya aitmiş gibi gösterme.
 
-### 2. Aralıklı tekrar ve bildirimler — tamamlandı (PR #35)
+### 2. Uygulama içi aralıklı tekrar — tamamlandı (bildirimler PR #148 ile kaldırıldı)
 - [x] Mevcut tekrar tarihlerini temel alarak 1–3–7–21 günlük tekrar akışını tamamla.
-- [x] Android bildirim iznini açıklayıp kullanıcıdan iste; izin yoksa uygulama içi tekrar kutusu çalışmaya devam etsin.
-- [x] WorkManager ile yeniden başlatma ve cihaz yeniden açılmasına dayanıklı hatırlatmalar kur.
-- [x] Tamamlanan, ertelenen veya silinen tekrarların eski bildirimlerini iptal et.
+- [x] Tekrar tarihlerini ve uygulama içi tekrar kutusunu koru.
+- [x] Bildirim izni, zamanlanmış bildirimler ve manuel bildirim yenileme kontrolü PR #148 ile tamamen kaldırıldı.
 
 ### 3. Ana ekran widget’ı — tamamlandı (PR #36)
 - [x] Bugünkü soru, çalışma süresi ve günlük hedefi gösteren küçük widget.

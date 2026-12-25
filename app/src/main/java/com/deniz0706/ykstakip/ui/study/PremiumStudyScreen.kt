@@ -88,7 +88,6 @@ fun PremiumStudyScreen(
     onQuestionCapture: (String) -> Unit,
     onQuestionGallery: (String) -> Unit,
     onQuestionPhotoRemove: (String, String) -> Unit,
-    onRequestReviewNotifications: () -> Unit,
     onSaveDay: (String, Int, Int) -> Unit,
     onAddPlan: (Int, String, String, String, String) -> Unit,
     onEditPlan: (StudyPlanItem) -> Unit,
@@ -137,9 +136,6 @@ fun PremiumStudyScreen(
                     selected = section,
                     onSelect = { section = it }
                 )
-                TextButton(onClick = onRequestReviewNotifications) {
-                    Text("Tekrar bildirimlerini yenile")
-                }
             }
             LearningHubPanel(
                 outcomes = learningOutcomes,
@@ -802,7 +798,6 @@ private fun PremiumLearningSection(
     onQuestionCapture: (String) -> Unit,
     onQuestionGallery: (String) -> Unit,
     onQuestionPhotoRemove: (String, String) -> Unit,
-    onRequestReviewNotifications: () -> Unit
 ) {
     val c = MaterialTheme.colorScheme
 

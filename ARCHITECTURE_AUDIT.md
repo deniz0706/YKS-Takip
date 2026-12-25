@@ -122,7 +122,6 @@ Source sets:
 | `AiCoachCache.kt` | `Context` |
 | `AiContextBuilder.kt` | `Context` |
 | `AiImageEncoder.kt` | `Context` |
-| `ReviewReminderScheduler.kt` | `Context`, `NotificationCompat`, `WorkManager`, `NotificationChannel` |
 | `FullBackupManager.kt` | `Context`, `ContentResolver`, `Uri` |
 | `SettingsBackupManager.kt` | `Context` |
 | `SqlStudyRepository.kt` | SQLDelight `AndroidSqliteDriver` |
@@ -168,7 +167,6 @@ The `CalculateRankingUseCase` in domain is portable, BUT:
 |-----------|---------|
 | All Android `model.*` classes | Use `org.json`, `Context`, `SharedPreferences` |
 | All data/repository implementations | Use `Context`, `SharedPreferences`, SQLDelight `AndroidSqliteDriver` |
-| `ReviewReminderScheduler` | Uses `WorkManager`, `NotificationCompat`, Android APIs |
 | `FullBackupManager` + all `*BackupManager` | Use `Context`, `ContentResolver`, `Uri`, file system |
 | `AppSettings` | Uses `SharedPreferences`, `Context` |
 | AI service classes | Use `Context` |

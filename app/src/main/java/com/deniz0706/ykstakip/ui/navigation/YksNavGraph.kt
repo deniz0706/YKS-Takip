@@ -877,9 +877,6 @@ fun YksNavHost(
                     learningRepository.removePhoto(id, filename)
                     refreshLearningData()
                 },
-                onRequestReviewNotifications = {
-                    com.deniz0706.ykstakip.data.ReviewReminderScheduler.rescheduleAll(appContext, learningOutcomes)
-                },
                 onSaveDay = { date, questions, minutes ->
                     coroutineScope.launch {
                         withContext(Dispatchers.IO) {
