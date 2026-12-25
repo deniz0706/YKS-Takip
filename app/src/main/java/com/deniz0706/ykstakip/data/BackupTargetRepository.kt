@@ -21,20 +21,52 @@ data class SavedRankingTarget(
 
 class BackupTargetRepository(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("yks_backup_targets", Context.MODE_PRIVATE)
+    private val writeGuard = LegacyDataWriteGuard("Yedek hedefler")
 
-    fun getAll(): List<BackupTarget> = runCatching {
+    fun getAll(): List<BackupTarget> = try {
         val array = JSONArray(prefs.getString(KEY_TARGETS, "[]"))
-        (0 until array.length()).map { index ->
+        require(array.length() <= MAX_TARGETS) { "Yedek hedef sayısı sınırı aşıldı." }
+        val targets = (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
+            fun intValue(key: String): Int {
+                val value = item.get(key)
+                require(value is Number) { "Geçersiz alan: $key" }
+                val numeric = value.toDouble()
+                require(numeric.isFinite() && numeric % 1.0 == 0.0 &&
+                    numeric >= Int.MIN_VALUE && numeric <= Int.MAX_VALUE) {
+                    "Geçersiz alan: $key"
+                }
+                return value.toInt()
+            }
+            val idValue = item.get("id")
+            require(idValue is Number && idValue.toDouble().isFinite() &&
+                idValue.toDouble() > 0 && idValue.toDouble() % 1.0 == 0.0) {
+                "Geçersiz yedek hedef kimliği."
+            }
+            val nameValue = item.get("name")
+            require(nameValue is String && nameValue.isNotBlank()) {
+                "Geçersiz yedek hedef adı."
+            }
+            val modeValue = if (item.has("mode")) item.get("mode") else "SAY"
+            require(modeValue is String) { "Geçersiz hedef türü." }
+            val rank = intValue("targetRank")
+            val mode = normalizeMode(modeValue)
+            require(rank > 0 && mode in SUPPORTED_MODES) { "Geçersiz yedek hedef." }
             BackupTarget(
-                id = item.optLong("id"),
-                name = item.optString("name").trim(),
-                targetRank = item.optInt("targetRank"),
-                mode = normalizeMode(item.optString("mode", "SAY"))
+                id = idValue.toLong(),
+                name = nameValue.trim(),
+                targetRank = rank,
+                mode = mode
             )
-        }.filter { it.name.isNotBlank() && it.targetRank > 0 && it.mode in SUPPORTED_MODES }
-            .take(MAX_TARGETS)
-    }.getOrDefault(emptyList())
+        }
+        require(targets.map { it.id }.distinct().size == targets.size) {
+            "Tekrarlanan yedek hedef kimliği."
+        }
+        targets.also { writeGuard.markReadable() }
+    } catch (_: Exception) {
+        writeGuard.markUnreadable()
+        emptyList()
+    }
 
     fun save(target: BackupTarget) {
         require(target.name.isNotBlank())
@@ -87,6 +119,7 @@ class BackupTargetRepository(context: Context) {
     }
 
     private fun writeTargets(targets: List<BackupTarget>) {
+        writeGuard.requireWritable()
         val array = JSONArray()
         targets.take(MAX_TARGETS).forEach { item ->
             array.put(JSONObject().apply {
@@ -96,7 +129,9 @@ class BackupTargetRepository(context: Context) {
                 put("mode", normalizeMode(item.mode))
             })
         }
-        prefs.edit().putString(KEY_TARGETS, array.toString()).apply()
+        check(prefs.edit().putString(KEY_TARGETS, array.toString()).commit()) {
+            "Yedek hedefler kaydedilemedi."
+        }
     }
 
     private fun primaryKey(mode: String, field: String) = "primary_${mode}_$field"
