@@ -662,8 +662,15 @@ fun YksNavHost(
                 onBack = { navController.popBackStack() },
                 onSave = { exam ->
                     coroutineScope.launch {
-                        runCatching { examViewModel.saveExam(exam) }
-                        .onSuccess {
+                        runCatching {
+                            examViewModel.saveExam(exam)
+                            exam.subjects.flatMap { it.weakTopics }.toSet().forEach { outcomeId ->
+                                check(learningRepository.markWrong(outcomeId, "exam-entry:${exam.id}:$outcomeId")) {
+                                    "Deneme kaydedildi ancak öğrenme sonucu güncellenemedi."
+                                }
+                            }
+                        }.onSuccess {
+                            refreshLearningData()
                             navController.popBackStack()
                         }.onFailure { error ->
                             android.widget.Toast.makeText(
@@ -691,8 +698,17 @@ fun YksNavHost(
                     onBack = { navController.popBackStack() },
                     onSave = { updated ->
                         coroutineScope.launch {
-                            runCatching { examViewModel.saveExam(updated) }
-                            .onSuccess {
+                            runCatching {
+                                examViewModel.saveExam(updated)
+                                val previousWrongIds = editingExam.subjects.flatMap { it.weakTopics }.toSet()
+                                val newlyWrongIds = updated.subjects.flatMap { it.weakTopics }.toSet() - previousWrongIds
+                                newlyWrongIds.forEach { outcomeId ->
+                                    check(learningRepository.markWrong(outcomeId, "exam-entry:${updated.id}:$outcomeId")) {
+                                        "Deneme kaydedildi ancak öğrenme sonucu güncellenemedi."
+                                    }
+                                }
+                            }.onSuccess {
+                                refreshLearningData()
                                 navController.popBackStack()
                             }.onFailure { error ->
                                 android.widget.Toast.makeText(

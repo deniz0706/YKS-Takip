@@ -21,7 +21,6 @@ import com.deniz0706.ykstakip.data.FocusSessionRepository
 import com.deniz0706.ykstakip.data.ExamSessionRepository
 import com.deniz0706.ykstakip.data.LearningRepository
 import com.deniz0706.ykstakip.ui.history.WrongOutcomePicker
-import com.deniz0706.ykstakip.data.repository.SqlExamRepository
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.AytField
@@ -56,6 +55,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var showFullExamResultDialog by remember { mutableStateOf(false) }
     var fullResultError by remember { mutableStateOf<String?>(null) }
     var fullResultSaving by remember { mutableStateOf(false) }
+    var pendingSaveInProgress by remember { mutableStateOf(false) }
     val fullCorrect = remember { mutableStateMapOf<String, String>() }
     val fullWrong = remember { mutableStateMapOf<String, String>() }
     val fullExpandedBreakdowns = remember { mutableStateMapOf<String, Boolean>() }
@@ -66,7 +66,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var branchResultSaving by remember { mutableStateOf(false) }
     var customDurationDialog by remember { mutableStateOf(false) }
     var manualTimeDialog by remember { mutableStateOf(false) }
-    var showExamTimer by remember { mutableStateOf(false) }
+    var showExamTimer by remember { mutableStateOf(examStore.hasPendingSave()) }
     var autoBreakArmed by remember { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, store) {
@@ -142,12 +142,14 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
 
     YksCard(modifier = modifier, highlighted = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !showExamTimer, onClick = {
+            FilterChip(selected = !showExamTimer,
+                enabled = !examStore.hasPendingSave() && !store.hasPendingDailySaveOperation(), onClick = {
                 state = store.snapshot()
                 showExamTimer = false
                 autoBreakArmed = state.elapsedMs > 0L && !state.completed && !state.stopwatch
             }, label = { Text("Odak") }, colors = choiceColors, modifier = Modifier.weight(1f))
-            FilterChip(selected = showExamTimer, onClick = {
+            FilterChip(selected = showExamTimer,
+                enabled = !examStore.hasPendingSave() && !store.hasPendingDailySaveOperation(), onClick = {
                 examState = examStore.snapshot()
                 state = store.snapshot()
                 if (!state.running && state.elapsedMs == 0L &&
@@ -249,13 +251,47 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                     examState = examStore.snapshot()
                     message = null; savedSuccessfully = false
                 },
-                enabled = !state.completed && !state.limitReached,
+                enabled = !state.completed && !state.limitReached &&
+                    !examStore.hasPendingSave() && !store.hasPendingDailySaveOperation(),
                 modifier = Modifier.weight(1f),
                 fullWidth = false
             )
             YksOutlineButton(
                 text = "✓ Kaydet",
                 onClick = {
+                    if (examStore.hasPendingSave()) {
+                        if (pendingSaveInProgress) return@YksOutlineButton
+                        pendingSaveInProgress = true
+                        coroutineScope.launch {
+                            val retryResult = examStore.resumePendingSave()
+                            examState = examStore.snapshot()
+                            state = store.snapshot()
+                            when (retryResult) {
+                                is FocusSessionRepository.SaveResult.Saved -> {
+                                    onSaved()
+                                    savedSuccessfully = true
+                                    message = "Bekleyen sınav kaydı tamamlandı."
+                                }
+                                FocusSessionRepository.SaveResult.DailyLimit -> {
+                                    onSaved()
+                                    savedSuccessfully = false
+                                    message = "Sınav kaydı korundu; soru sayısı bir kez işlendi. Süre günlük sınıra takıldı, yarın tekrar deneyebilirsin."
+                                }
+                                FocusSessionRepository.SaveResult.NoTime -> {
+                                    onSaved()
+                                    savedSuccessfully = false
+                                    message = "Sınav kaydı korundu; bekleyen süre için kayıt bulunamadı."
+                                }
+                                FocusSessionRepository.SaveResult.JournalError -> {
+                                    onSaved()
+                                    savedSuccessfully = false
+                                    message = "Bekleyen kayıt tamamlanamadı. Aynı sınav kimliği korunuyor; tekrar deneyebilirsin."
+                                }
+                            }
+                            pendingSaveInProgress = false
+                        }
+                        return@YksOutlineButton
+                    }
                     // A branch session must collect its result before the session is
                     // written to the daily log, whether it ended naturally or early.
                     if (showExamTimer && examState.examType != "BRANŞ") {
@@ -303,7 +339,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         }
                     }
                 },
-                enabled = !state.running && state.elapsedMs > 0L,
+                enabled = !state.running && !pendingSaveInProgress && (state.elapsedMs > 0L || examStore.hasPendingSave()),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -323,10 +359,15 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         }
         if (state.elapsedMs > 0L) {
             TextButton(onClick = {
-                examStore.reset()
-                state = store.snapshot()
-                examState = examStore.snapshot()
-                message = null; savedSuccessfully = false
+                if (examStore.hasPendingSave() || store.hasPendingDailySaveOperation()) {
+                    message = "Bekleyen kayıt var. Önce Kaydet ile tekrar dene."
+                    savedSuccessfully = false
+                } else {
+                    examStore.reset()
+                    state = store.snapshot()
+                    examState = examStore.snapshot()
+                    message = null; savedSuccessfully = false
+                }
             }, modifier = Modifier.align(Alignment.End)) {
                 Text("Seansı sıfırla", color = colors.error,
                     style = MaterialTheme.typography.labelMedium)
@@ -337,6 +378,13 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             onClick = { manualTimeDialog = true },
             modifier = Modifier.fillMaxWidth()
         )
+        if (store.hasPendingDailySaveOperation()) {
+            Text(
+                "Günlük sınır nedeniyle bekleyen kayıt var. Yeni seans başlatmadan önce Kaydet ile tekrar dene.",
+                color = colors.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
         if (message != null) Text(message.orEmpty(),
             color = if (savedSuccessfully) colors.primary else colors.error,
             style = MaterialTheme.typography.bodySmall)
@@ -442,27 +490,27 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                             type = type, aytField = if (type == ExamType.AYT) field else null, subjects = results, isBranchExam = false)
                         fullResultSaving = true
                         coroutineScope.launch {
-                            runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
-                                .onSuccess {
-                                    val journalResult = examStore.saveToToday(exam.totalQuestions)
-                                    onSaved(); savedSuccessfully = true
-                                    message = when (journalResult) {
-                                        is FocusSessionRepository.SaveResult.Saved ->
-                                            "$curriculum sonucu kaydedildi · ${exam.totalNet} net · ${exam.totalQuestions} soru"
-                                        FocusSessionRepository.SaveResult.DailyLimit ->
-                                            "$curriculum sonucu kaydedildi · soru sayısı günlüğe eklendi; süre günlük sınıra takıldı."
-                                        FocusSessionRepository.SaveResult.NoTime ->
-                                            "$curriculum sonucu kaydedildi · soru sayısı günlüğe eklendi; süre kaydı yok."
-                                        FocusSessionRepository.SaveResult.JournalError ->
-                                            "$curriculum sonucu kaydedildi; günlük soru sayısı kaydedilemedi. Denemeyi tekrar kaydetme."
-                                    }
-                                    state = store.snapshot(); examState = examStore.snapshot(); showFullExamResultDialog = false
-                                    fullResultSaving = false
-                                }
-                                .onFailure {
-                                    fullResultError = "Sınav sonucu kaydedilemedi. Tekrar dene."
-                                    fullResultSaving = false
-                                }
+                            val journalResult = examStore.saveExamAndJournal(exam)
+                            val hasPending = examStore.hasPendingSave()
+                            if (journalResult is FocusSessionRepository.SaveResult.JournalError && !hasPending) {
+                                fullResultError = "Kayıt başlatılamadı. Sonuç bilgilerin korunuyor; tekrar deneyebilirsin."
+                                fullResultSaving = false
+                                return@launch
+                            }
+                            onSaved()
+                            savedSuccessfully = journalResult is FocusSessionRepository.SaveResult.Saved
+                            message = when (journalResult) {
+                                is FocusSessionRepository.SaveResult.Saved ->
+                                    "$curriculum sonucu kaydedildi · ${exam.totalNet} net · ${exam.totalQuestions} soru"
+                                FocusSessionRepository.SaveResult.DailyLimit ->
+                                    "$curriculum sonucu kaydedildi · soru sayısı bir kez günlüğe eklendi; süre günlük sınıra takıldı."
+                                FocusSessionRepository.SaveResult.NoTime ->
+                                    "$curriculum sonucu kaydedildi · soru sayısı korundu; süre kaydı bekliyor."
+                                FocusSessionRepository.SaveResult.JournalError ->
+                                    "$curriculum sınav kaydı beklemede. Aynı sınav kimliğiyle tekrar deneyebilirsin."
+                            }
+                            state = store.snapshot(); examState = examStore.snapshot(); showFullExamResultDialog = false
+                            fullResultSaving = false
                         }
                     }
                 }) { Text("Sonucu kaydet") }
@@ -560,30 +608,29 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
                         )
                         branchResultSaving = true
                         coroutineScope.launch {
-                            runCatching { SqlExamRepository.getInstance(context).saveExam(exam) }
-                                .onSuccess {
-                                    val journalResult = examStore.saveToToday(exam.totalQuestions)
-                                    onSaved()
-                                    savedSuccessfully = true
-                                    message = when (journalResult) {
-                                        is FocusSessionRepository.SaveResult.Saved ->
-                                            "Branş sonucu kaydedildi · ${exam.totalNet} net"
-                                        FocusSessionRepository.SaveResult.DailyLimit ->
-                                            "Branş sonucu kaydedildi · soru sayısı günlüğe eklendi; süre günlük sınıra takıldı."
-                                        FocusSessionRepository.SaveResult.NoTime ->
-                                            "Branş sonucu kaydedildi · soru sayısı günlüğe eklendi; süre kaydı yok."
-                                        FocusSessionRepository.SaveResult.JournalError ->
-                                            "Branş sonucu kaydedildi; günlük soru sayısı kaydedilemedi. Denemeyi tekrar kaydetme."
-                                    }
-                                    state = store.snapshot()
-                                    examState = examStore.snapshot()
-                                    showBranchResultDialog = false
-                                    branchResultSaving = false
-                                }
-                                .onFailure {
-                                    branchResultError = "Sonuç kaydedilemedi. Tekrar dene."
-                                    branchResultSaving = false
-                                }
+                            val journalResult = examStore.saveExamAndJournal(exam)
+                            val hasPending = examStore.hasPendingSave()
+                            if (journalResult is FocusSessionRepository.SaveResult.JournalError && !hasPending) {
+                                branchResultError = "Kayıt başlatılamadı. Sonuç bilgilerin korunuyor; tekrar deneyebilirsin."
+                                branchResultSaving = false
+                                return@launch
+                            }
+                            onSaved()
+                            savedSuccessfully = journalResult is FocusSessionRepository.SaveResult.Saved
+                            message = when (journalResult) {
+                                is FocusSessionRepository.SaveResult.Saved ->
+                                    "Branş sonucu kaydedildi · ${exam.totalNet} net"
+                                FocusSessionRepository.SaveResult.DailyLimit ->
+                                    "Branş sonucu kaydedildi · soru sayısı bir kez günlüğe eklendi; süre günlük sınıra takıldı."
+                                FocusSessionRepository.SaveResult.NoTime ->
+                                    "Branş sonucu kaydedildi · soru sayısı korundu; süre kaydı bekliyor."
+                                FocusSessionRepository.SaveResult.JournalError ->
+                                    "Branş sınav kaydı beklemede. Aynı sınav kimliğiyle tekrar deneyebilirsin."
+                            }
+                            state = store.snapshot()
+                            examState = examStore.snapshot()
+                            showBranchResultDialog = false
+                            branchResultSaving = false
                         }
                     }
                 }) { Text("Sonucu kaydet") }
