@@ -123,6 +123,25 @@ class LearningKitapsecMigrationTest {
         assertTrue(!migrated.custom)
     }
 
+    @Test fun randomIdLegacyBucketRowBecomesOrdinaryCustomTopic() {
+        val old = LearningOutcome(
+            id = "legacy-custom-42",
+            examType = "TYT",
+            subject = "Eski Kayıtlar",
+            topic = "Önceki Konu Listesi",
+            title = "Tarih: İlk Türk Devletleri",
+            wrongCount = 2,
+            custom = true
+        )
+        val migrated = LearningCurriculumMigration.convert(listOf(old), emptyList())
+            .outcomes.single()
+        assertEquals("Tarih", migrated.subject)
+        assertEquals("Tarih", migrated.topic)
+        assertEquals("İlk Türk Devletleri", migrated.title)
+        assertEquals(2, migrated.wrongCount)
+        assertTrue(migrated.custom)
+    }
+
     @Test fun userCreatedTopicsRemainUntouched() {
         val custom = LearningOutcome(
             id = "user-topic-1",
