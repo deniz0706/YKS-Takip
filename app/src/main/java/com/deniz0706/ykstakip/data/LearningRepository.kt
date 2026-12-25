@@ -187,12 +187,20 @@ class LearningRepository(context: Context) {
         val restored = recorded.map { item ->
             if (item.subject != "Eski Kayıtlar") return@map item
             val parts = item.id.split('|')
-            val validId = parts.size >= 4 && parts[0] in setOf("unit", "expanded") &&
-                parts[1] in setOf("TYT", "AYT")
+            val validId = parts.size >= 3 &&
+                (parts[0] in setOf("unit", "expanded") && parts.getOrNull(1) in setOf("TYT", "AYT") ||
+                    parts[0] in setOf("TYT", "AYT"))
             val titleFromId = if (validId) {
-                if (parts[0] == "expanded") parts[3] else parts.drop(3).joinToString("|")
+                when (parts[0]) {
+                    "expanded" -> parts.getOrNull(3).orEmpty()
+                    "unit" -> parts.drop(3).joinToString("|")
+                    else -> parts.getOrNull(2).orEmpty()
+                }
             } else ""
-            val subjectFromId = if (validId) parts[2] else ""
+            val subjectFromId = if (validId) {
+                if (parts[0] in setOf("unit", "expanded")) parts.getOrNull(2).orEmpty()
+                else parts.getOrNull(1).orEmpty()
+            } else ""
             val titleParts = item.title.split(":", limit = 2)
             val subjectFromTitle = titleParts.firstOrNull()?.trim().orEmpty()
             val titleFromText = titleParts.getOrNull(1)?.trim().orEmpty()
