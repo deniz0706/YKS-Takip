@@ -30,63 +30,117 @@ class FullBackupV1MigrationTest {
         context = ApplicationProvider.getApplicationContext<Context>()
     }
 
-    /** Simulate a v1 backup: manifest version 1, only required sections (manifest.json, exams.json,
-     * study.json, learning.zip) — no optional sections. */
-    private fun makeV1Zip(): String {
-        // Create a minimal v1 backup zip content in memory isn't possible via Uri without files,
-        // so we test the migration logic through prepareImport's version handling directly.
-        return ""
+    /** Build a real full-backup ZIP, including the nested learning archive. */
+    private fun createFullBackupFixture(version: Int): File {
+        val archive = File(context.cacheDir, "full-backup-v$version-${System.nanoTime()}.zip")
+        val learning = File(context.cacheDir, "learning-v$version-${System.nanoTime()}.zip")
+        try {
+            ZipOutputStream(learning.outputStream()).use { zip ->
+                zip.putNextEntry(ZipEntry("learning.json"))
+                zip.write(
+                    """{"format":"yks-learning-archive","version":1,"outcomes":[],"questions":[]}"""
+                        .toByteArray(Charsets.UTF_8)
+                )
+                zip.closeEntry()
+            }
+
+            val manifest = JSONObject().apply {
+                put("schema", "yks_takip_full_backup")
+                put("version", version)
+                put("examCount", 0)
+                put("studyDayCount", 0)
+                put("learningOutcomeCount", 0)
+                put("learningQuestionCount", 0)
+                put("photoCount", 0)
+            }.toString()
+
+            ZipOutputStream(archive.outputStream()).use { zip ->
+                fun entry(name: String, value: String) {
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(value.toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+                }
+                entry("manifest.json", manifest)
+                entry("exams.json", BackupManager.exportToJson(emptyList()))
+                entry("study.json", StudyBackupManager.exportJson(emptyList()))
+                if (version >= 2) {
+                    // V2 introduced these optional sections. V3 later adds feature_data.json.
+                    entry("settings.json", "{}")
+                    entry("study_plan.json", "{}")
+                    entry("theme.json", "{}")
+                    entry("focus_session.json", "{}")
+                    entry("exam_session.json", "{}")
+                    entry("ai_memory.json", "{}")
+                }
+                zip.putNextEntry(ZipEntry("learning.zip"))
+                learning.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+            return archive
+        } catch (error: Exception) {
+            archive.delete()
+            throw error
+        } finally {
+            learning.delete()
+        }
     }
 
-    @Test fun v1BackupsAreAcceptedNotRejected() {
-        // V1 backups should be treated as migrated, not rejected with "unsupported version"
-        // This is verified by the version check: SUPPORTED_VERSIONS = setOf(1, 2, 3)
-        assertTrue(setOf(1, 2, 3).contains(1))
-        assertTrue(setOf(1, 2, 3).contains(2))
+    @Test
+    fun realV1ZipIsPreparedAndMarkedAsMigrated() {
+        val archive = createFullBackupFixture(1)
+        var prepared: FullBackupManager.PreparedImport? = null
+        try {
+            prepared = FullBackupManager.prepareImport(context, Uri.fromFile(archive))
+            assertTrue(prepared.migratedFromV1)
+            assertNull(prepared.settingsJson)
+            assertNull(prepared.studyPlanJson)
+            assertNull(prepared.themeJson)
+            assertNull(prepared.focusSessionJson)
+            assertNull(prepared.examSessionJson)
+            assertNull(prepared.aiMemoryJson)
+            assertNull(prepared.featureDataJson)
+            assertEquals(0, prepared.examCount)
+            assertEquals(0, prepared.studyDayCount)
+        } finally {
+            prepared?.discard()
+            archive.delete()
+        }
     }
 
-    @Test fun v2BackupsAreAccepted() {
-        assertTrue(setOf(1, 2, 3).contains(2))
+    @Test
+    fun realV2ZipIsPreparedWithItsOptionalSections() {
+        val archive = createFullBackupFixture(2)
+        var prepared: FullBackupManager.PreparedImport? = null
+        try {
+            prepared = FullBackupManager.prepareImport(context, Uri.fromFile(archive))
+            assertFalse(prepared.migratedFromV1)
+            assertTrue(prepared.settingsJson != null)
+            assertTrue(prepared.studyPlanJson != null)
+            assertTrue(prepared.themeJson != null)
+            assertTrue(prepared.focusSessionJson != null)
+            assertTrue(prepared.examSessionJson != null)
+            assertTrue(prepared.aiMemoryJson != null)
+            assertNull(prepared.featureDataJson)
+        } finally {
+            prepared?.discard()
+            archive.delete()
+        }
     }
 
-    @Test fun unsupportedVersionsAreRejected() {
-        assertFalse(setOf(1, 2, 3).contains(4))
-        assertFalse(setOf(1, 2, 3).contains(0))
+    @Test
+    fun unsupportedFullBackupVersionsAreRejectedFromRealZipFiles() {
+        listOf(0, 4).forEach { version ->
+            val archive = createFullBackupFixture(version)
+            try {
+                assertThrows(java.io.IOException::class.java) {
+                    FullBackupManager.prepareImport(context, Uri.fromFile(archive))
+                }
+            } finally {
+                archive.delete()
+            }
+        }
     }
 
-    @Test fun v1MigrationSetsMigratedFromV1Flag() {
-        // When version == 1, migratedFromV1 should be true
-        // When version == 2, migratedFromV1 should be false
-        assertEquals(true, (1 == 1))
-        assertEquals(false, (2 == 1))
-    }
-
-    @Test fun optionalSectionsAreNullForV1Backups() {
-        // V1 backups lack optional sections; PreparedImport should have null theme/focus/exam/aiMemory
-        val theme: ThemeBackupManager.Parsed? = null
-        val focus: FocusSessionBackupManager.Parsed? = null
-        val exam: ExamSessionBackupManager.Parsed? = null
-        val ai: AiMemoryBackupManager.Parsed? = null
-
-        assertNull(theme)
-        assertNull(focus)
-        assertNull(exam)
-        assertNull(ai)
-    }
-
-    @Test fun v2BackupsHaveOptionalSectionsPopulated() {
-        // V2 backups include all optional sections
-        val theme = ThemeBackupManager.Parsed("aurora", true)
-        val focus = FocusSessionBackupManager.Parsed(25, 0L, null, false, null, null, null)
-        val exam = ExamSessionBackupManager.Parsed("TYT", 160, emptyList())
-        val ai = AiMemoryBackupManager.Parsed(emptyList())
-
-        assertEquals("aurora", theme.themeMode)
-        assertEquals(true, theme.paletteV2)
-        assertEquals(25, focus.durationMinutes)
-        assertEquals("TYT", exam.examType)
-        assertEquals(0, ai.memories.size)
-    }
     @Test fun featurePreferencesRoundTripThroughTheAllowListedBackupSection() {
         val prefs = context.getSharedPreferences("review_xp_ledger", Context.MODE_PRIVATE)
         prefs.edit().clear().putInt("2026-11-30", 42).putString("ledger_version", "1").commit()
