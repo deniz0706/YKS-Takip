@@ -69,4 +69,36 @@ class StudySummaryWidgetReceiverSecurityTest {
 
         assertEquals(17, repository.get(today)?.questionCount)
     }
+
+    @Test fun stopwatchCommandsAreExplicitAndCannotReplaceAnExam() {
+        val prefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val timer = com.deniz0706.ykstakip.data.FocusSessionRepository(context)
+        val receiver = StudySummaryWidgetActionReceiver()
+        fun send(action: String) = receiver.onReceive(context, Intent(action))
+        send(StudySummaryWidgetActions.START)
+        assertEquals(true, timer.snapshot().running)
+        val segment = prefs.getString("segment_id", null)
+        send(StudySummaryWidgetActions.START)
+        assertEquals(segment, prefs.getString("segment_id", null))
+        prefs.edit().putLong("started_at", System.currentTimeMillis() - 80_000L).commit()
+        send(StudySummaryWidgetActions.PAUSE)
+        assertFalse(timer.snapshot().running)
+        send(StudySummaryWidgetActions.RESUME)
+        assertEquals(true, timer.snapshot().running)
+        timer.restoreSession(165, 20_000L, false)
+        val before = prefs.all.toMap()
+        send(StudySummaryWidgetActions.START)
+        send(StudySummaryWidgetActions.RESUME)
+        assertEquals(before, prefs.all)
+    }
+
+    @Test fun pendingExamBlocksNewWidgetSession() {
+        context.getSharedPreferences("yks_exam_session_v1", Context.MODE_PRIVATE)
+            .edit().putString("pending_exam_save_v1", "pending").commit()
+        val prefs = context.getSharedPreferences("yks_focus_session", Context.MODE_PRIVATE)
+        val before = prefs.all.toMap()
+        StudySummaryWidgetActionReceiver().onReceive(context, Intent(StudySummaryWidgetActions.START))
+        assertEquals(before, prefs.all)
+    }
 }

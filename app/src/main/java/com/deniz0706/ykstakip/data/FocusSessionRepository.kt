@@ -83,6 +83,23 @@ class FocusSessionRepository(context: Context) {
     private fun questionsFor(date: String): Int =
         studyRepository.get(date)?.questionCount?.coerceAtLeast(0) ?: 0
 
+    internal enum class Command { Start, Pause, Resume }
+
+    /** A repeated button press cannot toggle state or replace an active countdown. */
+    internal fun controlStopwatch(command: Command) = synchronized(sessionLock) {
+        val state = snapshot()
+        if (hasPendingDailySaveOperation() || prefs.contains(KEY_PENDING_SEGMENT_ID)) return@synchronized
+        when (command) {
+            Command.Start -> if (!hasActiveSegment() && state.elapsedMs == 0L) {
+                chooseStopwatch()
+                start()
+            }
+            Command.Resume -> if (state.stopwatch && !state.running && state.elapsedMs > 0L && !state.limitReached) start()
+            Command.Pause -> if (state.stopwatch && state.running) pause()
+        }
+        Unit
+    }
+
     fun start(): Snapshot = synchronized(sessionLock) {
         // Flush a durable productivity outbox before allowing another segment.
         // A corrupt/unwritable history must never silently discard the previous one.
