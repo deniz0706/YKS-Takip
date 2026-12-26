@@ -53,7 +53,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.asFlow
-import androidx.lifecycle.asLiveData
 import androidx.lifecycle.lifecycleScope
 import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
@@ -99,7 +98,7 @@ import com.deniz0706.ykstakip.viewmodel.SettingsViewModel
 import com.deniz0706.ykstakip.viewmodel.StudyViewModel
 import com.deniz0706.ykstakip.viewmodel.AiCoachViewModel
 import kotlinx.coroutines.flow.StateFlow
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -247,22 +246,22 @@ fun YksNavHost(
     val homeViewModel: HomeViewModel = viewModel(
         factory = HomeViewModelFactory(appContext as android.app.Application)
     )
-    val homeUiState by homeViewModel.uiState.collectAsState()
+    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
 
     val examViewModel: ExamViewModel = viewModel(
         factory = ExamViewModelFactory(appContext as android.app.Application)
     )
-    val exams by examViewModel.exams.asFlow().collectAsState(initial = emptyList())
+    val exams by remember(examViewModel) { examViewModel.exams.asFlow() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val studyViewModel: StudyViewModel = viewModel(
         factory = StudyViewModelFactory(appContext as android.app.Application)
     )
-    val studyDays by studyViewModel.days.asFlow().collectAsState(initial = emptyList())
+    val studyDays by remember(studyViewModel) { studyViewModel.days.asFlow() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val settingsViewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModelFactory(appContext as android.app.Application)
     )
-    val theme by settingsViewModel.theme.asFlow().collectAsState(initial = "light")
+    val theme by remember(settingsViewModel) { settingsViewModel.theme.asFlow() }.collectAsStateWithLifecycle(initialValue = "light")
     var hasAiKey by remember(appContext) { mutableStateOf(AiSecretStoreHasApiKey(appContext)) }
     var diplomaGrade by remember(appContext) { mutableStateOf(AppSettings.getObp(appContext)?.toDouble()) }
     var previouslyPlaced by remember(appContext) { mutableStateOf(AppSettings.getPreviouslyPlaced(appContext)) }
@@ -1210,7 +1209,6 @@ private class SettingsViewModelFactory(
     }
 }
 
-/** ViewModel factory for StatisticsViewModel. */
 /** ViewModel factory for AiCoachViewModel. */
 private class AiCoachViewModelFactory(
     private val application: android.app.Application
