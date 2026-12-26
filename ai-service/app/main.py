@@ -6,14 +6,16 @@ credentials and a shared rate-limit store before exposing the service.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import secrets
 import time
 from collections import defaultdict, deque
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Literal
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import JSONResponse, StreamingResponse
@@ -30,7 +32,7 @@ _request_times: dict[str, deque[float]] = defaultdict(deque)
 
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    role: str = Field(min_length=1, max_length=16)
+    role: Literal["user", "assistant", "system"]
     content: str | list[dict[str, Any]] = Field(max_length=16000)
 
 
@@ -84,6 +86,12 @@ def _rate_limit(client_id: str) -> None:
     events.append(now)
 
 
+@app.exception_handler(RequestValidationError)
+async def invalid_payload(_request, _error):
+    # FastAPI's default validation response may echo messages or image data.
+    return JSONResponse(status_code=422, content={"detail": "Geçersiz sohbet isteği."})
+
+
 @app.get("/health")
 async def health() -> dict[str, str]:
     # Do not reveal credential/configuration state from an unauthenticated probe.
@@ -100,6 +108,8 @@ async def chat_completions(
     base_url = os.getenv(
         "NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1"
     ).rstrip("/")
+    if httpx.URL(base_url).scheme != "https":
+        raise HTTPException(status_code=503, detail="AI sağlayıcısı için HTTPS gerekli.")
     model = payload.model or os.getenv(
         "AI_DEFAULT_MODEL", "mistralai/mistral-large-4-1t-a52b"
     )
@@ -122,12 +132,20 @@ async def chat_completions(
             headers=headers,
         )
         upstream = await client.send(upstream_request, stream=payload.stream)
+    except asyncio.CancelledError:
+        await client.aclose()
+        raise
     except httpx.TimeoutException:
         await client.aclose()
         raise HTTPException(status_code=504, detail="AI sağlayıcısı zaman aşımına uğradı.")
     except httpx.HTTPError:
         await client.aclose()
         raise HTTPException(status_code=502, detail="AI sağlayıcısına bağlanılamadı.")
+
+    if upstream.status_code == 429:
+        await upstream.aclose()
+        await client.aclose()
+        raise HTTPException(status_code=429, detail="AI hizmeti yoğun. Daha sonra tekrar deneyin.")
 
     if upstream.status_code < 200 or upstream.status_code >= 300:
         await upstream.aclose()
@@ -141,7 +159,7 @@ async def chat_completions(
     if payload.stream:
         async def stream_body() -> AsyncIterator[bytes]:
             try:
-                async for chunk in upstream.aiter_raw():
+                async for chunk in upstream.aiter_bytes():
                     yield chunk
             finally:
                 await upstream.aclose()
@@ -157,14 +175,8 @@ async def chat_completions(
         )
 
     try:
-        response_body = await upstream.aread()
-        return JSONResponse(
-            content=httpx.Response(
-                status_code=upstream.status_code,
-                content=response_body,
-                headers=upstream.headers,
-            ).json()
-        )
+        # send(stream=False) already decompressed the body. Do not decode it twice.
+        return JSONResponse(content=upstream.json())
     except (ValueError, httpx.DecodingError):
         raise HTTPException(status_code=502, detail="AI sağlayıcısından geçersiz JSON alındı.")
     finally:
