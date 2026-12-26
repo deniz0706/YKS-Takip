@@ -1,21 +1,25 @@
 package com.deniz0706.ykstakip.data.repository
 
+import android.app.Application
+
 import com.deniz0706.ykstakip.data.local.YksDatabase
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.SubjectResult
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class SqlExamRepositoryTest {
 
     @Test
@@ -75,25 +79,36 @@ class SqlExamRepositoryTest {
     fun getAllExams_emits_again_when_a_new_exam_is_saved() = runBlocking {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val repo = SqlExamRepository.getInstance(context)
-        val nextEmission = async(start = CoroutineStart.UNDISPATCHED) {
-            repo.getAllExams().drop(1).first()
+        val emissions = Channel<List<Exam>>(Channel.UNLIMITED)
+        val collector = launch {
+            repo.getAllExams().collect { emissions.send(it) }
         }
 
-        val exam = Exam(
-            id = System.currentTimeMillis(),
-            title = "Reactive update test",
-            date = LocalDate.now().toString(),
-            type = ExamType.TYT,
-            subjects = listOf(SubjectResult("Türkçe", 35, 2, 3, 35))
-        )
+        try {
+            // The first emission confirms callbackFlow has registered its SQLDelight
+            // query listener before the write happens. Without this barrier, flowOn(IO)
+            // can attach the listener after saveExam and make the test race.
+            withTimeout(5_000) { emissions.receive() }
 
-        repo.saveExam(exam)
+            val exam = Exam(
+                id = System.currentTimeMillis(),
+                title = "Reactive update test",
+                date = LocalDate.now().toString(),
+                type = ExamType.TYT,
+                subjects = listOf(SubjectResult("Türkçe", 35, 2, 3, 35))
+            )
 
-        val updated = withTimeout(5_000) { nextEmission.await() }
-        val saved = updated.firstOrNull { it.id == exam.id }
-        assert(saved != null)
-        assert(saved!!.title == "Reactive update test")
-        assert(saved.totalCorrect == 35)
+            repo.saveExam(exam)
+
+            val updated = withTimeout(5_000) { emissions.receive() }
+            val saved = updated.firstOrNull { it.id == exam.id }
+            org.junit.Assert.assertNotNull("Saved exam should appear in the next query emission", saved)
+            org.junit.Assert.assertEquals("Reactive update test", saved!!.title)
+            org.junit.Assert.assertEquals(35, saved.totalCorrect)
+        } finally {
+            collector.cancel()
+            emissions.close()
+        }
     }
 
 }
