@@ -1228,13 +1228,23 @@ fun PremiumRankingCard(
                     Text("${point.date} · ${point.title}: %s".format(
                         java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(point.rank)
                     ), style = MaterialTheme.typography.labelMedium, color = c.primary)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        androidx.compose.material3.TextButton(
+                            enabled = safeIndex > 0, onClick = { selectedIndex = safeIndex - 1 }
+                        ) { Text("Önceki") }
+                        Text("${safeIndex + 1} / ${chartPoints.size}", Modifier.align(Alignment.CenterVertically))
+                        androidx.compose.material3.TextButton(
+                            enabled = safeIndex < chartPoints.lastIndex, onClick = { selectedIndex = safeIndex + 1 }
+                        ) { Text("Sonraki") }
+                    }
                     androidx.compose.foundation.Canvas(
                         Modifier.fillMaxWidth().height(124.dp)
                             .pointerInput(chartPoints, selectedMode) {
                                 detectTapGestures { tap ->
                                     if (chartPoints.size > 1) {
-                                        selectedIndex = ((tap.x / size.width) * chartPoints.lastIndex)
-                                            .toInt().coerceIn(0, chartPoints.lastIndex)
+                                        selectedIndex = nearestRankIndex(
+                                            tap.x, size.width.toFloat(), 12.dp.toPx(), chartPoints.size
+                                        )
                                     }
                                 }
                             }

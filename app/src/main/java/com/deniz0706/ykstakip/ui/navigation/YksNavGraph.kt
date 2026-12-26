@@ -264,6 +264,7 @@ fun YksNavHost(
     )
     val theme by settingsViewModel.theme.asFlow().collectAsState(initial = "light")
     var hasAiKey by remember(appContext) { mutableStateOf(AiSecretStoreHasApiKey(appContext)) }
+    var diplomaGrade by remember(appContext) { mutableStateOf(AppSettings.getObp(appContext)?.toDouble()) }
     var previouslyPlaced by remember(appContext) { mutableStateOf(AppSettings.getPreviouslyPlaced(appContext)) }
 
     // Study screen: load persisted data off the main thread.
@@ -364,6 +365,8 @@ fun YksNavHost(
                     refreshLearningData()
                     refreshStudyPlan()
                     reviewXpRevision++
+                    diplomaGrade = AppSettings.getObp(appContext)?.toDouble()
+                    previouslyPlaced = AppSettings.getPreviouslyPlaced(appContext)
                     studyGoal = AppSettings.getDailyGoal(appContext)
                     studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     android.widget.Toast.makeText(
@@ -453,6 +456,8 @@ fun YksNavHost(
                     withContext(Dispatchers.IO) {
                         com.deniz0706.ykstakip.data.SettingsBackupManager.importJson(appContext, raw)
                     }
+                    diplomaGrade = AppSettings.getObp(appContext)?.toDouble()
+                    previouslyPlaced = AppSettings.getPreviouslyPlaced(appContext)
                     studyGoal = AppSettings.getDailyGoal(appContext)
                     studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     navController.navigate("settings") {
@@ -616,7 +621,7 @@ fun YksNavHost(
                 dailyGoal = studyGoal,
                 dailyStudyGoalMinutes = studyTimeGoalHours * 60,
                 studyDays = studyDays,
-                obp = AppSettings.getObp(appContext)?.toDouble(),
+                obp = diplomaGrade,
                 targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
                 daysLeftAyt = homeUiState.daysLeftAyt,
@@ -954,7 +959,7 @@ fun YksNavHost(
         ) { backStackEntry ->
             PremiumStatisticsScreen(
                 exams = homeUiState.exams,
-                obp = AppSettings.getObp(appContext)?.toDouble(),
+                obp = diplomaGrade,
                 targetTyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT),
                 previouslyPlaced = previouslyPlaced,
@@ -1017,6 +1022,8 @@ fun YksNavHost(
                         AppSettings.setObp(appContext, obpFloat)
                         AppSettings.setDailyGoal(appContext, dailyInt)
                         AppSettings.setDailyStudyGoalHours(appContext, studyHoursInt)
+                        diplomaGrade = AppSettings.getObp(appContext)?.toDouble()
+                        previouslyPlaced = AppSettings.getPreviouslyPlaced(appContext)
                         studyGoal = AppSettings.getDailyGoal(appContext)
                         studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                         null
