@@ -23,12 +23,14 @@ class LearningRepository(context: Context) {
 
     init {
         validateStoredLearningData()
-        migrateOldSkillsOnce()
-        migrateMebVerifiedUnitsOnce()
-        migrateMebUnitNamesV2Once()
-        migrateKitapsecOnce()
-        migrateSuppliedCurriculumOnce()
-        restoreLegacyArchiveRowsOnce()
+        if (!hasUnreadableData()) {
+            migrateOldSkillsOnce()
+            migrateMebVerifiedUnitsOnce()
+            migrateMebUnitNamesV2Once()
+            migrateKitapsecOnce()
+            migrateSuppliedCurriculumOnce()
+            restoreLegacyArchiveRowsOnce()
+        }
     }
 
     /** Detect corrupt stores before constructor migrations can write snapshots or flags. */
@@ -272,10 +274,25 @@ class LearningRepository(context: Context) {
             outcomesWriteGuard.markUnreadable()
             emptyList()
         }
+        return withStarterOutcomes(recorded)
+    }
+
+    private fun withStarterOutcomes(recorded: List<LearningOutcome>): List<LearningOutcome> {
         val byId = recorded.associateBy { it.id }
         val seeded = LearningSeed.starter.map { byId[it.id] ?: it }
         val custom = recorded.filter { it.id !in LearningSeed.starterIds }
         return seeded + custom
+    }
+
+    /** Decode both sections from one preferences snapshot, without UI fallbacks. */
+    internal fun archiveSnapshot(): Pair<List<LearningOutcome>, List<QuestionCard>> {
+        val values = prefs.all
+        fun rows(key: String) = JSONArray((values[key] ?: "[]") as String)
+        val outcomes = rows("outcomes")
+        val questions = rows("questions")
+        val progress = List(outcomes.length()) { LearningOutcome.fromJson(outcomes.getJSONObject(it)) }
+        val cards = List(questions.length()) { QuestionCard.fromJson(questions.getJSONObject(it)) }
+        return withStarterOutcomes(progress) to cards.sortedByDescending { it.createdAt }
     }
 
     fun questions(): List<QuestionCard> {
@@ -588,9 +605,11 @@ class LearningRepository(context: Context) {
         @Volatile private var instance: LearningRepository? = null
 
         /** Reuse the migrated repository across screens; create it on Dispatchers.IO. */
-        fun getInstance(context: Context): LearningRepository =
-            instance ?: synchronized(this) {
-                instance ?: LearningRepository(context.applicationContext).also { instance = it }
+        fun getInstance(context: Context): LearningRepository {
+            val app = context.applicationContext
+            return instance?.takeIf { it.app === app } ?: synchronized(this) {
+                instance?.takeIf { it.app === app } ?: LearningRepository(app).also { instance = it }
             }
+        }
     }
 }

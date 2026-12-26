@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,12 +30,25 @@ class LearningArchiveCorruptionTest {
         repository.questions()
     }
 
+    private fun verifyRefusal() {
+        val destination = java.io.File.createTempFile("existing", ".zip", context.cacheDir)
+        try {
+            destination.writeText("original")
+            val before = prefs.all.toMap()
+            assertThrows(LearningArchiveManager.UnreadableLearningArchive::class.java) {
+                LearningArchiveManager(context).exportTo(Uri.fromFile(destination))
+            }
+            assertEquals("original", destination.readText())
+            assertEquals(before, prefs.all.toMap())
+        } finally {
+            destination.delete()
+        }
+    }
+
     @Test fun corruptOutcomesRefuseArchiveExport() {
         prefs.edit().putString("outcomes", """[{"id":""").commit()
 
-        assertThrows(LearningArchiveManager.UnreadableLearningArchive::class.java) {
-            LearningArchiveManager(context).exportTo(Uri.parse("content://unused/archive.zip"))
-        }
+        verifyRefusal()
     }
 
     @Test fun corruptQuestionsRefuseArchiveExport() {
@@ -43,8 +57,6 @@ class LearningArchiveCorruptionTest {
             .putString("questions", """[{"id":""")
             .commit()
 
-        assertThrows(LearningArchiveManager.UnreadableLearningArchive::class.java) {
-            LearningArchiveManager(context).exportTo(Uri.parse("content://unused/archive.zip"))
-        }
+        verifyRefusal()
     }
 }

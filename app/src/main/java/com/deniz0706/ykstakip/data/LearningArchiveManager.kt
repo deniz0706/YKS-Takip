@@ -69,9 +69,9 @@ class LearningArchiveManager(context: Context) {
 
     /** Incomplete backups are rejected rather than omitting missing photos. */
     fun exportTo(uri: Uri): ExportResult {
-        val outcomes = repo.outcomes()
-        val questions = repo.questions()
-        if (repo.hasUnreadableData()) {
+        val (outcomes, questions) = try {
+            repo.archiveSnapshot()
+        } catch (_: Exception) {
             throw UnreadableLearningArchive()
         }
         val photos = questions.flatMap { it.photos }.distinct()
