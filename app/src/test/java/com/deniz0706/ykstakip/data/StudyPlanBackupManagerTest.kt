@@ -19,17 +19,29 @@ import org.robolectric.annotation.Config
 class StudyPlanBackupManagerTest {
 
     private lateinit var context: Context
+    private val prefs by lazy {
+        context.getSharedPreferences("yks_takip_study_plan", Context.MODE_PRIVATE)
+    }
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext<Context>()
         // Clear plan prefs before each test
-        context.getSharedPreferences("yks_takip_study_plan", Context.MODE_PRIVATE).edit().clear().apply()
+        prefs.edit().clear().commit()
     }
 
     private fun saveItem(item: StudyPlanItem) {
         StudyPlanRepository(context).save(item)
     }
+
+    private fun sampleItem(id: Long, subject: String = "Matematik") = StudyPlanItem(
+        id = id,
+        dayOfWeek = 1,
+        startTime = "08:00",
+        endTime = "10:00",
+        subject = subject,
+        topic = "Fonksiyonlar"
+    )
 
     @Test fun exportsAllPlanItems() {
         val currentWeek = java.time.LocalDate.now()
@@ -54,20 +66,16 @@ class StudyPlanBackupManagerTest {
     @Test fun mergeKeepsExistingItemsAddsNewOnes() {
         val currentWeek = java.time.LocalDate.now()
             .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).toString()
-        // Existing item
         saveItem(StudyPlanItem(id = 5, dayOfWeek = 3, startTime = "09:00", endTime = "11:00", subject = "Kimya", topic = "Organik", completed = true, completedWeek = currentWeek))
 
-        // Backup with one existing id (id=5) and one new id (id=6)
         val json = """{"schema":"yks_takip_study_plan_backup","version":1,"items":[
             {"id":5,"dayOfWeek":3,"startTime":"10:00","endTime":"12:00","subject":"Kimya","topic":"Anorganik","completed":false,"completedWeek":""},
             {"id":6,"dayOfWeek":4,"startTime":"08:00","endTime":"10:00","subject":"Biyoloji","topic":"Hücre","completed":true,"completedWeek":"$currentWeek"}
         ]}"""
         val parsed = StudyPlanBackupManager.importJson(context, json)
 
-        // id=5 should keep its original values (merge keeps existing)
         val existing = StudyPlanRepository(context).getForDay(3).single { it.id == 5L }
         assertEquals("Organik", existing.topic)
-        // id=6 should be added
         val added = StudyPlanRepository(context).getForDay(4).single { it.id == 6L }
         assertEquals("Biyoloji", added.subject)
         assertTrue(added.completed)
@@ -91,5 +99,53 @@ class StudyPlanBackupManagerTest {
         val json = StudyPlanBackupManager.exportJson(context)
         val parsed = StudyPlanBackupManager.importJson(context, json)
         assertTrue(parsed.items.isEmpty())
+    }
+
+    @Test fun corruptLocalJsonRefusesExportAndPreservesOriginal() {
+        val corrupt = """[{"id":"""
+        prefs.edit().putString("study_plan_items", corrupt).commit()
+
+        assertThrows(IllegalStateException::class.java) {
+            StudyPlanBackupManager.exportJson(context)
+        }
+        assertEquals(corrupt, prefs.getString("study_plan_items", null))
+    }
+
+    @Test fun corruptLocalJsonRefusesImportWithoutReplacingOriginal() {
+        val corrupt = """not-valid-json"""
+        prefs.edit().putString("study_plan_items", corrupt).commit()
+        val backup = """{"schema":"yks_takip_study_plan_backup","version":1,"items":[
+            {"id":77,"dayOfWeek":1,"startTime":"08:00","endTime":"09:00","subject":"Fizik"}
+        ]}"""
+
+        assertThrows(IllegalStateException::class.java) {
+            StudyPlanBackupManager.importJson(context, backup)
+        }
+        assertEquals(corrupt, prefs.getString("study_plan_items", null))
+    }
+
+    @Test fun repairedValidJsonReenablesWritesOnSameRepository() {
+        val repository = StudyPlanRepository(context)
+        prefs.edit().putString("study_plan_items", """[{"id":""").commit()
+        assertTrue(repository.getAll().isEmpty())
+        assertTrue(repository.hasUnreadableLegacyData())
+
+        prefs.edit().putString(
+            "study_plan_items",
+            """[{"id":1,"dayOfWeek":1,"startTime":"08:00","endTime":"09:00","subject":"Matematik","topic":"","completed":false,"completedWeek":""}]"""
+        ).commit()
+
+        assertEquals(1, repository.getAll().size)
+        assertFalse(repository.hasUnreadableLegacyData())
+        repository.save(sampleItem(2, "Fizik"))
+        assertEquals(2, StudyPlanRepository(context).getAll().size)
+    }
+
+    @Test fun absentStoreCanBeWritten() {
+        val repository = StudyPlanRepository(context)
+        assertTrue(repository.getAll().isEmpty())
+        assertFalse(repository.hasUnreadableLegacyData())
+        repository.save(sampleItem(3))
+        assertEquals(1, StudyPlanRepository(context).getAll().size)
     }
 }
