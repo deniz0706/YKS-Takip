@@ -53,7 +53,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.asFlow
-import androidx.lifecycle.asLiveData
 import androidx.lifecycle.lifecycleScope
 import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
@@ -94,12 +93,15 @@ import com.deniz0706.ykstakip.ui.study.PremiumStudyScreen
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksTheme
 import com.deniz0706.ykstakip.ui.viewmodel.HomeViewModel
-import com.deniz0706.ykstakip.viewmodel.ExamViewModel
+import kotlinx.coroutines.flow.first
+import com.deniz0706.ykstakip.data.LearningArchiveManager
+import com.deniz0706.ykstakip.data.StudyPlanBackupManager
+import kotlinx.coroutines.CancellationException
 import com.deniz0706.ykstakip.viewmodel.SettingsViewModel
 import com.deniz0706.ykstakip.viewmodel.StudyViewModel
 import com.deniz0706.ykstakip.viewmodel.AiCoachViewModel
 import kotlinx.coroutines.flow.StateFlow
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -247,22 +249,20 @@ fun YksNavHost(
     val homeViewModel: HomeViewModel = viewModel(
         factory = HomeViewModelFactory(appContext as android.app.Application)
     )
-    val homeUiState by homeViewModel.uiState.collectAsState()
+    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
 
-    val examViewModel: ExamViewModel = viewModel(
-        factory = ExamViewModelFactory(appContext as android.app.Application)
-    )
-    val exams by examViewModel.exams.asFlow().collectAsState(initial = emptyList())
+    val examRepository = remember(appContext) { SqlExamRepository.getInstance(appContext) }
+    val exams by homeViewModel.exams.collectAsStateWithLifecycle()
 
     val studyViewModel: StudyViewModel = viewModel(
         factory = StudyViewModelFactory(appContext as android.app.Application)
     )
-    val studyDays by studyViewModel.days.asFlow().collectAsState(initial = emptyList())
+    val studyDays by remember(studyViewModel) { studyViewModel.days.asFlow() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val settingsViewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModelFactory(appContext as android.app.Application)
     )
-    val theme by settingsViewModel.theme.asFlow().collectAsState(initial = "light")
+    val theme by remember(settingsViewModel) { settingsViewModel.theme.asFlow() }.collectAsStateWithLifecycle(initialValue = "light")
     var hasAiKey by remember(appContext) { mutableStateOf(AiSecretStoreHasApiKey(appContext)) }
 
     // Study screen: load persisted data off the main thread.
@@ -328,6 +328,16 @@ fun YksNavHost(
         reviewXpByDate = withContext(Dispatchers.IO) { reviewXpRepository.getAll() }
     }
 
+    fun showArchiveFailure(error: Exception, fallback: String) {
+        if (error is CancellationException) throw error
+        val message = when (error) {
+            is LearningArchiveManager.UnreadableLearningArchive,
+            is StudyPlanBackupManager.UnreadableStudyPlan -> error.message ?: fallback
+            else -> fallback
+        }
+        android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
+    }
+
     // Activity Result launchers for file operations
     val exportFullLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -339,8 +349,8 @@ fun YksNavHost(
                     withContext(Dispatchers.IO) {
                         com.deniz0706.ykstakip.data.FullBackupManager.exportTo(appContext, destination)
                     }
-                } catch (_: Exception) {
-                    // The screen presents a non-destructive error state.
+                } catch (error: Exception) {
+                    showArchiveFailure(error, "Tam yedek oluşturulamadı. Dosyayı kullanmayın.")
                 } finally {
                     fullBackupBusy = false
                 }
@@ -358,7 +368,6 @@ fun YksNavHost(
                         val prepared = com.deniz0706.ykstakip.data.FullBackupManager.prepareImport(appContext, source)
                         com.deniz0706.ykstakip.data.FullBackupManager.merge(appContext, prepared)
                     }
-                    examViewModel.refresh()
                     studyViewModel.refresh()
                     refreshLearningData()
                     refreshStudyPlan()
@@ -390,7 +399,7 @@ fun YksNavHost(
                 runCatching {
                     withContext(Dispatchers.IO) {
                         com.deniz0706.ykstakip.data.BackupManager.writeToUri(
-                            appContext.contentResolver, destination, homeUiState.exams
+                            appContext.contentResolver, destination, examRepository.getAllExams().first()
                         )
                     }
                 }.onFailure {
@@ -409,8 +418,7 @@ fun YksNavHost(
                 }
                 when (result) {
                     is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Success -> {
-                        result.exams.forEach { examViewModel.saveExam(it) }
-                        examViewModel.refresh()
+                        result.exams.forEach { examRepository.saveExam(it) }
                         android.widget.Toast.makeText(appContext, "${result.exams.size} deneme içe aktarıldı.", android.widget.Toast.LENGTH_LONG).show()
                     }
                     is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Error -> {
@@ -512,30 +520,43 @@ fun YksNavHost(
     val exportLearningLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
-        uri?.let {
-            try {
+        uri?.let { destination ->
+            coroutineScope.launch {
                 learningZipBusy = true
-                com.deniz0706.ykstakip.data.LearningArchiveManager(appContext).exportTo(it)
-            } catch (e: Exception) {
-                // Error feedback handled by caller
-            } finally {
-                learningZipBusy = false
+                try {
+                    withContext(Dispatchers.IO) {
+                        LearningArchiveManager(appContext).exportTo(destination)
+                    }
+                } catch (error: Exception) {
+                    showArchiveFailure(error, "Öğrenme yedeği oluşturulamadı. Dosyayı kullanmayın.")
+                } finally {
+                    learningZipBusy = false
+                }
             }
         }
     }
     val importLearningLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let {
-            try {
+        uri?.let { source ->
+            coroutineScope.launch {
                 learningZipBusy = true
-                val prepared = com.deniz0706.ykstakip.data.LearningArchiveManager(appContext).prepareImport(it)
-                com.deniz0706.ykstakip.data.LearningArchiveManager(appContext).merge(prepared)
-                refreshLearningData()
-            } catch (e: Exception) {
-                // Error feedback handled by caller
-            } finally {
-                learningZipBusy = false
+                try {
+                    withContext(Dispatchers.IO) {
+                        val manager = LearningArchiveManager(appContext)
+                        val prepared = manager.prepareImport(source)
+                        try {
+                            manager.merge(prepared)
+                        } finally {
+                            prepared.discard()
+                        }
+                    }
+                    refreshLearningData()
+                } catch (error: Exception) {
+                    showArchiveFailure(error, "Öğrenme yedeği içe aktarılamadı.")
+                } finally {
+                    learningZipBusy = false
+                }
             }
         }
     }
@@ -663,7 +684,7 @@ fun YksNavHost(
                 onSave = { exam ->
                     coroutineScope.launch {
                         runCatching {
-                            examViewModel.saveExam(exam)
+                            examRepository.saveExam(exam)
                             exam.subjects.flatMap { it.weakTopics }.toSet().forEach { outcomeId ->
                                 check(learningRepository.markWrong(outcomeId, "exam-entry:${exam.id}:$outcomeId")) {
                                     "Deneme kaydedildi ancak öğrenme sonucu güncellenemedi."
@@ -699,7 +720,7 @@ fun YksNavHost(
                     onSave = { updated ->
                         coroutineScope.launch {
                             runCatching {
-                                examViewModel.saveExam(updated)
+                                examRepository.saveExam(updated)
                                 val previousWrongIds = editingExam.subjects.flatMap { it.weakTopics }.toSet()
                                 val newlyWrongIds = updated.subjects.flatMap { it.weakTopics }.toSet() - previousWrongIds
                                 newlyWrongIds.forEach { outcomeId ->
@@ -748,7 +769,7 @@ fun YksNavHost(
                 },
                 onDelete = {
                     coroutineScope.launch {
-                        runCatching { examViewModel.deleteExam(exam.id) }
+                        runCatching { examRepository.deleteExam(exam.id) }
                         .onSuccess {
                             navController.popBackStack()
                         }.onFailure { error ->
@@ -1160,18 +1181,9 @@ private class HomeViewModelFactory(
     private val application: android.app.Application
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        val examRepo: com.deniz0706.ykstakip.domain.repository.ExamRepository = SqlExamRepository(application)
+        val examRepo: com.deniz0706.ykstakip.domain.repository.ExamRepository = SqlExamRepository.getInstance(application)
         val learningRepo: com.deniz0706.ykstakip.domain.repository.LearningRepository = LegacyLearningRepositoryAdapter(application)
         return HomeViewModel(application, examRepo, learningRepo) as T
-    }
-}
-
-/** ViewModel factory for ExamViewModel. */
-private class ExamViewModelFactory(
-    private val application: android.app.Application
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return ExamViewModel(application) as T
     }
 }
 
@@ -1193,7 +1205,6 @@ private class SettingsViewModelFactory(
     }
 }
 
-/** ViewModel factory for StatisticsViewModel. */
 /** ViewModel factory for AiCoachViewModel. */
 private class AiCoachViewModelFactory(
     private val application: android.app.Application

@@ -65,14 +65,14 @@ class LearningArchiveManager(context: Context) {
         return total
     }
 
+    class UnreadableLearningArchive : IOException("Öğrenme verileri okunamadı. Yedek oluşturulmadı.")
+
     /** Incomplete backups are rejected rather than omitting missing photos. */
     fun exportTo(uri: Uri): ExportResult {
-        val outcomes = repo.outcomes()
-        val questions = repo.questions()
-        if (repo.hasUnreadableData()) {
-            throw IOException(
-                "Öğrenme verileri okunamadı. Eksik veya boş bir yedek oluşturulmadı."
-            )
+        val (outcomes, questions) = try {
+            repo.archiveSnapshot()
+        } catch (_: Exception) {
+            throw UnreadableLearningArchive()
         }
         val photos = questions.flatMap { it.photos }.distinct()
         if (photos.size > maxImages) throw IOException("Fotoğraf sayısı sınırı aşıldı")

@@ -95,11 +95,13 @@ sqldelight {
     }
 }
 
+val lifecycleVersion = "2.9.4"
+
 configurations.configureEach {
     resolutionStrategy.eachDependency {
         if (requested.group == "androidx.lifecycle") {
-            useVersion("2.9.4")
-            because("Align Lifecycle artifacts with the Kotlin 2.2 / AGP 8.10 toolchain.")
+            useVersion(lifecycleVersion)
+            because("Keep direct and transitive Lifecycle artifacts on the same version.")
         }
     }
 }
@@ -118,17 +120,15 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.fragment:fragment-ktx:1.8.2")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.4")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.4")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.8.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:$lifecycleVersion")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleVersion")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleVersion")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:$lifecycleVersion")
+    implementation("androidx.lifecycle:lifecycle-livedata-ktx:$lifecycleVersion")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("androidx.activity:activity-ktx:1.9.1")
 
     implementation("androidx.navigation:navigation-compose:2.8.2")
-    implementation("androidx.navigation:navigation-fragment-ktx:2.8.2")
 
     implementation("androidx.sqlite:sqlite:2.4.0")
     implementation("com.squareup.sqldelight:runtime:1.5.5")
@@ -141,7 +141,6 @@ dependencies {
     testImplementation("org.json:json:20260814")
     testImplementation("com.squareup.sqldelight:sqlite-driver:1.5.5")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.0")
-    testImplementation("androidx.navigation:navigation-testing:2.10.2")
 
     debugImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

@@ -43,12 +43,14 @@ jobs:
           java-version: '17'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: '8.14.9'
+      - name: Inspect runtime dependency selection
+        run: |
+          ./gradlew :app:dependencyInsight --configuration debugRuntimeClasspath --dependency androidx.lifecycle:lifecycle-runtime
+          ./gradlew :app:dependencyInsight --configuration debugRuntimeClasspath --dependency androidx.navigation:navigation-compose
       - name: Run unit tests
-        run: gradle --no-daemon :domain:jvmTest :core:domain:jvmTest :core:database:jvmTest :core:database:compileDebugKotlinAndroid testDebugUnitTest
+        run: ./gradlew --no-daemon :domain:jvmTest :core:domain:jvmTest :core:database:jvmTest :core:database:compileDebugKotlinAndroid testDebugUnitTest
       - name: Assemble debug APK
-        run: gradle --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v7
         with:
