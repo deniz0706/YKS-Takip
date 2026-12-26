@@ -45,8 +45,9 @@ object SettingsBackupManager {
         require(obj.optString("schema") == SCHEMA) { "Bu ayarlar yedeği değil." }
         require(obj.optInt("version") == 1) { "Bilinmeyen ayarlar yedek sürümü." }
 
-        val obpRaw = obj.optString("obp", "")
-        val obp = if (obpRaw.isEmpty()) null else obpRaw.toFloat()
+        // Validate the complete payload before applying any setting. Older backups
+        // may encode OBP as a numeric string, so keep accepting that representation.
+        val obp = nullableObp(obj)
         val targetNetTyt = nullableFloat(obj, "target_net_tyt")
         val targetNetAyt = nullableFloat(obj, "target_net_ayt")
         val examDateMillis = if (obj.isNull("exam_date_millis")) null else obj.optLong("exam_date_millis")
@@ -71,6 +72,21 @@ object SettingsBackupManager {
 
         return Parsed(obp, targetNetTyt, targetNetAyt, examDateMillis, dailyGoal,
             dailyStudyGoalHours, learningField, aiBaseUrl, aiModel)
+    }
+
+    private fun nullableObp(obj: JSONObject): Float? {
+        if (!obj.has("obp") || obj.isNull("obp")) return null
+        val raw = obj.opt("obp")
+        val value = when (raw) {
+            is Number -> raw.toFloat()
+            is String -> raw.trim().takeIf { it.isNotEmpty() }?.toFloatOrNull()
+                ?: throw IllegalArgumentException("Yedekteki OBP sayısal değil.")
+            else -> throw IllegalArgumentException("Yedekteki OBP sayısal değil.")
+        }
+        require(value.isFinite() && value in 0f..100f) {
+            "Yedekteki OBP 0–100 aralığında olmalı."
+        }
+        return value
     }
 
     private fun nullableFloat(obj: JSONObject, key: String): Float? {
