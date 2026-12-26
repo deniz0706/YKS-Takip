@@ -105,7 +105,7 @@ class StudyPlanBackupManagerTest {
         val corrupt = """[{"id":"""
         prefs.edit().putString("study_plan_items", corrupt).commit()
 
-        assertThrows(IllegalStateException::class.java) {
+        assertThrows(StudyPlanBackupManager.UnreadableStudyPlan::class.java) {
             StudyPlanBackupManager.exportJson(context)
         }
         assertEquals(corrupt, prefs.getString("study_plan_items", null))

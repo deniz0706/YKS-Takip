@@ -43,6 +43,10 @@ jobs:
           java-version: '21'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+      - name: Inspect runtime dependency selection
+        run: |
+          ./gradlew :app:dependencyInsight --configuration debugRuntimeClasspath --dependency androidx.lifecycle:lifecycle-runtime
+          ./gradlew :app:dependencyInsight --configuration debugRuntimeClasspath --dependency androidx.navigation:navigation-compose
       - name: Run unit tests
         run: ./gradlew --no-daemon :domain:jvmTest :core:domain:jvmTest :core:database:jvmTest :core:database:compileDebugKotlinAndroid testDebugUnitTest
       - name: Assemble debug APK

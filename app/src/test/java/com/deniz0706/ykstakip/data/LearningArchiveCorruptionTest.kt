@@ -3,7 +3,6 @@ package com.deniz0706.ykstakip.data
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
-import java.io.IOException
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
@@ -33,7 +32,7 @@ class LearningArchiveCorruptionTest {
     @Test fun corruptOutcomesRefuseArchiveExport() {
         prefs.edit().putString("outcomes", """[{"id":""").commit()
 
-        assertThrows(IOException::class.java) {
+        assertThrows(LearningArchiveManager.UnreadableLearningArchive::class.java) {
             LearningArchiveManager(context).exportTo(Uri.parse("content://unused/archive.zip"))
         }
     }
@@ -44,7 +43,7 @@ class LearningArchiveCorruptionTest {
             .putString("questions", """[{"id":""")
             .commit()
 
-        assertThrows(IOException::class.java) {
+        assertThrows(LearningArchiveManager.UnreadableLearningArchive::class.java) {
             LearningArchiveManager(context).exportTo(Uri.parse("content://unused/archive.zip"))
         }
     }
