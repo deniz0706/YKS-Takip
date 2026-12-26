@@ -661,7 +661,7 @@ fun YksNavHost(
             ExamEntryScreen(
                 initialType = initialType,
                 onBack = { navController.popBackStack() },
-                onSave = { exam ->
+                onSave = { exam, onFinished ->
                     coroutineScope.launch {
                         runCatching {
                             examViewModel.saveExam(exam)
@@ -672,8 +672,10 @@ fun YksNavHost(
                             }
                         }.onSuccess {
                             refreshLearningData()
+                            onFinished(true)
                             navController.popBackStack()
                         }.onFailure { error ->
+                            onFinished(false)
                             android.widget.Toast.makeText(
                                 appContext,
                                 error.message ?: "Deneme kaydedilemedi.",
@@ -697,7 +699,7 @@ fun YksNavHost(
                 ExamEntryScreen(
                     initialExam = editingExam,
                     onBack = { navController.popBackStack() },
-                    onSave = { updated ->
+                    onSave = { updated, onFinished ->
                         coroutineScope.launch {
                             runCatching {
                                 examViewModel.saveExam(updated)
@@ -710,8 +712,10 @@ fun YksNavHost(
                                 }
                             }.onSuccess {
                                 refreshLearningData()
+                                onFinished(true)
                                 navController.popBackStack()
                             }.onFailure { error ->
+                                onFinished(false)
                                 android.widget.Toast.makeText(
                                     appContext,
                                     error.message ?: "Deneme güncellenemedi.",

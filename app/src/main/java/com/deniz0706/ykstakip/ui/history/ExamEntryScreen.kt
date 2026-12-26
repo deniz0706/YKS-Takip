@@ -58,11 +58,13 @@ import java.time.LocalDate
 @Composable
 fun ExamEntryScreen(
     onBack: () -> Unit,
-    onSave: (Exam) -> Unit,
+    onSave: (Exam, (Boolean) -> Unit) -> Unit,
     initialExam: Exam? = null,
     initialType: ExamType = ExamType.TYT
 ) {
     val colors = MaterialTheme.colorScheme
+    var isSaving by remember { mutableStateOf(false) }
+    var pendingExamId by remember(initialExam?.id) { mutableStateOf(initialExam?.id) }
     val choiceColors = FilterChipDefaults.filterChipColors(
         containerColor = colors.surfaceContainerHighest,
         labelColor = colors.onSurface,
@@ -318,14 +320,19 @@ fun ExamEntryScreen(
         }
 
         YksButton(
-            text = if (initialExam == null) "Denemeyi Kaydet" else "Değişiklikleri Kaydet",
+            text = when {
+                isSaving -> "Kaydediliyor…"
+                initialExam == null -> "Denemeyi Kaydet"
+                else -> "Değişiklikleri Kaydet"
+            },
             onClick = {
-                if (canSave) {
+                if (canSave && !isSaving) {
+                    isSaving = true
                     // Learning outcomes are updated by the navigation save callback only
                     // after the exam row has been committed successfully.
                     onSave(
                         Exam(
-                            id = initialExam?.id ?: System.currentTimeMillis(),
+                            id = pendingExamId ?: System.currentTimeMillis().also { pendingExamId = it },
                             title = title.trim(),
                             date = date,
                             type = type,
@@ -335,10 +342,12 @@ fun ExamEntryScreen(
                             publisher = publisher.trim(),
                             isBranchExam = isBranchExam
                         )
-                    )
+                    ) { succeeded ->
+                        if (!succeeded) isSaving = false
+                    }
                 }
             },
-            enabled = canSave,
+            enabled = canSave && !isSaving,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(72.dp))

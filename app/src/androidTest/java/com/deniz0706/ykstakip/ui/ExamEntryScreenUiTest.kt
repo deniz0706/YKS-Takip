@@ -3,17 +3,19 @@ package com.deniz0706.ykstakip.ui
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.deniz0706.ykstakip.domain.model.Exam
 import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.ui.history.ExamEntryScreen
 import com.deniz0706.ykstakip.ui.theme.YksTheme
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
@@ -34,7 +36,7 @@ class ExamEntryScreenUiTest {
             YksTheme {
                 ExamEntryScreen(
                     onBack = {},
-                    onSave = { saved.set(it) }
+                    onSave = { exam, finished -> saved.set(exam); finished(true) }
                 )
             }
         }
@@ -51,12 +53,67 @@ class ExamEntryScreenUiTest {
             assertEquals(120, exam.totalQuestions)
         }
     }
+
+    @Test
+    fun rapidDoubleTapSubmitsOnlyOnceWhileSaveIsPending() {
+        val saveCalls = AtomicInteger(0)
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(
+                    onBack = {},
+                    onSave = { _, _ -> saveCalls.incrementAndGet() }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Deneme adı *").performTextInput("Çift Tıklama")
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().performTouchInput {
+            click()
+            click()
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(1, saveCalls.get())
+        }
+    }
+
+    @Test
+    fun failedSaveReenablesSubmissionForRetry() {
+        val attempts = AtomicInteger(0)
+        val firstExamId = AtomicReference<Long?>(null)
+        val stableIdRetries = AtomicInteger(0)
+        composeRule.setContent {
+            YksTheme {
+                ExamEntryScreen(
+                    onBack = {},
+                    onSave = { exam, finished ->
+                        attempts.incrementAndGet()
+                        firstExamId.compareAndSet(null, exam.id)
+                        if (firstExamId.get() == exam.id) stableIdRetries.incrementAndGet()
+                        finished(false)
+                    }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Deneme adı *").performTextInput("Tekrar Denemesi")
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(2, attempts.get())
+            assertEquals(2, stableIdRetries.get())
+        }
+    }
+
     @Test
     fun composite_subject_can_be_split_into_child_subject_results() {
         val saved = AtomicReference<Exam?>(null)
         composeRule.setContent {
             YksTheme {
-                ExamEntryScreen(onBack = {}, onSave = { saved.set(it) })
+                ExamEntryScreen(onBack = {}, onSave = { exam, finished -> saved.set(exam); finished(true) })
             }
         }
 
@@ -78,7 +135,7 @@ class ExamEntryScreenUiTest {
         val saved = AtomicReference<Exam?>(null)
         composeRule.setContent {
             YksTheme {
-                ExamEntryScreen(onBack = {}, onSave = { saved.set(it) })
+                ExamEntryScreen(onBack = {}, onSave = { exam, finished -> saved.set(exam); finished(true) })
             }
         }
 
@@ -101,12 +158,12 @@ class ExamEntryScreenUiTest {
         val saved = AtomicReference<Exam?>(null)
         composeRule.setContent {
             YksTheme {
-                ExamEntryScreen(onBack = {}, onSave = { saved.set(it) }, initialType = ExamType.AYT)
+                ExamEntryScreen(onBack = {}, onSave = { exam, finished -> saved.set(exam); finished(true) }, initialType = ExamType.AYT)
             }
         }
 
         composeRule.onNodeWithText("Deneme adı *").performTextInput("AYT Süre Sınırı")
-        composeRule.onAllNodesWithText("Süre (dakika, en fazla 180)").onFirst()
+        composeRule.onAllNodesWithText("Süre (dakika, en fazla 180)")[0]
             .performTextInput("999")
         composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
 
@@ -121,12 +178,12 @@ class ExamEntryScreenUiTest {
     fun subject_net_updates_live_and_answer_values_are_bounded() {
         composeRule.setContent {
             YksTheme {
-                ExamEntryScreen(onBack = {}, onSave = {})
+                ExamEntryScreen(onBack = {}, onSave = { _, finished -> finished(true) })
             }
         }
 
-        composeRule.onAllNodesWithText("Doğru").onFirst().performTextInput("99")
-        composeRule.onAllNodesWithText("Yanlış").onFirst().performTextInput("8")
+        composeRule.onAllNodesWithText("Doğru")[0].performTextInput("99")
+        composeRule.onAllNodesWithText("Yanlış")[0].performTextInput("8")
 
         // Each answer field is capped at the subject's 40-question limit; the combined total remains invalid until corrected.
         composeRule.onNodeWithText("Net: 38,00").assertExists()
@@ -140,13 +197,13 @@ class ExamEntryScreenUiTest {
             YksTheme {
                 ExamEntryScreen(
                     onBack = {},
-                    onSave = { saved.set(it) }
+                    onSave = { exam, finished -> saved.set(exam); finished(true) }
                 )
             }
         }
 
         composeRule.onNodeWithText("Deneme adı *").performTextInput("Süre Sınırı")
-        composeRule.onAllNodesWithText("Süre (dakika, en fazla 165)").onFirst()
+        composeRule.onAllNodesWithText("Süre (dakika, en fazla 165)")[0]
             .performTextInput("999")
         composeRule.onNodeWithText("Denemeyi Kaydet").performScrollTo().assertIsEnabled().performClick()
 
