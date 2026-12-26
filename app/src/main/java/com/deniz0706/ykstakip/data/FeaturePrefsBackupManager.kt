@@ -77,9 +77,9 @@ internal object FeaturePrefsBackupManager {
                     else -> error("Bilinmeyen özellik yedek türü.")
                 }
             }
-            editor
+            name to editor
         }
-        edits.forEach { editor ->
+        edits.forEach { (name, editor) ->
             check(editor.commit()) { "Yerel özellik verileri kaydedilemedi: $name" }
         }
     }
