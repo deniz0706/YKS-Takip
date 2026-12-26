@@ -1,6 +1,11 @@
 package com.deniz0706.ykstakip.data
 
 import android.content.Context
+import com.deniz0706.ykstakip.data.repository.SqlExamRepository
+import com.deniz0706.ykstakip.domain.model.Exam
+import com.deniz0706.ykstakip.domain.model.SubjectResult
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -221,12 +226,20 @@ class FullBackupV1MigrationTest {
         val journal = StudyRepository(context)
         val memory = AiMemoryRepository(context)
         AppSettings.setPreviouslyPlaced(context, true)
+        val exams = SqlExamRepository.getInstance(context)
+        val branch = Exam(
+            id = 901L, title = "Fizik", date = day.date, type = ExamType.TYT,
+            subjects = listOf(SubjectResult("Fizik", 5, 1, 1, 10, listOf("Aynalar"))),
+            isBranchExam = true
+        )
+        runBlocking { exams.saveExam(branch) }
         journal.save(day)
         memory.remember("Çarşamba tekrar yap")
         AppSettings.setObp(context, 88.2f)
         try {
             FullBackupManager.exportTo(context, uri)
             AppSettings.setPreviouslyPlaced(context, false)
+            runBlocking { exams.deleteExam(branch.id) }
             journal.delete(day.date)
             memory.removeReviewed(memory.all())
             AppSettings.setObp(context, null)
@@ -235,6 +248,7 @@ class FullBackupV1MigrationTest {
                 val result = FullBackupManager.merge(context, prepared)
                 assertEquals(if (attempt == 0) 1 else 0, result.studyDaysAdded)
                 assertTrue(AppSettings.getPreviouslyPlaced(context))
+                assertEquals(branch, runBlocking { exams.getExamById(branch.id).first() })
                 assertEquals(day, journal.get(day.date))
                 assertEquals(88.2f, AppSettings.getObp(context)!!, 0.001f)
                 assertEquals("Çarşamba tekrar yap", memory.all().single().content)
