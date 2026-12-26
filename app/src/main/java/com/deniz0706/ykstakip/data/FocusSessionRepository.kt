@@ -1,7 +1,8 @@
 package com.deniz0706.ykstakip.data
 
+import com.deniz0706.ykstakip.domain.FocusTimerMath
+import com.deniz0706.ykstakip.domain.FocusSessionSaveMath
 import android.content.Context
-import com.deniz0706.ykstakip.domain.model.StudyDay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -217,12 +218,9 @@ class FocusSessionRepository(context: Context) {
         if (minutes <= 0) return SaveResult.NoTime
         if (minutes > MAX_MINUTES) return SaveResult.DailyLimit
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val previous = studyRepository.get(date)
-        if (studyRepository.hasUnreadableLegacyData()) return SaveResult.JournalError
-        val merged = StudyTimeAddition.add(previous, date, minutes) ?: return SaveResult.DailyLimit
         return runCatching {
-            studyRepository.save(merged)
-            SaveResult.Saved(minutes, 0)
+            if (studyRepository.addMinutes(date, minutes)) SaveResult.Saved(minutes, 0)
+            else SaveResult.DailyLimit
         }.getOrElse { SaveResult.JournalError }
     }
 

@@ -1,5 +1,6 @@
 package com.deniz0706.ykstakip.data
 
+import com.deniz0706.ykstakip.domain.FocusSessionSaveMath
 import android.content.Context
 import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.widget.StudySummaryWidgetProvider
@@ -38,6 +39,15 @@ class StudyRepository(context: Context) {
         val index = current.indexOfFirst { it.date == studyDay.date }
         if (index >= 0) current[index] = studyDay else current.add(studyDay)
         persist(current)
+    }
+
+    /** Keep the read and write under the same lock as widget and session updates. */
+    internal fun addMinutes(date: String, minutes: Int): Boolean = synchronized(SESSION_WRITE_LOCK) {
+        val day = get(date)
+        writeGuard.requireWritable()
+        val updated = StudyTimeAddition.add(day, date, minutes) ?: return false
+        save(updated)
+        true
     }
 
     fun addQuestions(date: String, count: Int) = synchronized(SESSION_WRITE_LOCK) {
