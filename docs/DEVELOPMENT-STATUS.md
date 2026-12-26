@@ -1,5 +1,14 @@
 # YKS Takip 4.0 — Development Status
 
+## 4.0/maintenance · #109, #102 ve #103
+
+Taban f0df61e9 (#153, main f1e1c56a üzerine). Cihaz kabulü gereken #152 değişiklikleri bu bakım paketinin dışında kaldı. Üretim uygulaması DatabaseHolder üzerinden yks_takip.db ve SQLDelight 1.5.5 kullanıyor. Ortak core/database katmanı ikinci bir kalıcı kayıt sahibi olarak etkinleştirilmedi. Şema ve imza aynı kaldı.
+
+- YT-003, YT-004 ve YT-005 için kullanılmayan navigation-testing, navigation-fragment ve fragment-ktx kaldırıldı. Lifecycle istekleri çözümlemedeki 2.9.4 ile eşitlendi. CI çözümleme raporu üretir. Gradle 8.14.9 dağıtım ve Wrapper JAR SHA-256 değerleri resmî özetlerle eşleşti. Wrapper ile yerelde üç JVM test görevi günceldi, domain:jvmTest için kaynak yoktu.
+- YT-006 için gezinme ve kaynak taramasında çağrılmayan altı New ekranı ve StatisticsViewModel kaldırıldı. YT-018 için geçmiş ve ana ekran tek StateFlow kullanıyor. HomeViewModelTest beş güncellemede abonelik sayısını denetliyor.
+- YT-011 ve YT-012 için ZIP hatası yutulmuyor. Bozuk bölüm kullanıcıya belirtiliyor. Dosya işlemleri IO üzerinde ve geçici öğrenme arşivi finally içinde temizleniyor. YT-013 doğrulaması #153 kapsamında.
+- Android birim testleri, derleme ve iOS sonuçları için PR son commit kontrollerini esas alın. Fiziksel cihaz, kurulu imza eşleşmesi ve Play yayını bekliyor. Geri dönüşte bakım commit'leri geri alınabilir. Veri temizliği gerekmez.
+
 Updated: 2026-11-26
 
 ## Current integration point
