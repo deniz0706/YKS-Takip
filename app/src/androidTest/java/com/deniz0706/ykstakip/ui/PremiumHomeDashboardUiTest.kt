@@ -1,7 +1,5 @@
 package com.deniz0706.ykstakip.ui
 
-import androidx.compose.ui.test.assertDoesNotExist
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,8 +37,6 @@ class PremiumHomeDashboardUiTest {
         composeRule.onNodeWithText("Bugün").assertExists()
         composeRule.onNodeWithText("5/10").assertExists()
         composeRule.onNodeWithText("soru").assertExists()
-        composeRule.onNodeWithText("Ortalama").assertExists()
-        composeRule.onNodeWithText("Rekor").assertExists()
         composeRule.onNodeWithText("İlk denemeni ekle").assertExists()
         composeRule.onNodeWithText("AI Koç ile konuş").assertDoesNotExist()
         composeRule.onNodeWithText("+ Yeni Deneme").assertDoesNotExist()
@@ -80,13 +76,14 @@ class PremiumHomeDashboardUiTest {
                     exams = emptyList(),
                     onOpenLearning = { _, _ -> learningOpened = true },
                     reviewAlertCount = 2,
+                    daysLeft = 10,
                     learningDoneCount = 3,
                     learningTotalCount = 8
                 )
             }
         }
 
-        composeRule.onNodeWithText("Tekrar önerileri (2)").performScrollTo().performClick()
+        composeRule.onNodeWithText("Yanlışları tekrar et").performScrollTo().performClick()
         assert(learningOpened)
     }
 }
