@@ -58,10 +58,10 @@ class AiCoachViewModel(application: Application) : AndroidViewModel(application)
         _uiState.value = uiState.value.copy(hasApiKey = AiSecretStore.hasApiKey(context))
     }
 
-    val supportsImages = AiVisionCapabilities.supportsImages(AppSettings.getAiModel(context))
+    val supportsImages get() = AiVisionCapabilities.supportsImages(AppSettings.getAiModel(context))
 
     fun selectImage(uri: Uri?) {
-        if (!uiState.value.isSending && supportsImages) {
+        if (!uiState.value.isSending && (uri == null || supportsImages)) {
             _uiState.value = uiState.value.copy(attachment = uri, error = null)
         }
     }
@@ -102,6 +102,10 @@ class AiCoachViewModel(application: Application) : AndroidViewModel(application)
         val before = uiState.value
         val draft = before.draft.trim()
         if (draft.isEmpty() || before.isSending || !before.hasApiKey) return
+        if (before.attachment != null && !supportsImages) {
+            _uiState.value = before.copy(error = "Seçili model görsel desteklemiyor. Görseli kaldırın veya modeli değiştirin.")
+            return
+        }
         if (draft.length > 4000) {
             _uiState.value = before.copy(error = "Mesaj en fazla 4000 karakter olabilir.")
             return

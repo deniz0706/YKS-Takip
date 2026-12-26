@@ -177,32 +177,41 @@ class NvidiaAiService(private val context: Context) {
         var receivedDone = false
 
         while (true) {
-                currentCoroutineContext().ensureActive()
-                val line = reader.readLine() ?: break
-                if (!line.startsWith("data:")) continue
-                val data = line.substring(5).trim()
-                if (data.isEmpty()) continue
-                if (data == "[DONE]") {
-                    receivedDone = true
-                    break
-                }
+            currentCoroutineContext().ensureActive()
+            val line = reader.readLine() ?: break
+            if (!line.startsWith("data:")) continue
+            val data = line.substring(5).trim()
+            if (data.isEmpty()) continue
+            if (data == "[DONE]") {
+                receivedDone = true
+                break
+            }
 
-                val choice = runCatching {
-                    JSONObject(data).optJSONArray("choices")?.optJSONObject(0)
-                }.getOrNull() ?: continue
-                val delta = choice.optJSONObject("delta")
-                if (delta != null && !delta.isNull("content")) {
-                    answer.append(delta.optString("content"))
+            val event = try {
+                JSONObject(data)
+            } catch (_: org.json.JSONException) {
+                throw IOException("Yanıt akışı okunamadı.")
+            }
+            if (event.has("error")) throw IOException("Yanıt akışı kesildi.")
+            val choices = event.optJSONArray("choices") ?: throw IOException("Yanıt biçimi geçersiz.")
+            if (choices.length() == 0) continue // Usage-only event.
+            val choice = choices.optJSONObject(0) ?: throw IOException("Yanıt biçimi geçersiz.")
+            val delta = choice.optJSONObject("delta")
+            if (delta != null && !delta.isNull("content")) {
+                val text = delta.get("content") as? String ?: throw IOException("Yanıt biçimi geçersiz.")
+                if (text.isNotEmpty()) {
+                    answer.append(text)
                     onPartial(answer.toString())
                 }
-                if (!choice.isNull("finish_reason")) {
-                    finishReason = choice.optString("finish_reason")
-                }
+            }
+            if (!choice.isNull("finish_reason")) {
+                finishReason = choice.optString("finish_reason").takeIf { it.isNotBlank() }
+            }
         }
 
         val result = answer.toString()
-        if (result.isNotBlank() && !receivedDone && finishReason == null) {
-            throw IOException("Yanıt akışı kesildi.")
+        if (result.isBlank() || (!receivedDone && finishReason == null)) {
+            throw IOException("Yanıt akışı boş veya kesildi.")
         }
         return result to finishReason
     }
@@ -210,7 +219,7 @@ class NvidiaAiService(private val context: Context) {
     private fun readJson(connection: HttpURLConnection): Pair<String, String?> {
         val response = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         val choice = JSONObject(response).optJSONArray("choices")?.optJSONObject(0)
-        val answer = choice?.optJSONObject("message")?.optString("content").orEmpty()
+        val answer = choice?.optJSONObject("message")?.opt("content") as? String ?: ""
         return answer to choice?.optString("finish_reason")
     }
 }

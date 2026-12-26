@@ -228,7 +228,7 @@ fun PremiumAiCoachScreen(
                         vertical = 8.dp
                     )
             ) {
-                if (viewModel.supportsImages && uiState.hasApiKey && !uiState.isSending) {
+                if ((viewModel.supportsImages || uiState.attachment != null) && uiState.hasApiKey && !uiState.isSending) {
                     TextButton(onClick = {
                         if (uiState.attachment != null) viewModel.selectImage(null)
                         else selectPhoto.launch(androidx.activity.result.PickVisualMediaRequest(

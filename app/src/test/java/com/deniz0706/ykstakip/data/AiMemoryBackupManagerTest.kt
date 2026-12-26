@@ -1,6 +1,8 @@
 package com.deniz0706.ykstakip.data
 
 import android.content.Context
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -151,6 +153,31 @@ class AiMemoryBackupManagerTest {
         assertEquals("Merhaba", response.first)
         val failure = runCatching { service.readEvents(events.reader().buffered()) {} }.exceptionOrNull()
         assertTrue(failure is java.io.IOException)
+    }
+
+    @Test fun streamDoesNotCommitMalformedOrEmptyResponses() = kotlinx.coroutines.runBlocking {
+        val service = NvidiaAiService(context)
+        val prefix = """data: {"choices":[{"delta":{"content":"ilk"}}]}""" + "\n"
+        for (data in listOf("", prefix + "data: {invalid", prefix + """data: {"error":{}}""")) {
+            val reader = (data + "\ndata: [DONE]\n").reader().buffered()
+            val failure = runCatching { service.readEvents(reader) {} }.exceptionOrNull()
+            assertTrue(failure is java.io.IOException)
+        }
+    }
+
+    @Test fun cancellingAfterFirstDeltaStopsTheStream() = kotlinx.coroutines.runBlocking {
+        val service = NvidiaAiService(context)
+        val event = """data: {"choices":[{"delta":{"content":"a"}}]}""" + "\n"
+        val deltas = mutableListOf<String>()
+        val job = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            service.readEvents((event + event + "data: [DONE]\n").reader().buffered()) {
+                deltas.add(it)
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        job.cancelAndJoin()
+        assertTrue(job.isCancelled)
+        assertEquals(listOf("a"), deltas)
     }
 
     @Test fun chatHistoryOnlyIncludesCompleteBoundedTurns() {
