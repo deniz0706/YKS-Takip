@@ -1,4 +1,18 @@
-# YKS Takip 4.0 — Development Status
+# YKS Takip 4.0 — 26 Aralık 2026
+
+Merkezi takip [#114](https://github.com/deniz0706/YKS-Takip/issues/114). Main 9cff7c7 → be97b1f (#151). Android 51958153065, APK 51958153079, güvenlik 51958153068 ve Python 51958153055 başarılı. #122 kapatıldı. İmza ve uygulama kimliği değişmedi.
+
+## 4.0/stabilization · #152 · taban be97b1f
+
+- 28bed932–b9c53e30 arası #124–127, #129–133 ve #140 değişikliklerini ayrı ayrı taşır. #135 instrumentation çözümü korundu. #148 ile kaldırılan bildirimler ve #149 ile kaldırılan kategori geri eklenmedi.
+- 01a4f83c üzerinde Android doğrulaması, CodeQL, Python ve emülatör 51958366005 başarılı. APK işindeki 27 hata Robolectric API 36 için Java 21 gereksiniminden kaynaklandı. 4c1d7413 APK JDK sürümünü düzeltti ve kullanılmayan ekranları kaldırdı.
+- 239ff3e6 açık onay, isteğe bağlı bağlam, artımlı sohbet ve hafıza yönetimi getirir. 953f5744 sonrası yerel Python 10/10, commonMain sınır kontrolü geçti. Yerel Gradle 8.11.1 AGP 8.10.1 eklentisini çözemedi. CI sonuçları her yeni SHA için ayrıca kontrol edilmeli.
+- #150 iOS işinde macOS kapasitesi nedeniyle runner atanmadı (160166072410). Gradle 8.14.9 yedi iş akışına eşitlendi. Önce #152 son SHA kontrollerini doğrula. Fiziksel cihaz, imza eşleşmesi ve Play beyanları bekliyor.
+- #137 için eski işlem kimliklerini silme. Kayıt ve tekrar oynatma sahipliği kanıtlanmadan süre veya adet kotası uygulanmadı. #92 kalibrasyonu ve SQLDelight geçişi ayrı regresyon kanıtı gerektiriyor.
+
+## Geçmiş kayıt (Kasım 2026)
+
+### Development Status
 
 Updated: 2026-11-26
 
