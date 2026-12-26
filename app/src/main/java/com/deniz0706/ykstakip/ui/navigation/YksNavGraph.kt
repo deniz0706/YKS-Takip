@@ -264,6 +264,7 @@ fun YksNavHost(
     )
     val theme by settingsViewModel.theme.asFlow().collectAsState(initial = "light")
     var hasAiKey by remember(appContext) { mutableStateOf(AiSecretStoreHasApiKey(appContext)) }
+    var previouslyPlaced by remember(appContext) { mutableStateOf(AppSettings.getPreviouslyPlaced(appContext)) }
 
     // Study screen: load persisted data off the main thread.
     val studyPlanRepository = remember(appContext) { StudyPlanRepository(appContext) }
@@ -951,7 +952,12 @@ fun YksNavHost(
                 exams = homeUiState.exams,
                 obp = AppSettings.getObp(appContext)?.toDouble(),
                 targetTyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT),
-                targetAyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT)
+                targetAyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT),
+                previouslyPlaced = previouslyPlaced,
+                onPreviouslyPlacedChange = { value ->
+                    previouslyPlaced = value
+                    AppSettings.setPreviouslyPlaced(appContext, value)
+                }
             )
             onDestinationChange?.invoke(YksNavDestination.Statistics)
         }
