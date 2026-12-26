@@ -220,11 +220,13 @@ class FullBackupV1MigrationTest {
         val day = com.deniz0706.ykstakip.domain.model.StudyDay("2026-05-11", 42, 37)
         val journal = StudyRepository(context)
         val memory = AiMemoryRepository(context)
+        AppSettings.setPreviouslyPlaced(context, true)
         journal.save(day)
         memory.remember("Çarşamba tekrar yap")
         AppSettings.setObp(context, 88.2f)
         try {
             FullBackupManager.exportTo(context, uri)
+            AppSettings.setPreviouslyPlaced(context, false)
             journal.delete(day.date)
             memory.removeReviewed(memory.all())
             AppSettings.setObp(context, null)
@@ -232,6 +234,7 @@ class FullBackupV1MigrationTest {
                 val prepared = FullBackupManager.prepareImport(context, uri)
                 val result = FullBackupManager.merge(context, prepared)
                 assertEquals(if (attempt == 0) 1 else 0, result.studyDaysAdded)
+                assertTrue(AppSettings.getPreviouslyPlaced(context))
                 assertEquals(day, journal.get(day.date))
                 assertEquals(88.2f, AppSettings.getObp(context)!!, 0.001f)
                 assertEquals("Çarşamba tekrar yap", memory.all().single().content)
@@ -239,5 +242,23 @@ class FullBackupV1MigrationTest {
         } finally {
             archive.delete()
         }
+    }
+
+    @Test fun restorePreservesLocalReplayIdsAndRejectsInvalidTypesBeforeWrites() {
+        val prefs = context.getSharedPreferences("yks_productivity_sessions", Context.MODE_PRIVATE)
+        val ids = "applied_session_ids"
+        prefs.edit().putString(ids, """["incoming"]""").commit()
+        val exported = FeaturePrefsBackupManager.exportJson(context)
+        prefs.edit().putString(ids, """["local"]""").commit()
+        repeat(2) { FeaturePrefsBackupManager.importJson(context, exported) }
+        assertEquals("""["local","incoming"]""", prefs.getString(ids, null))
+
+        val ledger = context.getSharedPreferences("review_xp_ledger", Context.MODE_PRIVATE)
+        ledger.edit().putInt("xp", 8).commit()
+        val invalid = """{"review_xp_ledger":{"xp":{"type":"int","value":0}},
+            "yks_productivity_sessions":{"applied_session_ids":{"type":"string","value":"[42]"}}}"""
+        assertTrue(runCatching { FeaturePrefsBackupManager.importJson(context, invalid) }.isFailure)
+        assertEquals(8, ledger.getInt("xp", 0))
+        assertEquals("""["local","incoming"]""", prefs.getString(ids, null))
     }
 }

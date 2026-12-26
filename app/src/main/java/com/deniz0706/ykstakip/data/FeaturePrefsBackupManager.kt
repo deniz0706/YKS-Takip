@@ -22,15 +22,16 @@ internal object FeaturePrefsBackupManager {
         "yks_level_celebration"
     )
 
+    private fun sensitive(key: String) = listOf("secret", "token", "password", "api_key")
+        .any { key.contains(it, ignoreCase = true) }
+
     fun exportJson(context: Context): String {
         val root = JSONObject()
         PREFERENCE_FILES.forEach { name ->
             val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
             val values = JSONObject()
             preferences.all.forEach valueLoop@{ (key, value) ->
-                if (key.contains("secret", true) || key.contains("token", true) ||
-                    key.contains("password", true) || key.contains("api_key", true)
-                ) return@valueLoop
+                if (sensitive(key)) return@valueLoop
                 val encoded = encode(value) ?: return@valueLoop
                 values.put(key, encoded)
             }
@@ -41,25 +42,51 @@ internal object FeaturePrefsBackupManager {
 
     fun importJson(context: Context, json: String) {
         val root = JSONObject(json)
-        PREFERENCE_FILES.forEach { name ->
-            val values = root.optJSONObject(name) ?: return@forEach
-            val editor = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
-            values.keys().forEach keyLoop@{ key ->
-                val encoded = values.optJSONObject(key) ?: return@keyLoop
-                when (encoded.optString("type")) {
-                    "string" -> editor.putString(key, encoded.optString("value"))
-                    "boolean" -> editor.putBoolean(key, encoded.optBoolean("value"))
-                    "int" -> editor.putInt(key, encoded.optInt("value"))
-                    "long" -> editor.putLong(key, encoded.optLong("value"))
-                    "float" -> editor.putFloat(key, encoded.optDouble("value").toFloat())
-                    "string_set" -> {
-                        val array = encoded.optJSONArray("value") ?: JSONArray()
-                        editor.putStringSet(key, (0 until array.length()).mapNotNull { array.optString(it) }.toSet())
+        // Validate every file before committing even the first editor.
+        val edits = PREFERENCE_FILES.mapNotNull { name ->
+            if (!root.has(name)) return@mapNotNull null
+            val values = root.getJSONObject(name)
+            val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+            val editor = prefs.edit()
+            values.keys().forEach { key ->
+                require(!sensitive(key)) { "Yedekte izin verilmeyen bir alan var." }
+                val encoded = values.getJSONObject(key)
+                val value = encoded.get("value")
+                if (name == "yks_productivity_sessions" && key in setOf("applied_session_ids", "sessions")) {
+                    require(encoded.getString("type") == "string")
+                }
+                when (encoded.getString("type")) {
+                    "string" -> {
+                        require(value is String)
+                        if (name == "yks_productivity_sessions" && key == "applied_session_ids") {
+                            val ids = readOperationIds(prefs.getString(key, "[]")!!) + readOperationIds(value)
+                            editor.putString(key, JSONArray(ids.toList()).toString())
+                        } else editor.putString(key, value)
                     }
+                    "boolean" -> editor.putBoolean(key, value as Boolean)
+                    "int" -> editor.putInt(key, value as Int)
+                    "long" -> {
+                        require(value is Int || value is Long)
+                        editor.putLong(key, (value as Number).toLong())
+                    }
+                    "float" -> editor.putFloat(key, (value as Number).toFloat().also { require(it.isFinite()) })
+                    "string_set" -> {
+                        val array = value as JSONArray
+                        editor.putStringSet(key, (0 until array.length()).map { array.get(it) as String }.toSet())
+                    }
+                    else -> error("Bilinmeyen özellik yedek türü.")
                 }
             }
+            editor
+        }
+        edits.forEach { editor ->
             check(editor.commit()) { "Yerel özellik verileri kaydedilemedi: $name" }
         }
+    }
+
+    private fun readOperationIds(raw: String): Set<String> {
+        val array = JSONArray(raw)
+        return (0 until array.length()).map { (array.get(it) as String).also { id -> require(id.isNotBlank()) } }.toSet()
     }
 
     private fun encode(value: Any?): JSONObject? = when (value) {
