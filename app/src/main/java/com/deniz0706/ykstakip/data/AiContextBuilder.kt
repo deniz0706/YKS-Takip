@@ -19,7 +19,7 @@ object AiContextBuilder {
         val studyDays = StudyRepository(app).getAll().sortedBy { it.date }
         val outcomes = LearningRepository.getInstance(app).outcomes()
         val plan = StudyPlanRepository(app).getAll()
-        val memorySnapshot = AiMemoryRepository(app).promptSnapshot()
+
         val today = LocalDate.now()
         val recent = exams.takeLast(5)
         val weak = WeakTopicAnalyzer.findWeakSpots(exams, sampleSize = 8, top = 5)
@@ -29,7 +29,7 @@ object AiContextBuilder {
         lines += "Deneme sayısı: ${exams.size}"
         recent.forEach { exam ->
             val breakdown = exam.subjects.joinToString(", ") { "${it.subject}: ${"%.2f".format(java.util.Locale.US, it.net)} net (${it.correct}D/${it.wrong}Y)" }
-            lines += "${exam.date} | ${exam.type} | ${exam.title}: ${exam.totalNet} net | $breakdown"
+            lines += "${exam.date} | ${exam.type} | ${exam.totalNet} net | $breakdown"
         }
         if (weak.isNotEmpty()) lines += "Zayıf konu etiketleri: " + weak.joinToString("; ") { "${it.subject} / ${it.topic} (${it.count}/${it.outOf} deneme)" }
         lines += PerformanceIntelligence.toCoachSummary(PerformanceIntelligence.analyze(exams.filterNot { it.isBranchExam }, ExamType.TYT), "TYT")
@@ -55,14 +55,6 @@ object AiContextBuilder {
         val todayPlan = plan.filter { it.dayOfWeek == today.dayOfWeek.value % 7 || it.dayOfWeek == today.dayOfWeek.value }
         if (todayPlan.isNotEmpty()) lines += "Haftalık program (bugün): " + todayPlan.take(6).joinToString("; ") { "${it.startTime}-${it.endTime} ${it.subject} ${it.topic}" }
         val currentSnapshot = lines.take(20).joinToString("\n").take(4200)
-        return buildString {
-            if (memorySnapshot.isNotBlank()) {
-                append("KALICI ÖĞRENCİ HAFIZASI (kullanıcının özellikle kaydettiği bilgiler):\n")
-                append(memorySnapshot)
-                append("\n\n")
-            }
-            append("GÜNCEL UYGULAMA VERİLERİ:\n")
-            append(currentSnapshot)
-        }.take(6800)
+        return currentSnapshot
     }
 }

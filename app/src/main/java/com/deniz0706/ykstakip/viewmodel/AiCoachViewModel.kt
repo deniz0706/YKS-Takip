@@ -11,11 +11,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 
 /** Ui state for the AI Coach screen. */
 data class AiCoachUiState(
     val messages: List<CoachMessage> = emptyList(),
     val draft: String = "",
+    val memories: List<AiMemoryRepository.Memory> = emptyList(),
     val isSending: Boolean = false,
     val hasApiKey: Boolean = false,
     val error: String? = null,
@@ -42,113 +47,100 @@ class AiCoachViewModel(application: Application) : AndroidViewModel(application)
     private val _uiState = MutableStateFlow(AiCoachUiState())
     val uiState: StateFlow<AiCoachUiState> = _uiState.asStateFlow()
 
-    init {
-        _uiState.value = _uiState.value.copy(
-            hasApiKey = AiSecretStore.hasApiKey(context),
-            messages = initialMessages()
-        )
+    private var request: Job? = null
+
+    fun refreshKey() {
+        _uiState.value = uiState.value.copy(hasApiKey = AiSecretStore.hasApiKey(context))
     }
 
-    private fun initialMessages(): List<AiCoachUiState.CoachMessage> {
-        val memories = memoryRepository.all()
-        return if (memories.isEmpty()) {
-            listOf(AiCoachUiState.CoachMessage(role = "assistant", content = "Merhaba! Size nasıl yardımcı olabilir?"))
-        } else {
-            memories.map { memory ->
-                AiCoachUiState.CoachMessage(role = "user", content = memory.content)
-            }
-        }
+    fun onDraftChange(text: String) {
+        _uiState.value = uiState.value.copy(draft = text, error = null)
     }
 
-    fun onDraftChange(newDraft: String) {
-        _uiState.value = _uiState.value.copy(draft = newDraft, error = null)
-    }
-
-    fun onSend() {
-        val currentDraft = _uiState.value.draft.trim()
-        if (currentDraft.isEmpty() || _uiState.value.isSending) return
-
-        if (!_uiState.value.hasApiKey) {
-            _uiState.value = _uiState.value.copy(
-                error = "Sohbet için Ayarlar bölümünden NVIDIA API anahtarını eklemelisiniz."
-            )
-            return
-        }
-
-        val userMessage = AiCoachUiState.CoachMessage(role = "user", content = currentDraft)
-        _uiState.value = _uiState.value.copy(
-            messages = _uiState.value.messages + listOf(userMessage),
-            draft = "",
-            isSending = true,
-            error = null,
-            isStreaming = true
-        )
-
-        // Store as long-term memory
-        memoryRepository.remember(currentDraft, source = "user_explicit")
-
-        viewModelScope.launch {
-            try {
-                val contextText = AiContextBuilder.build(context)
-                val systemMessage = NvidiaAiService.Message("system", contextText)
-                val userMessageForApi = NvidiaAiService.Message("user", currentDraft)
-                val messages = listOf(systemMessage, userMessageForApi)
-
-                val response = aiService.chat(messages, maxTokens = 2048)
-
-                val assistantMessage = AiCoachUiState.CoachMessage(
-                    role = "assistant",
-                    content = response
-                )
-                _uiState.value = _uiState.value.copy(
-                    messages = _uiState.value.messages + listOf(assistantMessage),
-                    isSending = false,
-                    isStreaming = false
-                )
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isSending = false,
-                    isStreaming = false,
-                    error = "Cevap alınamadı: ${e.message ?: "Bilinmeyen hata"}"
-                )
-            }
-        }
-    }
+    fun cancel() = request?.cancel()
 
     fun clearError() {
-        _uiState.value = _uiState.value.copy(error = null)
+        _uiState.value = uiState.value.copy(error = null)
     }
 
-    fun addSystemMessage(content: String) {
-        _uiState.value = _uiState.value.copy(
-            messages = _uiState.value.messages + listOf(AiCoachUiState.CoachMessage(role = "system", content = content))
-        )
-    }
+    fun loadMemories() = editMemory {}
+    fun saveMemory(text: String) = editMemory { memoryRepository.remember(text) }
+    fun deleteMemories(reviewed: List<AiMemoryRepository.Memory>) =
+        editMemory { memoryRepository.removeReviewed(reviewed) }
 
-    fun rememberFact(content: String, source: String = "user_explicit") {
-        memoryRepository.remember(content, source = source)
-        _uiState.value = _uiState.value.copy(
-            messages = _uiState.value.messages + listOf(AiCoachUiState.CoachMessage(role = "user", content = content))
-        )
-    }
-
-    fun forgetMemory(query: String): Int {
-        val removed = memoryRepository.forgetMatching(query)
-        if (removed > 0) {
-            _uiState.value = _uiState.value.copy(
-                messages = initialMessages()
-            )
+    private fun editMemory(edit: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                val items = withContext(Dispatchers.IO) {
+                    edit()
+                    memoryRepository.all().also { check(!memoryRepository.hasUnreadableLegacyData()) }
+                }
+                _uiState.value = uiState.value.copy(memories = items, error = null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.value = uiState.value.copy(error = "Hafıza işlemi tamamlanamadı. Kayıtları yeniden kontrol edin.")
+            }
         }
-        return removed
     }
 
-    fun hasMemoryContent(): Boolean {
-        return memoryRepository.all().isNotEmpty()
+    /** Called only from the per-request confirmation. Consent is never persisted. */
+    fun sendConfirmed(study: Boolean, memory: Boolean, history: Boolean) {
+        val before = uiState.value
+        val draft = before.draft.trim()
+        if (draft.isEmpty() || before.isSending || !before.hasApiKey) return
+        if (draft.length > 4000) {
+            _uiState.value = before.copy(error = "Mesaj en fazla 4000 karakter olabilir.")
+            return
+        }
+        val pending = before.messages + AiCoachUiState.CoachMessage(role = "user", content = draft)
+        val reply = AiCoachUiState.CoachMessage(role = "assistant", content = "", isStreaming = true)
+        _uiState.value = before.copy(messages = pending + reply, draft = "", isSending = true, isStreaming = true, error = null)
+        fun restore(error: String?) {
+            _uiState.value = uiState.value.copy(messages = before.messages, draft = draft,
+                isSending = false, isStreaming = false, error = error)
+        }
+        request = viewModelScope.launch {
+            try {
+                val system = withContext(Dispatchers.IO) {
+                    listOfNotNull(
+                        "Türkçe yanıt veren bir YKS çalışma koçusun.",
+                        if (study) AiContextBuilder.build(context) else null,
+                        if (memory) memoryRepository.promptSnapshot() else null
+                    ).joinToString("\n")
+                }
+                val messages = listOf(NvidiaAiService.Message("system", system)) +
+                    (if (history) recentTurns(before.messages) else emptyList()) +
+                    NvidiaAiService.Message("user", draft)
+                val response = aiService.chat(messages) { partial ->
+                    withContext(Dispatchers.Main.immediate) {
+                        _uiState.value = uiState.value.copy(messages = pending + reply.copy(content = partial))
+                    }
+                }
+                _uiState.value = uiState.value.copy(
+                    messages = pending + reply.copy(content = response, isStreaming = false),
+                    isSending = false, isStreaming = false
+                )
+            } catch (cancelled: CancellationException) {
+                restore(null)
+                throw cancelled
+            } catch (_: Exception) {
+                restore("Yanıt alınamadı. Bağlantıyı ve anahtarınızı kontrol edip tekrar gönderin.")
+            }
+        }
     }
+}
 
-    fun refreshMemoryMessages() {
-        _uiState.value = _uiState.value.copy(
-            messages = initialMessages()
-        )
+/** Up to four complete turns. Never forward an isolated answer or a partial stream. */
+internal fun recentTurns(messages: List<AiCoachUiState.CoachMessage>): List<NvidiaAiService.Message> {
+    var remaining = 8000
+    val result = mutableListOf<NvidiaAiService.Message>()
+    for (pair in messages.takeLast(8).chunked(2).asReversed()) {
+        if (pair.size != 2 || pair[0].role != "user" || pair[1].role != "assistant" ||
+            pair.any { it.isError || it.isStreaming }) break
+        remaining -= pair.sumOf { it.content.length }
+        if (remaining < 0) break
+        result.addAll(0, pair.map { NvidiaAiService.Message(it.role, it.content) })
     }
+    return result
 }

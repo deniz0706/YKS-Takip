@@ -4,7 +4,11 @@ import android.content.Context
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -23,7 +27,7 @@ class NvidiaAiService(private val context: Context) {
     suspend fun testConnection(): String =
         chat(listOf(Message("user", "Reply briefly with exactly: bağlantı başarılı")), 1024)
 
-    suspend fun chat(messages: List<Message>, maxTokens: Int = 2048): String = withContext(Dispatchers.IO) {
+    suspend fun chat(messages: List<Message>, maxTokens: Int = 2048, onPartial: suspend (String) -> Unit = {}): String = withContext(Dispatchers.IO) {
         val key = AiSecretStore.readApiKey(context)
             ?: error("Önce Ayarlar bölümünden API anahtarını kaydet.")
         val base = AppSettings.getAiBaseUrl(context).trim().trimEnd('/')
@@ -32,7 +36,7 @@ class NvidiaAiService(private val context: Context) {
         require(model.isNotBlank()) { "Model adı boş olamaz." }
 
         try {
-            request(key, base, model, messages, maxTokens, stream = true)
+            request(key, base, model, messages, maxTokens, stream = true, onPartial = onPartial)
         } catch (streamFailure: HttpFailure) {
             // A 400 on the SSE request may be specific to streaming. Retry exactly once
             // with the same model, messages and reasoning setting, but a JSON response.
@@ -66,7 +70,8 @@ class NvidiaAiService(private val context: Context) {
         model: String,
         messages: List<Message>,
         maxTokens: Int,
-        stream: Boolean
+        stream: Boolean,
+        onPartial: suspend (String) -> Unit = {}
     ): String {
         val effort = reasoningEffort(model)
         val payload = JSONObject().apply {
@@ -107,6 +112,7 @@ class NvidiaAiService(private val context: Context) {
             requestMethod = "POST"
             connectTimeout = 15_000
             readTimeout = 60_000
+            instanceFollowRedirects = false
             doOutput = true
             setRequestProperty("Authorization", "Bearer $key")
             setRequestProperty("Content-Type", "application/json")
@@ -114,82 +120,64 @@ class NvidiaAiService(private val context: Context) {
             setRequestProperty("Accept", if (stream) "text/event-stream" else "application/json")
         }
 
-        val cancellationHook = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
-            if (cause != null) connection.disconnect()
-        }
-
-        return try {
-            phase = "istek-gonderiliyor"
-            connection.outputStream.use {
-                it.write(payload.toString().toByteArray(Charsets.UTF_8))
+        return coroutineScope {
+            val watcher = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    connection.disconnect()
+                }
             }
+            try {
+                phase = "istek-gonderiliyor"
+                connection.outputStream.use {
+                    it.write(payload.toString().toByteArray(Charsets.UTF_8))
+                }
 
-            phase = "http-durumu-bekleniyor"
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                phase = "hata-govdesi-okunuyor"
-                val rawBody = connection.errorStream
-                    ?.bufferedReader(Charsets.UTF_8)
-                    ?.use { it.readText() }
-                    .orEmpty()
-                val detail = extractError(rawBody)
-                throw HttpFailure(
-                    status,
-                    "AI servisi HTTP $status: $detail" +
-                        " | ham: ${rawBody.take(1200).ifBlank { "(boş)" }}" +
-                        " | gönderilen: model=$model stream=$stream effort=${effort ?: "yok"}" +
-                        " | faz: $phase"
+                phase = "http-durumu-bekleniyor"
+                val status = connection.responseCode
+                if (status !in 200..299) {
+                    throw HttpFailure(status, "AI servisi isteği reddetti (HTTP $status).")
+                }
+
+                phase = "yanit-okunuyor"
+                val isEventStream = connection.contentType.orEmpty()
+                    .contains("text/event-stream", ignoreCase = true)
+                val (answer, finishReason) =
+                    if (isEventStream) readStream(connection, onPartial) else readJson(connection)
+
+                val nonBlankAnswer = answer.takeIf { it.isNotBlank() } ?: error(
+                    "Model cevap metni üretmedi (finish_reason=${finishReason ?: "bilinmiyor"}). " +
+                        "${diagnostic()} model=$model stream=$stream effort=${effort ?: "yok"}"
                 )
+                if (finishReason == "length") {
+                    nonBlankAnswer + "\n\n⚠️ (Yanıt, modelin çıktı uzunluğu sınırına ulaştığı için kesildi.)"
+                } else {
+                    nonBlankAnswer
+                }
+            } catch (e: IOException) {
+                if (!currentCoroutineContext().isActive) {
+                    throw CancellationException("AI isteği iptal edildi", e)
+                }
+                if (e is HttpFailure) throw e
+                throw IOException("${e.javaClass.simpleName}: ${e.message} ${diagnostic()}", e)
+            } finally {
+                watcher.cancel()
             }
-
-            phase = "yanit-okunuyor"
-            val isEventStream = connection.contentType.orEmpty()
-                .contains("text/event-stream", ignoreCase = true)
-            val (answer, finishReason) =
-                if (isEventStream) readStream(connection) else readJson(connection)
-
-            val nonBlankAnswer = answer.takeIf { it.isNotBlank() } ?: error(
-                "Model cevap metni üretmedi (finish_reason=${finishReason ?: "bilinmiyor"}). " +
-                    "${diagnostic()} model=$model stream=$stream effort=${effort ?: "yok"}"
-            )
-            if (finishReason == "length") {
-                nonBlankAnswer + "\n\n⚠️ (Yanıt, modelin çıktı uzunluğu sınırına ulaştığı için kesildi.)"
-            } else {
-                nonBlankAnswer
-            }
-        } catch (e: IOException) {
-            if (!currentCoroutineContext().isActive) {
-                throw CancellationException("AI isteği iptal edildi", e)
-            }
-            if (e is HttpFailure) throw e
-            throw IOException("${e.javaClass.simpleName}: ${e.message} ${diagnostic()}", e)
-        } finally {
-            cancellationHook?.dispose()
-            connection.disconnect()
         }
     }
 
-    private fun extractError(rawBody: String): String {
-        if (rawBody.isBlank()) return "Yanıt gövdesi boş."
-        return runCatching {
-            val body = JSONObject(rawBody)
-            val nested = body.optJSONObject("error")
-            sequenceOf(
-                nested?.optString("message"),
-                body.optString("detail"),
-                body.optString("message"),
-                body.optString("title")
-            ).firstOrNull { !it.isNullOrBlank() && it != "null" }
-        }.getOrNull()?.take(500) ?: rawBody.take(500)
+    private suspend fun readStream(connection: HttpURLConnection, onPartial: suspend (String) -> Unit): Pair<String, String?> {
+        return connection.inputStream.bufferedReader(Charsets.UTF_8).use { readEvents(it, onPartial) }
     }
 
-    private fun readStream(connection: HttpURLConnection): Pair<String, String?> {
+    internal suspend fun readEvents(reader: java.io.BufferedReader, onPartial: suspend (String) -> Unit): Pair<String, String?> {
         val answer = StringBuilder()
         var finishReason: String? = null
         var receivedDone = false
 
-        connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-            while (true) {
+        while (true) {
+                currentCoroutineContext().ensureActive()
                 val line = reader.readLine() ?: break
                 if (!line.startsWith("data:")) continue
                 val data = line.substring(5).trim()
@@ -205,16 +193,16 @@ class NvidiaAiService(private val context: Context) {
                 val delta = choice.optJSONObject("delta")
                 if (delta != null && !delta.isNull("content")) {
                     answer.append(delta.optString("content"))
+                    onPartial(answer.toString())
                 }
                 if (!choice.isNull("finish_reason")) {
                     finishReason = choice.optString("finish_reason")
                 }
-            }
         }
 
         val result = answer.toString()
         if (result.isNotBlank() && !receivedDone && finishReason == null) {
-            return (result + "\n\n(Yanıt akışı beklenmedik biçimde kesilmiş olabilir.)") to "kesildi"
+            throw IOException("Yanıt akışı kesildi.")
         }
         return result to finishReason
     }
