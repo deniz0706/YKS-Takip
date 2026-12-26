@@ -135,6 +135,24 @@ class LegacyDataMigratorTest {
         assertEquals(raw, appPrefs.getString("exams_json", null))
     }
 
+    @Test
+    fun retryCompletesOnlyMatchingPrefixesWithoutReplacingEditedSqlRows() {
+        val queries = DatabaseHolder.get(context).examQueriesQueries
+        val raw = JSONArray()
+        for (id in listOf(4501L, 4502L)) {
+            val item = examJson(id)
+            item.getJSONArray("subjects").put(examJson(id).getJSONArray("subjects").getJSONObject(0).put("subject", "Matematik"))
+            raw.put(item)
+            queries.insertExam(id, item.getString("title"), item.getString("date"), "TYT", null, "", "", 0)
+            queries.insertExamSubjects(id, "Türkçe", if (id == 4501L) 30L else 29L, 2, 8, 40, "[]")
+        }
+        appPrefs.edit().putString("exams_json", raw.toString()).commit()
+        runBlocking { LegacyDataMigrator.migrateIfNeeded(context) }
+        assertEquals(listOf("Türkçe", "Matematik"), queries.selectSubjectsForExam(4501).executeAsList().map { it.subject })
+        assertEquals(29L, queries.selectSubjectsForExam(4502).executeAsOne().correct)
+        assertEquals(raw.toString(), appPrefs.getString("exams_json", null))
+    }
+
     private fun examJson(id: Long): JSONObject =
         JSONObject()
             .put("id", id)

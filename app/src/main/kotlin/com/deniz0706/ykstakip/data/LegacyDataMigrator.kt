@@ -85,7 +85,8 @@ object LegacyDataMigrator {
 
     private fun migrateExams(app: Context, prefs: android.content.SharedPreferences) {
         val raw = prefs.getString("exams_json", null)?.takeIf { it.isNotBlank() } ?: return
-        val exams = parseLegacyArray(raw, "Deneme kayıtları", { Exam.fromJson(it) })
+        val exams = parseLegacyArray(raw, "Deneme kayıtları") { Exam.fromJson(it) }
+        check(exams.distinctBy { it.id }.size == exams.size) { "Eski deneme kimlikleri çakışıyor. Özgün kayıtlar korunuyor." }
         if (exams.isEmpty()) return
         val database = DatabaseHolder.get(app)
         val queries = database.examQueriesQueries
@@ -98,16 +99,29 @@ object LegacyDataMigrator {
                     exam.aytField?.name, exam.notes, exam.publisher,
                     if (exam.isBranchExam) 1L else 0L
                 )
-                val existingSubjects = queries.selectSubjectsForExam(exam.id).executeAsList()
-                if (existingSubjects.size != exam.subjects.size) {
-                    queries.deleteExamSubjects(exam.id)
-                    exam.subjects.forEach { subject ->
-                        queries.insertExamSubjects(
-                            exam.id, subject.subject, subject.correct.toLong(),
-                            subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong(),
-                            JSONArray(subject.weakTopics).toString()
-                        )
-                    }
+                val existing = queries.selectSubjectsForExam(exam.id).executeAsList()
+                if (existing.size >= exam.subjects.size) return@transaction
+                val parent = queries.selectExamById(exam.id).executeAsOne()
+                if (parent.title != exam.title || parent.date != exam.date || parent.type != exam.type.name ||
+                    parent.ayt_field != exam.aytField?.name || parent.notes.orEmpty() != exam.notes ||
+                    parent.publisher.orEmpty() != exam.publisher || (parent.is_branch_exam != 0L) != exam.isBranchExam
+                ) return@transaction
+                // An interrupted legacy insert can leave an exact prefix. Never
+                // delete edited SQL rows to make their count match stale JSON.
+                for ((index, row) in existing.withIndex()) {
+                    val old = exam.subjects[index]
+                    if (row.subject != old.subject || row.correct != old.correct.toLong() ||
+                        row.wrong != old.wrong.toLong() || row.blank != old.blank.toLong() ||
+                        row.time_minutes != old.timeMinutes.toLong() ||
+                        row.weak_topics != JSONArray(old.weakTopics).toString()
+                    ) return@transaction
+                }
+                exam.subjects.drop(existing.size).forEach { subject ->
+                    queries.insertExamSubjects(
+                        exam.id, subject.subject, subject.correct.toLong(),
+                        subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong(),
+                        JSONArray(subject.weakTopics).toString()
+                    )
                 }
             }
         }
