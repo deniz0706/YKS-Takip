@@ -65,12 +65,83 @@ fun PremiumAiCoachScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val c = MaterialTheme.colorScheme
-    var draft by remember { mutableStateOf(uiState.draft) }
+    val draft = uiState.draft
     val listState = rememberLazyListState()
 
-    LaunchedEffect(uiState.draft) {
-        draft = uiState.draft
+    val selectPhoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) viewModel.selectImage(uri) }
+    var confirm by remember { mutableStateOf(false) }
+    var manage by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(viewModel) {
+        viewModel.refreshKey()
+        onDispose { viewModel.cancel() }
     }
+    if (confirm) {
+        var study by remember { mutableStateOf(false) }
+        var memory by remember { mutableStateOf(false) }
+        var history by remember { mutableStateOf(false) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("NVIDIA’ya gönderilsin mi?") },
+            text = {
+                LazyColumn {
+                    item {
+                        Text("Mesajınız yanıt üretmek için NVIDIA’ya iletilecek ve yurt dışında işlenebilir. Hassas bilgi yazmayın. Ek paylaşım seçiminiz yalnız bu istek için geçerli.")
+                        if (uiState.attachment != null) {
+                            Text("Seçtiğiniz fotoğraf da bu istekle gönderilecek. Kişisel bilgileri önceden kapatın.", color = c.error)
+                        }
+                        ShareOption("Son 4 soru ve yanıt", history) { history = it }
+                        ShareOption("Netler, OBP, hedefler, konular, çalışma ve plan özeti", study) { study = it }
+                        ShareOption("Hafıza özeti (eski mesajlar da bulunabilir)", memory) { memory = it }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    viewModel.sendConfirmed(study, memory, history)
+                }) { Text("Onayla ve gönder") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Vazgeç") } }
+        )
+    }
+    if (manage) {
+        var deleting by remember { mutableStateOf(emptyList<com.deniz0706.ykstakip.data.AiMemoryRepository.Memory>()) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { manage = false },
+            title = { Text("Cihazdaki hafıza") },
+            text = {
+                LazyColumn {
+                    item {
+                        Text("Kaydettikleriniz hafıza yedeğine eklenebilir. Silme eski yedekleri ve açık sohbeti değiştirmez.")
+                        uiState.error?.let { Text(it, color = c.error) }
+                        if (uiState.memories.isEmpty()) Text("Kayıt yok.")
+                    }
+                    itemsIndexed(uiState.memories) { _, record ->
+                        Text(record.content)
+                        TextButton(onClick = { deleting = listOf(record) }) { Text("Sil") }
+                    }
+                    if (uiState.memories.isNotEmpty()) item {
+                        TextButton(onClick = { deleting = uiState.memories }) { Text("Tümünü sil") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { manage = false }) { Text("Kapat") } }
+        )
+        if (deleting.isNotEmpty()) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { deleting = emptyList() },
+                title = { Text("${deleting.size} kayıt silinsin mi?") },
+                confirmButton = { TextButton(onClick = {
+                    viewModel.deleteMemories(deleting)
+                    deleting = emptyList()
+                }) { Text("Sil") } },
+                dismissButton = { TextButton(onClick = { deleting = emptyList() }) { Text("Vazgeç") } }
+            )
+        }
+    }
+
 
     LaunchedEffect(
         uiState.messages.size,
@@ -157,6 +228,24 @@ fun PremiumAiCoachScreen(
                         vertical = 8.dp
                     )
             ) {
+                if (viewModel.supportsImages && uiState.hasApiKey && !uiState.isSending) {
+                    TextButton(onClick = {
+                        if (uiState.attachment != null) viewModel.selectImage(null)
+                        else selectPhoto.launch(androidx.activity.result.PickVisualMediaRequest(
+                            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                        ))
+                    }) { Text(if (uiState.attachment == null) "Soru fotoğrafı ekle" else "Seçili fotoğrafı kaldır") }
+                }
+                Row {
+                    TextButton(onClick = { viewModel.loadMemories(); manage = true }) { Text("Hafıza") }
+                    if (uiState.isSending) {
+                        TextButton(onClick = { viewModel.cancel() }) { Text("İptal et") }
+                    } else if (draft.trim().length in 2..500) {
+                        TextButton(onClick = { viewModel.saveMemory(draft); manage = true }) {
+                            Text("Taslağı hafızaya kaydet")
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -166,7 +255,6 @@ fun PremiumAiCoachScreen(
                         value = draft,
                         onValueChange = { newDraft ->
                             viewModel.onDraftChange(newDraft)
-                            draft = newDraft
                         },
                         label = { Text("Mesajınızı yazın") },
                         placeholder = { Text("Sorunuzu buraya yazın...") },
@@ -179,11 +267,11 @@ fun PremiumAiCoachScreen(
                         enabled = uiState.hasApiKey && !uiState.isSending
                     )
                     IconButton(
-                        onClick = { viewModel.onSend() },
+                        onClick = { confirm = true },
                         enabled = uiState.hasApiKey && !uiState.isSending && draft.isNotBlank()
                     ) {
                         Text(
-                            text = "➤",
+                            text = "Yolla",
                             color = if (uiState.hasApiKey && !uiState.isSending && draft.isNotBlank()) {
                                 c.primary
                             } else {
@@ -393,5 +481,12 @@ private fun PremiumStreamingIndicator(colorScheme: ColorScheme) {
             strokeWidth = 2.dp,
             color = c.primary
         )
+    }
+}
+@Composable
+private fun ShareOption(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = change)
+        Text(label)
     }
 }

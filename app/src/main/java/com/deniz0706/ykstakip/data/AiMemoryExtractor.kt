@@ -8,7 +8,7 @@ internal object AiMemoryExtractor {
     data class Candidate(val category: String, val content: String)
 
     private val questionWords = Regex(
-        """(?iu)\b(ne|neden|nasıl|niçin|niye|hangi|kaç|kim|nerede|ne zaman)\b|\b(mı|mi|mu|mü)\b"""
+        """(?iuU)\b(ne|neden|nasıl|niçin|niye|hangi|kaç|kim|nerede|ne zaman)\b|\b(mı|mi|mu|mü)\b"""
     )
     private val namePatterns = listOf(
         Regex("""(?iu)^\s*benim\s+adım\s+((?-i:[\p{Lu}][\p{Ll}]+(?:\s+[\p{Lu}][\p{Ll}]+){0,2}))\s*[.!]?$"""),

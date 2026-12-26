@@ -1,5 +1,6 @@
 package com.deniz0706.ykstakip.data
 
+import com.deniz0706.ykstakip.domain.FocusTimerMath
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

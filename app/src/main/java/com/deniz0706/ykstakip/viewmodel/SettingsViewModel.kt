@@ -15,5 +15,4 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         _theme.value = mode
     }
 
-    val dailyGoal: MutableLiveData<Int?> = MutableLiveData(null)
 }

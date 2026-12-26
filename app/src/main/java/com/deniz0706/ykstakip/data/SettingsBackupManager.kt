@@ -27,6 +27,7 @@ object SettingsBackupManager {
         return JSONObject().apply {
             put("schema", SCHEMA)
             put("version", 1)
+            put("previouslyPlaced", AppSettings.getPreviouslyPlaced(context))
             put("obp", AppSettings.getObp(context))
             put("target_net_tyt", AppSettings.getTargetNet(context, ExamType.TYT))
             put("target_net_ayt", AppSettings.getTargetNet(context, ExamType.AYT))
@@ -45,8 +46,12 @@ object SettingsBackupManager {
         require(obj.optString("schema") == SCHEMA) { "Bu ayarlar yedeği değil." }
         require(obj.optInt("version") == 1) { "Bilinmeyen ayarlar yedek sürümü." }
 
-        val obpRaw = obj.optString("obp", "")
-        val obp = if (obpRaw.isEmpty()) null else obpRaw.toFloat()
+        // Validate the complete payload before applying any setting. Older backups
+        // may encode OBP as a numeric string, so keep accepting that representation.
+        val previouslyPlaced = if (obj.has("previouslyPlaced")) {
+            obj.get("previouslyPlaced") as? Boolean ?: error("Yerleşme bilgisi geçersiz.")
+        } else null
+        val obp = nullableObp(obj)
         val targetNetTyt = nullableFloat(obj, "target_net_tyt")
         val targetNetAyt = nullableFloat(obj, "target_net_ayt")
         val examDateMillis = if (obj.isNull("exam_date_millis")) null else obj.optLong("exam_date_millis")
@@ -59,18 +64,34 @@ object SettingsBackupManager {
         val aiModelRaw = obj.optString("ai_model", "")
         val aiModel = aiModelRaw.takeIf { it.isNotEmpty() }
 
-        AppSettings.setObp(context, obp)
-        AppSettings.setTargetNet(context, ExamType.TYT, targetNetTyt)
-        AppSettings.setTargetNet(context, ExamType.AYT, targetNetAyt)
-        AppSettings.setExamDateMillis(context, examDateMillis)
-        AppSettings.setDailyGoal(context, dailyGoal)
+        previouslyPlaced?.let { AppSettings.setPreviouslyPlaced(context, it) }
+        if (obj.has("obp")) AppSettings.setObp(context, obp)
+        if (obj.has("target_net_tyt")) AppSettings.setTargetNet(context, ExamType.TYT, targetNetTyt)
+        if (obj.has("target_net_ayt")) AppSettings.setTargetNet(context, ExamType.AYT, targetNetAyt)
+        if (obj.has("exam_date_millis")) AppSettings.setExamDateMillis(context, examDateMillis)
+        if (obj.has("daily_goal")) AppSettings.setDailyGoal(context, dailyGoal)
         dailyStudyGoalHours?.let { AppSettings.setDailyStudyGoalHours(context, it) }
-        AppSettings.setLearningField(context, learningField)
+        if (obj.has("learning_field")) AppSettings.setLearningField(context, learningField)
         aiBaseUrl?.let { AppSettings.setAiBaseUrl(context, it) }
         aiModel?.let { AppSettings.setAiModel(context, it) }
 
         return Parsed(obp, targetNetTyt, targetNetAyt, examDateMillis, dailyGoal,
             dailyStudyGoalHours, learningField, aiBaseUrl, aiModel)
+    }
+
+    private fun nullableObp(obj: JSONObject): Float? {
+        if (!obj.has("obp") || obj.isNull("obp")) return null
+        val raw = obj.opt("obp")
+        val value = when (raw) {
+            is Number -> raw.toFloat()
+            is String -> raw.trim().takeIf { it.isNotEmpty() }?.toFloatOrNull()
+                ?: throw IllegalArgumentException("Yedekteki OBP sayısal değil.")
+            else -> throw IllegalArgumentException("Yedekteki OBP sayısal değil.")
+        }
+        require(value.isFinite() && value in 0f..100f) {
+            "Yedekteki OBP 0–100 aralığında olmalı."
+        }
+        return value
     }
 
     private fun nullableFloat(obj: JSONObject, key: String): Float? {

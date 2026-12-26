@@ -35,6 +35,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
@@ -78,7 +79,9 @@ fun PremiumStatisticsScreen(
     exams: List<Exam>,
     obp: Double?,
     targetTyt: Float?,
-    targetAyt: Float?
+    targetAyt: Float?,
+    previouslyPlaced: Boolean = false,
+    onPreviouslyPlacedChange: (Boolean) -> Unit = {}
 ) {
     val c = MaterialTheme.colorScheme
     var selectedRange by remember { mutableStateOf("10") }
@@ -162,7 +165,14 @@ fun PremiumStatisticsScreen(
             )
         }
 
-        item { PremiumRankingCard(exams = fullExams, obp = obp) }
+        item {
+            PremiumRankingCard(
+                exams = fullExams,
+                obp = obp,
+                previouslyPlaced = previouslyPlaced,
+                onPreviouslyPlacedChange = onPreviouslyPlacedChange
+            )
+        }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -715,7 +725,8 @@ private fun simulateAdditionalCorrectAnswerPlan(
     currentRank: Int,
     latestTyt: Exam?,
     latestAyt: Exam?,
-    obp: Double
+    obp: Double,
+    previouslyPlaced: Boolean
 ): List<RankSimulationStep>? {
     if (currentRank <= targetRank) return emptyList()
     if (mode !in setOf("TYT", "SAY")) return null
@@ -739,18 +750,18 @@ private fun simulateAdditionalCorrectAnswerPlan(
                     if (subjectIndex == index) value.copy(correct = value.correct + 1) else value
                 })
                 val candidateRank = if (mode == "TYT") {
-                    YksRankingEstimator.estimateTyt(changed.toRankingEngineExam(), obp)?.center
+                    YksRankingEstimator.estimateTyt(changed.toRankingEngineExam(), obp, previouslyPlaced)?.center
                 } else if (isTyt) {
                     val ayt = simulatedAyt ?: continue
                     YksRankingEstimator.estimateAyt(
                         changed.toRankingEngineExam(), ayt.toRankingEngineExam(), obp,
-                        com.deniz0706.ykstakip.domain.AytField.SAYISAL
+                        com.deniz0706.ykstakip.domain.AytField.SAYISAL, previouslyPlaced
                     )?.center
                 } else {
                     val tyt = simulatedTyt ?: continue
                     YksRankingEstimator.estimateAyt(
                         tyt.toRankingEngineExam(), changed.toRankingEngineExam(), obp,
-                        com.deniz0706.ykstakip.domain.AytField.SAYISAL
+                        com.deniz0706.ykstakip.domain.AytField.SAYISAL, previouslyPlaced
                     )?.center
                 }
                 if (candidateRank != null && candidateRank < rank) {
@@ -786,13 +797,19 @@ private fun simulateAdditionalCorrectAnswers(
     currentRank: Int,
     latestTyt: Exam?,
     latestAyt: Exam?,
-    obp: Double
+    obp: Double,
+    previouslyPlaced: Boolean
 ): Int? = simulateAdditionalCorrectAnswerPlan(
-    targetRank, mode, currentRank, latestTyt, latestAyt, obp
+    targetRank, mode, currentRank, latestTyt, latestAyt, obp, previouslyPlaced
 )?.size
 
 @Composable
-fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
+fun PremiumRankingCard(
+    exams: List<Exam>,
+    obp: Double?,
+    previouslyPlaced: Boolean,
+    onPreviouslyPlacedChange: (Boolean) -> Unit
+) {
     val backupContext = androidx.compose.ui.platform.LocalContext.current
     val backupRepository = remember(backupContext) {
         com.deniz0706.ykstakip.data.BackupTargetRepository(backupContext)
@@ -816,25 +833,25 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
     }
     val latestTyt = tytExams.lastOrNull()
     val latestSay = sayExams.lastOrNull()
-    val tytEstimate = remember(latestTyt, obp) {
-        if (latestTyt != null && obp != null) YksRankingEstimator.estimateTyt(latestTyt.toRankingEngineExam(), obp) else null
+    val tytEstimate = remember(latestTyt, obp, previouslyPlaced) {
+        if (latestTyt != null && obp != null) YksRankingEstimator.estimateTyt(latestTyt.toRankingEngineExam(), obp, previouslyPlaced) else null
     }
-    val sayEstimate = remember(latestTyt, latestSay, obp) {
+    val sayEstimate = remember(latestTyt, latestSay, obp, previouslyPlaced) {
         if (latestTyt != null && latestSay != null && obp != null) {
-            YksRankingEstimator.estimateAyt(latestTyt.toRankingEngineExam(), latestSay.toRankingEngineExam(), obp, com.deniz0706.ykstakip.domain.AytField.SAYISAL)
+            YksRankingEstimator.estimateAyt(latestTyt.toRankingEngineExam(), latestSay.toRankingEngineExam(), obp, com.deniz0706.ykstakip.domain.AytField.SAYISAL, previouslyPlaced)
         } else null
     }
-    val history = remember(tytExams, sayExams, obp, selectedMode) {
+    val history = remember(tytExams, sayExams, obp, selectedMode, previouslyPlaced) {
         when {
             obp == null -> emptyList()
             selectedMode == "TYT" -> tytExams.mapNotNull { exam ->
-                YksRankingEstimator.estimateTyt(exam.toRankingEngineExam(), obp)?.let {
+                YksRankingEstimator.estimateTyt(exam.toRankingEngineExam(), obp, previouslyPlaced)?.let {
                     RankingChartPoint(exam.date, exam.title, it.center)
                 }
             }
             selectedMode == "SAY" -> sayExams.mapNotNull { ayt ->
                 val pairedTyt = tytExams.lastOrNull { it.date <= ayt.date } ?: return@mapNotNull null
-                YksRankingEstimator.estimateAyt(pairedTyt.toRankingEngineExam(), ayt.toRankingEngineExam(), obp, com.deniz0706.ykstakip.domain.AytField.SAYISAL)?.let {
+                YksRankingEstimator.estimateAyt(pairedTyt.toRankingEngineExam(), ayt.toRankingEngineExam(), obp, com.deniz0706.ykstakip.domain.AytField.SAYISAL, previouslyPlaced)?.let {
                     RankingChartPoint(ayt.date, ayt.title, it.center)
                 }
             }
@@ -847,7 +864,7 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
         else -> null
     }
     val targetRank = targetRankText.filter(Char::isDigit).toIntOrNull()?.takeIf { it > 0 }
-    val oneNetImpacts = remember(latestTyt, latestSay, obp, selectedMode) {
+    val oneNetImpacts = remember(latestTyt, latestSay, obp, selectedMode, previouslyPlaced) {
         if (selectedMode !in setOf("TYT", "SAY")) return@remember emptyList()
         val activeExam = if (selectedMode == "TYT") latestTyt else latestSay
         if (activeExam == null || obp == null) emptyList() else activeExam.subjects.mapNotNull { subject ->
@@ -856,18 +873,18 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 if (it.subject == subject.subject) it.copy(correct = it.correct + 1) else it
             })
             val after = if (selectedMode == "TYT") {
-                YksRankingEstimator.estimateTyt(changed.toRankingEngineExam(), obp)?.center
+                YksRankingEstimator.estimateTyt(changed.toRankingEngineExam(), obp, previouslyPlaced)?.center
             } else if (latestTyt != null) {
                 YksRankingEstimator.estimateAyt(
                     latestTyt.toRankingEngineExam(), changed.toRankingEngineExam(), obp,
-                    com.deniz0706.ykstakip.domain.AytField.SAYISAL
+                    com.deniz0706.ykstakip.domain.AytField.SAYISAL, previouslyPlaced
                 )?.center
             } else null
             val before = currentEstimate?.center
             if (after != null && before != null) subject.subject to (before - after).coerceAtLeast(0) else null
         }.sortedByDescending { it.second }
     }
-    val simulatedPlan = remember(targetRank, currentEstimate, latestTyt, latestSay, obp, selectedMode) {
+    val simulatedPlan = remember(targetRank, currentEstimate, latestTyt, latestSay, obp, selectedMode, previouslyPlaced) {
         if (targetRank == null || currentEstimate == null || obp == null) null
         else simulateAdditionalCorrectAnswerPlan(
             targetRank = targetRank,
@@ -875,11 +892,12 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
             currentRank = currentEstimate.center,
             latestTyt = latestTyt,
             latestAyt = latestSay,
-            obp = obp
+            obp = obp,
+            previouslyPlaced = previouslyPlaced
         )
     }
     val simulatedExtraNets = simulatedPlan?.size
-    val backupGaps = remember(backupTargets, tytEstimate, sayEstimate, latestTyt, latestSay, obp) {
+    val backupGaps = remember(backupTargets, tytEstimate, sayEstimate, latestTyt, latestSay, obp, previouslyPlaced) {
         backupTargets.associate { target ->
             val estimate = when (target.mode) {
                 "TYT" -> tytEstimate
@@ -893,7 +911,8 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     currentRank = estimate.center,
                     latestTyt = latestTyt,
                     latestAyt = latestSay,
-                    obp = obp
+                    obp = obp,
+                    previouslyPlaced = previouslyPlaced
                 )
         }
     }
@@ -947,6 +966,24 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Önceki yıl bir programa yerleştim", style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
+                    Text(
+                        "Açıksa OBP katkısı yarım katsayıyla hesaplanır.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = previouslyPlaced,
+                    onCheckedChange = onPreviouslyPlacedChange
+                )
+            }
             Text("Puan türü", style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -1191,13 +1228,23 @@ fun PremiumRankingCard(exams: List<Exam>, obp: Double?) {
                     Text("${point.date} · ${point.title}: %s".format(
                         java.text.NumberFormat.getIntegerInstance(java.util.Locale("tr", "TR")).format(point.rank)
                     ), style = MaterialTheme.typography.labelMedium, color = c.primary)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        androidx.compose.material3.TextButton(
+                            enabled = safeIndex > 0, onClick = { selectedIndex = safeIndex - 1 }
+                        ) { Text("Önceki") }
+                        Text("${safeIndex + 1} / ${chartPoints.size}", Modifier.align(Alignment.CenterVertically))
+                        androidx.compose.material3.TextButton(
+                            enabled = safeIndex < chartPoints.lastIndex, onClick = { selectedIndex = safeIndex + 1 }
+                        ) { Text("Sonraki") }
+                    }
                     androidx.compose.foundation.Canvas(
                         Modifier.fillMaxWidth().height(124.dp)
                             .pointerInput(chartPoints, selectedMode) {
                                 detectTapGestures { tap ->
                                     if (chartPoints.size > 1) {
-                                        selectedIndex = ((tap.x / size.width) * chartPoints.lastIndex)
-                                            .toInt().coerceIn(0, chartPoints.lastIndex)
+                                        selectedIndex = nearestRankIndex(
+                                            tap.x, size.width.toFloat(), 12.dp.toPx(), chartPoints.size
+                                        )
                                     }
                                 }
                             }

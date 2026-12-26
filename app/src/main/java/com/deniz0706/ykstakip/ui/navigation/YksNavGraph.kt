@@ -53,7 +53,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.asFlow
-import androidx.lifecycle.asLiveData
 import androidx.lifecycle.lifecycleScope
 import android.net.Uri
 import androidx.activity.result.ActivityResultLauncher
@@ -99,7 +98,7 @@ import com.deniz0706.ykstakip.viewmodel.SettingsViewModel
 import com.deniz0706.ykstakip.viewmodel.StudyViewModel
 import com.deniz0706.ykstakip.viewmodel.AiCoachViewModel
 import kotlinx.coroutines.flow.StateFlow
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -247,23 +246,25 @@ fun YksNavHost(
     val homeViewModel: HomeViewModel = viewModel(
         factory = HomeViewModelFactory(appContext as android.app.Application)
     )
-    val homeUiState by homeViewModel.uiState.collectAsState()
+    val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
 
     val examViewModel: ExamViewModel = viewModel(
         factory = ExamViewModelFactory(appContext as android.app.Application)
     )
-    val exams by examViewModel.exams.asFlow().collectAsState(initial = emptyList())
+    val exams by remember(examViewModel) { examViewModel.exams.asFlow() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val studyViewModel: StudyViewModel = viewModel(
         factory = StudyViewModelFactory(appContext as android.app.Application)
     )
-    val studyDays by studyViewModel.days.asFlow().collectAsState(initial = emptyList())
+    val studyDays by remember(studyViewModel) { studyViewModel.days.asFlow() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val settingsViewModel: SettingsViewModel = viewModel(
         factory = SettingsViewModelFactory(appContext as android.app.Application)
     )
-    val theme by settingsViewModel.theme.asFlow().collectAsState(initial = "light")
+    val theme by remember(settingsViewModel) { settingsViewModel.theme.asFlow() }.collectAsStateWithLifecycle(initialValue = "light")
     var hasAiKey by remember(appContext) { mutableStateOf(AiSecretStoreHasApiKey(appContext)) }
+    var diplomaGrade by remember(appContext) { mutableStateOf(AppSettings.getObp(appContext)?.toDouble()) }
+    var previouslyPlaced by remember(appContext) { mutableStateOf(AppSettings.getPreviouslyPlaced(appContext)) }
 
     // Study screen: load persisted data off the main thread.
     val studyPlanRepository = remember(appContext) { StudyPlanRepository(appContext) }
@@ -363,6 +364,8 @@ fun YksNavHost(
                     refreshLearningData()
                     refreshStudyPlan()
                     reviewXpRevision++
+                    diplomaGrade = AppSettings.getObp(appContext)?.toDouble()
+                    previouslyPlaced = AppSettings.getPreviouslyPlaced(appContext)
                     studyGoal = AppSettings.getDailyGoal(appContext)
                     studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     android.widget.Toast.makeText(
@@ -452,6 +455,8 @@ fun YksNavHost(
                     withContext(Dispatchers.IO) {
                         com.deniz0706.ykstakip.data.SettingsBackupManager.importJson(appContext, raw)
                     }
+                    diplomaGrade = AppSettings.getObp(appContext)?.toDouble()
+                    previouslyPlaced = AppSettings.getPreviouslyPlaced(appContext)
                     studyGoal = AppSettings.getDailyGoal(appContext)
                     studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     navController.navigate("settings") {
@@ -615,7 +620,7 @@ fun YksNavHost(
                 dailyGoal = studyGoal,
                 dailyStudyGoalMinutes = studyTimeGoalHours * 60,
                 studyDays = studyDays,
-                obp = AppSettings.getObp(appContext)?.toDouble(),
+                obp = diplomaGrade,
                 targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
                 daysLeftAyt = homeUiState.daysLeftAyt,
@@ -660,7 +665,7 @@ fun YksNavHost(
             ExamEntryScreen(
                 initialType = initialType,
                 onBack = { navController.popBackStack() },
-                onSave = { exam ->
+                onSave = { exam, onFinished ->
                     coroutineScope.launch {
                         runCatching {
                             examViewModel.saveExam(exam)
@@ -671,8 +676,10 @@ fun YksNavHost(
                             }
                         }.onSuccess {
                             refreshLearningData()
+                            onFinished(true)
                             navController.popBackStack()
                         }.onFailure { error ->
+                            onFinished(false)
                             android.widget.Toast.makeText(
                                 appContext,
                                 error.message ?: "Deneme kaydedilemedi.",
@@ -696,7 +703,7 @@ fun YksNavHost(
                 ExamEntryScreen(
                     initialExam = editingExam,
                     onBack = { navController.popBackStack() },
-                    onSave = { updated ->
+                    onSave = { updated, onFinished ->
                         coroutineScope.launch {
                             runCatching {
                                 examViewModel.saveExam(updated)
@@ -709,8 +716,10 @@ fun YksNavHost(
                                 }
                             }.onSuccess {
                                 refreshLearningData()
+                                onFinished(true)
                                 navController.popBackStack()
                             }.onFailure { error ->
+                                onFinished(false)
                                 android.widget.Toast.makeText(
                                     appContext,
                                     error.message ?: "Deneme güncellenemedi.",
@@ -949,9 +958,14 @@ fun YksNavHost(
         ) { backStackEntry ->
             PremiumStatisticsScreen(
                 exams = homeUiState.exams,
-                obp = AppSettings.getObp(appContext)?.toDouble(),
+                obp = diplomaGrade,
                 targetTyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT),
-                targetAyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT)
+                targetAyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT),
+                previouslyPlaced = previouslyPlaced,
+                onPreviouslyPlacedChange = { value ->
+                    previouslyPlaced = value
+                    AppSettings.setPreviouslyPlaced(appContext, value)
+                }
             )
             onDestinationChange?.invoke(YksNavDestination.Statistics)
         }
@@ -997,14 +1011,22 @@ fun YksNavHost(
                     val obpFloat = if (obpVal.isNotBlank()) obpVal.toFloatOrNull() else null
                     val dailyInt = if (dailyVal.isNotBlank()) dailyVal.toIntOrNull() else null
                     val studyHoursInt = studyHoursVal.toIntOrNull() ?: studyTimeGoalHours
-                    AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT, tytFloat)
-                    AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT, aytFloat)
-                    AppSettings.setObp(appContext, obpFloat)
-                    AppSettings.setDailyGoal(appContext, dailyInt)
-                    AppSettings.setDailyStudyGoalHours(appContext, studyHoursInt)
-                    studyGoal = AppSettings.getDailyGoal(appContext)
-                    studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
-                    null
+                    if (obpVal.isNotBlank() &&
+                        (obpFloat == null || !obpFloat.isFinite() || obpFloat !in 0f..100f)
+                    ) {
+                        "OBP 0–100 aralığında olmalı."
+                    } else {
+                        AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT, tytFloat)
+                        AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT, aytFloat)
+                        AppSettings.setObp(appContext, obpFloat)
+                        AppSettings.setDailyGoal(appContext, dailyInt)
+                        AppSettings.setDailyStudyGoalHours(appContext, studyHoursInt)
+                        diplomaGrade = AppSettings.getObp(appContext)?.toDouble()
+                        previouslyPlaced = AppSettings.getPreviouslyPlaced(appContext)
+                        studyGoal = AppSettings.getDailyGoal(appContext)
+                        studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
+                        null
+                    }
                 },
                 aiBaseUrl = AppSettings.getAiBaseUrl(appContext),
                 aiModel = AppSettings.getAiModel(appContext),
@@ -1029,6 +1051,13 @@ fun YksNavHost(
                         }
                     }
                 },
+                onRemoveKey = {
+                    runCatching {
+                        com.deniz0706.ykstakip.data.AiSecretStore.saveApiKey(appContext, "")
+                        hasAiKey = AiSecretStoreHasApiKey(appContext)
+                        !hasAiKey
+                    }.getOrDefault(false)
+                },
                 onTestAi = {
                     coroutineScope.launch {
                         val result = runCatching {
@@ -1036,7 +1065,7 @@ fun YksNavHost(
                         }
                         val message = result.fold(
                             { "AI bağlantısı başarılı: " + it.take(100) },
-                            { "AI bağlantısı başarısız: " + (it.message ?: "Bilinmeyen hata") }
+                            { "AI bağlantısı kurulamadı. Anahtarını ve ağ bağlantını kontrol et." }
                         )
                         android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                     }
@@ -1187,7 +1216,6 @@ private class SettingsViewModelFactory(
     }
 }
 
-/** ViewModel factory for StatisticsViewModel. */
 /** ViewModel factory for AiCoachViewModel. */
 private class AiCoachViewModelFactory(
     private val application: android.app.Application

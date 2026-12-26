@@ -1,5 +1,6 @@
 package com.deniz0706.ykstakip.data
 
+import com.deniz0706.ykstakip.domain.FocusSessionSaveMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
