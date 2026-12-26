@@ -213,4 +213,31 @@ class FullBackupV1MigrationTest {
         }
     }
 
+
+    @Test fun currentArchiveRoundTripsThroughTheProductionWriterAndRepeatedMerge() {
+        val archive = File.createTempFile("current-backup", ".zip", context.cacheDir)
+        val uri = Uri.fromFile(archive)
+        val day = com.deniz0706.ykstakip.domain.model.StudyDay("2026-05-11", 42, 37)
+        val journal = StudyRepository(context)
+        val memory = AiMemoryRepository(context)
+        journal.save(day)
+        memory.remember("Çarşamba tekrar yap")
+        AppSettings.setObp(context, 88.2f)
+        try {
+            FullBackupManager.exportTo(context, uri)
+            journal.delete(day.date)
+            memory.removeReviewed(memory.all())
+            AppSettings.setObp(context, null)
+            repeat(2) { attempt ->
+                val prepared = FullBackupManager.prepareImport(context, uri)
+                val result = FullBackupManager.merge(context, prepared)
+                assertEquals(if (attempt == 0) 1 else 0, result.studyDaysAdded)
+                assertEquals(day, journal.get(day.date))
+                assertEquals(88.2f, AppSettings.getObp(context)!!, 0.001f)
+                assertEquals("Çarşamba tekrar yap", memory.all().single().content)
+            }
+        } finally {
+            archive.delete()
+        }
+    }
 }
