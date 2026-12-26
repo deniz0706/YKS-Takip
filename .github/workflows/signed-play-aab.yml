@@ -32,11 +32,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$SOURCE_REF" != "integration/pr-129-133-dec24" ]]; then
-            echo "::error::This temporary signed test workflow only permits integration/pr-129-133-dec24."
-            exit 1
-          fi
-          echo "Building the approved PR #135 integration branch: $SOURCE_REF"
+          case "$SOURCE_REF" in
+            integration/pr-129-133-dec24)
+              echo "Building the approved PR #135 integration branch: $SOURCE_REF"
+              ;;
+            fix/119-json-preference-guards-main)
+              echo "Building the approved PR #151 device-test branch: $SOURCE_REF"
+              ;;
+            *)
+              echo "::error::This temporary signed test workflow only permits the approved integration and PR #151 branches."
+              exit 1
+              ;;
+          esac
 
       - name: Setup Java
         uses: actions/setup-java@v6
