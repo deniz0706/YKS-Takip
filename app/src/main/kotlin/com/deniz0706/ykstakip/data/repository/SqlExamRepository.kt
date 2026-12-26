@@ -72,26 +72,51 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
         }
     }
 
+    private fun insertSubjects(exam: Exam) {
+        exam.subjects.forEach { subject ->
+            db.examQueriesQueries.insertExamSubjects(
+                exam.id, subject.subject, subject.correct.toLong(), subject.wrong.toLong(),
+                subject.blank.toLong(), subject.timeMinutes.toLong(), JSONArray(subject.weakTopics).toString()
+            )
+        }
+    }
+
+    private fun insertNew(exam: Exam) {
+        db.examQueriesQueries.insertExam(
+            exam.id, exam.title, exam.date, exam.type.name,
+            exam.aytField?.name, exam.notes, exam.publisher,
+            if (exam.isBranchExam) 1L else 0L
+        )
+        insertSubjects(exam)
+    }
+
+    /** Same merge-only policy as full ZIP restore. A retry never replaces a local edit. */
+    suspend fun importMissing(exams: List<Exam>): Int = withContext(Dispatchers.IO) {
+        LegacyDataMigrator.ensureMigrationReadyForWrites(context)
+        require(exams.distinctBy { it.id }.size == exams.size) { "Deneme kimlikleri benzersiz olmalı." }
+        val queries = db.examQueriesQueries
+        db.transactionWithResult {
+            val existing = queries.selectAllExams().executeAsList().mapTo(hashSetOf()) { it.id }
+            val additions = exams.filterNot { it.id in existing }
+            additions.forEach(::insertNew)
+            additions.size
+        }
+    }
+
     override suspend fun saveExam(exam: Exam) = withContext(Dispatchers.IO) {
         LegacyDataMigrator.ensureMigrationReadyForWrites(context)
         val queries = db.examQueriesQueries
         db.transaction {
             if (queries.selectExamById(exam.id).executeAsOneOrNull() == null) {
-                queries.insertExam(
-                    exam.id, exam.title, exam.date, exam.type.name,
-                    exam.aytField?.name, exam.notes, exam.publisher,
-                    if (exam.isBranchExam) 1L else 0L
-                )
+                insertNew(exam)
             } else {
                 queries.updateExam(
                     exam.title, exam.date, exam.type.name,
                     exam.aytField?.name, exam.notes, exam.publisher,
                     if (exam.isBranchExam) 1L else 0L, exam.id
                 )
-            }
-            queries.deleteExamSubjects(exam.id)
-            exam.subjects.forEach { subject ->
-                queries.insertExamSubjects(exam.id, subject.subject, subject.correct.toLong(), subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong(), JSONArray(subject.weakTopics).toString())
+                queries.deleteExamSubjects(exam.id)
+                insertSubjects(exam)
             }
         }
     }
@@ -112,16 +137,7 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
         db.transaction {
             queries.deleteAllExamSubjects()
             queries.replaceAllExams()
-            exams.forEach { exam ->
-                queries.insertExam(
-                    exam.id, exam.title, exam.date, exam.type.name,
-                    exam.aytField?.name, exam.notes, exam.publisher,
-                    if (exam.isBranchExam) 1L else 0L
-                )
-                exam.subjects.forEach { subject ->
-                    queries.insertExamSubjects(exam.id, subject.subject, subject.correct.toLong(), subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong(), JSONArray(subject.weakTopics).toString())
-                }
-            }
+            exams.forEach(::insertNew)
         }
     }
 

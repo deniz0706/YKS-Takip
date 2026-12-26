@@ -11,7 +11,9 @@ object BackupManager {
     fun exportToJson(exams: List<Exam>): String = JSONArray(exams.map { it.toJson() }).toString(2)
 
     fun writeToUri(resolver: ContentResolver, uri: Uri, exams: List<Exam>) {
-        resolver.openOutputStream(uri)?.use { it.write(exportToJson(exams).toByteArray()) }
+        val bytes = exportToJson(exams).toByteArray(Charsets.UTF_8)
+        val stream = resolver.openOutputStream(uri) ?: throw java.io.IOException("Deneme yedeği açılamadı.")
+        stream.use { it.write(bytes) }
     }
 
     sealed class ImportResult {

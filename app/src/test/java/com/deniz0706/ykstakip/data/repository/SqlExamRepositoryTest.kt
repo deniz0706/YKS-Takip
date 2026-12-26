@@ -41,6 +41,21 @@ class SqlExamRepositoryTest {
     }
 
     @Test
+    fun repeatedJsonImportPreservesEditsAndRejectsDuplicateIdsBeforeWriting() = runBlocking {
+        val repo = SqlExamRepository.getInstance(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>())
+        val exam = Exam(id = 4041, title = "Yerel", date = "2026-12-26", type = ExamType.TYT, subjects = emptyList())
+        repo.saveExam(exam)
+        val other = exam.copy(id = 4042)
+        val bad = runCatching { repo.importMissing(listOf(other, other)) }
+        org.junit.Assert.assertTrue(bad.exceptionOrNull() is IllegalArgumentException)
+        org.junit.Assert.assertNull(repo.getExamById(other.id).first())
+        val batch = listOf(exam.copy(title = "Yedek"), other)
+        org.junit.Assert.assertEquals(1, repo.importMissing(batch))
+        org.junit.Assert.assertEquals(0, repo.importMissing(batch))
+        org.junit.Assert.assertEquals(exam, repo.getExamById(exam.id).first())
+    }
+
+    @Test
     fun save_and_retrieve_exam() = runBlocking {
         val repo = SqlExamRepository.getInstance(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>())
 

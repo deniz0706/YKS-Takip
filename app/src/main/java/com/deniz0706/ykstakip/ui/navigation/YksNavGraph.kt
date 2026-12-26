@@ -422,8 +422,15 @@ fun YksNavHost(
                 }
                 when (result) {
                     is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Success -> {
-                        result.exams.forEach { examRepository.saveExam(it) }
-                        android.widget.Toast.makeText(appContext, "${result.exams.size} deneme içe aktarıldı.", android.widget.Toast.LENGTH_LONG).show()
+                        try {
+                            val added = examRepository.importMissing(result.exams)
+                            android.widget.Toast.makeText(
+                                appContext, "$added deneme eklendi. Aynı kimlikli ${result.exams.size - added} kayıt korundu.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        } catch (error: Exception) {
+                            showArchiveFailure(error, "Denemeler aktarılamadı. Kayıt kimliklerini ve dosyayı kontrol edin.")
+                        }
                     }
                     is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Error -> {
                         android.widget.Toast.makeText(appContext, result.message, android.widget.Toast.LENGTH_LONG).show()
