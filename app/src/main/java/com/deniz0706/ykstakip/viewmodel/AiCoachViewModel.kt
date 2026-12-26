@@ -1,6 +1,10 @@
 package com.deniz0706.ykstakip.viewmodel
 
 import android.app.Application
+import android.net.Uri
+import com.deniz0706.ykstakip.data.AiImageEncoder
+import com.deniz0706.ykstakip.data.AppSettings
+import com.deniz0706.ykstakip.util.AiVisionCapabilities
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.deniz0706.ykstakip.data.AiContextBuilder
@@ -19,6 +23,7 @@ import kotlinx.coroutines.withContext
 /** Ui state for the AI Coach screen. */
 data class AiCoachUiState(
     val messages: List<CoachMessage> = emptyList(),
+    val attachment: Uri? = null,
     val draft: String = "",
     val memories: List<AiMemoryRepository.Memory> = emptyList(),
     val isSending: Boolean = false,
@@ -51,6 +56,14 @@ class AiCoachViewModel(application: Application) : AndroidViewModel(application)
 
     fun refreshKey() {
         _uiState.value = uiState.value.copy(hasApiKey = AiSecretStore.hasApiKey(context))
+    }
+
+    val supportsImages = AiVisionCapabilities.supportsImages(AppSettings.getAiModel(context))
+
+    fun selectImage(uri: Uri?) {
+        if (!uiState.value.isSending && supportsImages) {
+            _uiState.value = uiState.value.copy(attachment = uri, error = null)
+        }
     }
 
     fun onDraftChange(text: String) {
@@ -109,21 +122,26 @@ class AiCoachViewModel(application: Application) : AndroidViewModel(application)
                         if (memory) memoryRepository.promptSnapshot() else null
                     ).joinToString("\n")
                 }
+                val image = before.attachment?.let { uri ->
+                    withContext(Dispatchers.IO) { AiImageEncoder.encodeJpegDataUrl(context, uri) }
+                }
                 val messages = listOf(NvidiaAiService.Message("system", system)) +
                     (if (history) recentTurns(before.messages) else emptyList()) +
-                    NvidiaAiService.Message("user", draft)
+                    NvidiaAiService.Message("user", draft, listOfNotNull(image))
                 val response = aiService.chat(messages) { partial ->
                     withContext(Dispatchers.Main.immediate) {
                         _uiState.value = uiState.value.copy(messages = pending + reply.copy(content = partial))
                     }
                 }
                 _uiState.value = uiState.value.copy(
-                    messages = pending + reply.copy(content = response, isStreaming = false),
+                    messages = pending + reply.copy(content = response, isStreaming = false), attachment = null,
                     isSending = false, isStreaming = false
                 )
             } catch (cancelled: CancellationException) {
                 restore(null)
                 throw cancelled
+            } catch (_: java.io.FileNotFoundException) {
+                restore("Görsele erişilemiyor. Lütfen yeniden seçin.")
             } catch (_: Exception) {
                 restore("Yanıt alınamadı. Bağlantıyı ve anahtarınızı kontrol edip tekrar gönderin.")
             }

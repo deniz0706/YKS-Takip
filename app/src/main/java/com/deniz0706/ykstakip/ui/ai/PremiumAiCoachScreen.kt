@@ -65,9 +65,12 @@ fun PremiumAiCoachScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val c = MaterialTheme.colorScheme
-    var draft by remember { mutableStateOf(uiState.draft) }
+    val draft = uiState.draft
     val listState = rememberLazyListState()
 
+    val selectPhoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) viewModel.selectImage(uri) }
     var confirm by remember { mutableStateOf(false) }
     var manage by remember { mutableStateOf(false) }
     androidx.compose.runtime.DisposableEffect(viewModel) {
@@ -85,6 +88,9 @@ fun PremiumAiCoachScreen(
                 LazyColumn {
                     item {
                         Text("Mesajınız yanıt üretmek için NVIDIA’ya iletilecek ve yurt dışında işlenebilir. Hassas bilgi yazmayın. Ek paylaşım seçiminiz yalnız bu istek için geçerli.")
+                        if (uiState.attachment != null) {
+                            Text("Seçtiğiniz fotoğraf da bu istekle gönderilecek. Kişisel bilgileri önceden kapatın.", color = c.error)
+                        }
                         ShareOption("Son 4 soru ve yanıt", history) { history = it }
                         ShareOption("Netler, OBP, hedefler, konular, çalışma ve plan özeti", study) { study = it }
                         ShareOption("Hafıza özeti (eski mesajlar da bulunabilir)", memory) { memory = it }
@@ -136,9 +142,6 @@ fun PremiumAiCoachScreen(
         }
     }
 
-    LaunchedEffect(uiState.draft) {
-        draft = uiState.draft
-    }
 
     LaunchedEffect(
         uiState.messages.size,
@@ -225,6 +228,14 @@ fun PremiumAiCoachScreen(
                         vertical = 8.dp
                     )
             ) {
+                if (viewModel.supportsImages && uiState.hasApiKey && !uiState.isSending) {
+                    TextButton(onClick = {
+                        if (uiState.attachment != null) viewModel.selectImage(null)
+                        else selectPhoto.launch(androidx.activity.result.PickVisualMediaRequest(
+                            androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                        ))
+                    }) { Text(if (uiState.attachment == null) "Soru fotoğrafı ekle" else "Seçili fotoğrafı kaldır") }
+                }
                 Row {
                     TextButton(onClick = { viewModel.loadMemories(); manage = true }) { Text("Hafıza") }
                     if (uiState.isSending) {
@@ -244,7 +255,6 @@ fun PremiumAiCoachScreen(
                         value = draft,
                         onValueChange = { newDraft ->
                             viewModel.onDraftChange(newDraft)
-                            draft = newDraft
                         },
                         label = { Text("Mesajınızı yazın") },
                         placeholder = { Text("Sorunuzu buraya yazın...") },
