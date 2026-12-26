@@ -1051,6 +1051,13 @@ fun YksNavHost(
                         }
                     }
                 },
+                onRemoveKey = {
+                    runCatching {
+                        com.deniz0706.ykstakip.data.AiSecretStore.saveApiKey(appContext, "")
+                        hasAiKey = AiSecretStoreHasApiKey(appContext)
+                        !hasAiKey
+                    }.getOrDefault(false)
+                },
                 onTestAi = {
                     coroutineScope.launch {
                         val result = runCatching {
@@ -1058,7 +1065,7 @@ fun YksNavHost(
                         }
                         val message = result.fold(
                             { "AI bağlantısı başarılı: " + it.take(100) },
-                            { "AI bağlantısı başarısız: " + (it.message ?: "Bilinmeyen hata") }
+                            { "AI bağlantısı kurulamadı. Anahtarını ve ağ bağlantını kontrol et." }
                         )
                         android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                     }

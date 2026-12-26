@@ -164,4 +164,16 @@ class AiMemoryBackupManagerTest {
             listOf(message("user", "soru"), message("assistant", "x".repeat(8000)))
         ).isEmpty())
     }
+
+    @Test fun removingTheLocalCredentialLeavesMemoryAndSettingsUntouched() {
+        val prefs = context.getSharedPreferences("ai_secret_store", Context.MODE_PRIVATE)
+        prefs.edit().putString("provider_api_key", "unreadable-test-fixture").commit()
+        val memory = AiMemoryRepository(context)
+        memory.remember("Sözel hedefim")
+        AppSettings.setObp(context, 90f)
+        AiSecretStore.saveApiKey(context, "")
+        assertNull(AiSecretStore.readApiKey(context))
+        assertEquals("Sözel hedefim", memory.all().single().content)
+        assertEquals(90f, AppSettings.getObp(context)!!, 0.001f)
+    }
 }

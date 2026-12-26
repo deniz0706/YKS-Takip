@@ -60,6 +60,7 @@ fun PremiumSettingsScreen(
     aiModel: String,
     hasAiKey: Boolean,
     onSaveAi: (String, String, String) -> String?,
+    onRemoveKey: () -> Boolean,
     onTestAi: () -> Unit,
     onImportExamJson: () -> Unit,
     onExportExamJson: () -> Unit,
@@ -152,6 +153,7 @@ fun PremiumSettingsScreen(
                     aiModel = aiModel,
                     hasAiKey = hasAiKey,
                     onSaveAi = onSaveAi,
+                    onRemoveKey = onRemoveKey,
                     onTestAi = onTestAi,
                     colorScheme = c
                 )
@@ -415,6 +417,25 @@ private fun PremiumGoalRow(
         ) {
             Text("Kaydet")
         }
+        if (hasAiKey) {
+            TextButton(onClick = { confirmRemoval = true }) { Text("Anahtarı cihazdan kaldır") }
+        }
+        if (confirmRemoval) {
+            AlertDialog(
+                onDismissRequest = { confirmRemoval = false },
+                title = { Text("API anahtarı kaldırılsın mı?") },
+                text = { Text("Bu işlem yalnızca cihazdaki anahtarı kaldırır. Anahtarı iptal etmek için NVIDIA hesabını kullan.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmRemoval = false
+                        saveSucceeded = onRemoveKey()
+                        if (saveSucceeded) keyValue = ""
+                        saveMessage = if (saveSucceeded) "Anahtar kaldırıldı." else "Anahtar kaldırılamadı."
+                    }) { Text("Kaldır") }
+                },
+                dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Vazgeç") } }
+            )
+        }
         saveMessage?.let { message ->
             Text(
                 message,
@@ -454,11 +475,13 @@ private fun PremiumAiRow(
     aiModel: String,
     hasAiKey: Boolean,
     onSaveAi: (String, String, String) -> String?,
+    onRemoveKey: () -> Boolean,
     onTestAi: () -> Unit,
     colorScheme: ColorScheme
 ) {
     val c = colorScheme
     var keyValue by remember { mutableStateOf("") }
+    var confirmRemoval by remember { mutableStateOf(false) }
     var showApiKey by remember { mutableStateOf(false) }
     var showNvidiaGuide by remember { mutableStateOf(false) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
@@ -473,7 +496,7 @@ private fun PremiumAiRow(
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "Model ve bağlantı adresi YKS Takip tarafından hazır ayarlanmıştır. Herhangi bir model seçmen veya teknik adres girmen gerekmiyor.",
+            text = "Bağlantı testi NVIDIA’ya sabit bir test mesajı gönderir. Sohbet sırasında mesaj ve seçtiğin ekler yurt dışında işlenebilir. Paylaşımı her gönderimde ayrı onaylarsın.",
             style = MaterialTheme.typography.bodySmall,
             color = c.onSurfaceVariant
         )

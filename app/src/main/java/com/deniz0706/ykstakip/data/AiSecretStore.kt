@@ -22,7 +22,7 @@ object AiSecretStore {
     fun saveApiKey(context: Context, value: String) {
         val clean = value.trim()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (clean.isEmpty()) { prefs.edit().remove(KEY_API).apply(); return }
+        if (clean.isEmpty()) { check(prefs.edit().remove(KEY_API).commit()); return }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val packed = cipher.iv + cipher.doFinal(clean.toByteArray(Charsets.UTF_8))
