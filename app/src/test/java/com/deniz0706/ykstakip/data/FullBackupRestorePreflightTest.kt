@@ -48,6 +48,8 @@ class FullBackupRestorePreflightTest {
         val keys = listOf(
             "save_operation_id",
             "save_operation_date",
+            "save_operation_carry_date",
+            "save_operation_carry_ms",
             "pending_productivity_segment_id",
             "pending_productivity_started_at",
             "pending_productivity_duration",
@@ -251,6 +253,8 @@ class FullBackupRestorePreflightTest {
         val pendingKeys = listOf(
             "save_operation_id",
             "save_operation_date",
+            "save_operation_carry_date",
+            "save_operation_carry_ms",
             "pending_productivity_segment_id",
             "pending_productivity_started_at",
             "pending_productivity_duration",
