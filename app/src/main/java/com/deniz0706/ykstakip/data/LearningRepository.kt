@@ -18,14 +18,39 @@ class LearningRepository(context: Context) {
     private val prefs = app.getSharedPreferences("yks_learning_journal", Context.MODE_PRIVATE)
     private val photoDir = File(app.filesDir, "review_photos").apply { mkdirs() }
     private val maxPhotoBytes = 20_000_000L
+    private val outcomesWriteGuard = OUTCOMES_WRITE_GUARD
+    private val questionsWriteGuard = QUESTIONS_WRITE_GUARD
 
     init {
+        validateStoredLearningData()
         migrateOldSkillsOnce()
         migrateMebVerifiedUnitsOnce()
         migrateMebUnitNamesV2Once()
         migrateKitapsecOnce()
         migrateSuppliedCurriculumOnce()
         restoreLegacyArchiveRowsOnce()
+    }
+
+    /** Detect corrupt stores before constructor migrations can write snapshots or flags. */
+    private fun validateStoredLearningData() {
+        try {
+            val array = JSONArray(prefs.getString("outcomes", "[]") ?: "[]")
+            for (index in 0 until array.length()) {
+                LearningOutcome.fromJson(array.getJSONObject(index))
+            }
+            outcomesWriteGuard.markReadable()
+        } catch (_: Exception) {
+            outcomesWriteGuard.markUnreadable()
+        }
+        try {
+            val array = JSONArray(prefs.getString("questions", "[]") ?: "[]")
+            for (index in 0 until array.length()) {
+                QuestionCard.fromJson(array.getJSONObject(index))
+            }
+            questionsWriteGuard.markReadable()
+        } catch (_: Exception) {
+            questionsWriteGuard.markUnreadable()
+        }
     }
 
 
@@ -242,7 +267,11 @@ class LearningRepository(context: Context) {
         val recorded = try {
             val a = JSONArray(raw ?: "[]")
             (0 until a.length()).map { LearningOutcome.fromJson(a.getJSONObject(it)) }
-        } catch (_: Exception) { emptyList() }
+                .also { outcomesWriteGuard.markReadable() }
+        } catch (_: Exception) {
+            outcomesWriteGuard.markUnreadable()
+            emptyList()
+        }
         val byId = recorded.associateBy { it.id }
         val seeded = LearningSeed.starter.map { byId[it.id] ?: it }
         val custom = recorded.filter { it.id !in LearningSeed.starterIds }
@@ -250,15 +279,23 @@ class LearningRepository(context: Context) {
     }
 
     fun questions(): List<QuestionCard> {
-        val raw = prefs.getString("questions", null) ?: return emptyList()
+        val raw = prefs.getString("questions", null) ?: run {
+            questionsWriteGuard.markReadable()
+            return emptyList()
+        }
         return try {
             val a = JSONArray(raw)
             (0 until a.length()).map { QuestionCard.fromJson(a.getJSONObject(it)) }
                 .sortedByDescending { it.createdAt }
-        } catch (_: Exception) { emptyList() }
+                .also { questionsWriteGuard.markReadable() }
+        } catch (_: Exception) {
+            questionsWriteGuard.markUnreadable()
+            emptyList()
+        }
     }
 
     private fun saveOutcomes(outcomes: List<LearningOutcome>) {
+        outcomesWriteGuard.requireWritable()
         // The catalog now has hundreds of default items. Only persist modified
         // seeded items plus custom entries, not 800+ untouched JSON objects after
         // each checkbox tap. The defaults are reconstructed from stable IDs.
@@ -267,17 +304,20 @@ class LearningRepository(context: Context) {
             val base = defaults[outcome.id]
             base == null || base != outcome
         }
-        prefs.edit().putString(
-            "outcomes", JSONArray(changed.map { it.toJson() }).toString()
-        ).apply()
+        check(
+            prefs.edit().putString(
+                "outcomes", JSONArray(changed.map { it.toJson() }).toString()
+            ).commit()
+        ) { "Konu ilerlemesi kaydedilemedi." }
     }
-    private fun saveQuestions(cards: List<QuestionCard>, durable: Boolean = false) {
-        val edit = prefs.edit().putString(
-            "questions", JSONArray(cards.map { it.toJson() }).toString()
-        )
-        // Commit deletion metadata before touching photo files.
-        if (durable) check(edit.commit()) { "Soru kayıtları kaydedilemedi." }
-        else edit.apply()
+    private fun saveQuestions(cards: List<QuestionCard>) {
+        questionsWriteGuard.requireWritable()
+        // Question metadata must be committed before any linked photo is deleted.
+        check(
+            prefs.edit().putString(
+                "questions", JSONArray(cards.map { it.toJson() }).toString()
+            ).commit()
+        ) { "Soru kayıtları kaydedilemedi." }
     }
 
     /** Persist a verified archive merge in one preferences transaction. */
@@ -288,6 +328,10 @@ class LearningRepository(context: Context) {
             .putString("outcomes", JSONArray(changed.map { it.toJson() }).toString())
             .putString("questions", JSONArray(cards.map { it.toJson() }).toString())
             .commit()
+        if (saved) {
+            outcomesWriteGuard.markReadable()
+            questionsWriteGuard.markReadable()
+        }
         return saved
     }
 
@@ -337,6 +381,56 @@ class LearningRepository(context: Context) {
             reviewRequested = false,
             nextReviewDate = LocalDate.now().plusDays(1).toString(), reviewLevel = 0
         ) }
+    }
+
+    /** Idempotent wrong-outcome update used by replayable exam-save operations. */
+    fun markWrong(id: String, operationId: String): Boolean =
+        synchronized(WRONG_OPERATION_LOCK) { markWrongOperationLocked(id, operationId) }
+
+    private fun markWrongOperationLocked(id: String, operationId: String): Boolean {
+        require(id.isNotBlank() && operationId.isNotBlank())
+        // Validate the source before calling outcomes(), whose legacy read
+        // behavior intentionally falls back to the seeded catalog.
+        try {
+            val raw = prefs.getString("outcomes", "[]") ?: "[]"
+            val array = JSONArray(raw)
+            for (index in 0 until array.length()) {
+                LearningOutcome.fromJson(array.getJSONObject(index))
+            }
+        } catch (_: Exception) {
+            outcomesWriteGuard.markUnreadable()
+            return false
+        }
+        val key = "$operationId:$id"
+        val applied = try {
+            val array = JSONArray(prefs.getString("applied_wrong_operations", "[]") ?: "[]")
+            (0 until array.length()).map { array.getString(it) }.toMutableSet()
+        } catch (_: Exception) {
+            return false
+        }
+        if (key in applied) return true
+        val current = outcomes()
+        val existing = current.firstOrNull { it.id == id } ?: return true
+        val updated = existing.copy(
+            completed = false,
+            completedDate = "",
+            wrongCount = existing.wrongCount + 1,
+            reviewRequested = false,
+            nextReviewDate = LocalDate.now().plusDays(1).toString(),
+            reviewLevel = 0
+        )
+        val next = current.map { if (it.id == id) updated else it }
+        applied.add(key)
+        val defaults = LearningSeed.starter.associateBy { it.id }
+        val changed = next.filter { defaults[it.id] != it }
+        val saved = prefs.edit()
+            .putString("outcomes", JSONArray(changed.map { it.toJson() }).toString())
+            .putString("applied_wrong_operations", JSONArray().apply {
+                applied.forEach { put(it) }
+            }.toString())
+            .commit()
+        // The durable outcome + operation ledger commit is authoritative.
+        return saved
     }
     fun requestReview(id: String) {
         updateOutcome(id) { it.copy(reviewRequested = true, nextReviewDate = LocalDate.now().toString()) }
@@ -408,7 +502,7 @@ class LearningRepository(context: Context) {
         val existing = questions()
         val q = existing.find { it.id == id } ?: return
         val remaining = existing.filterNot { it.id == id }
-        saveQuestions(remaining, durable = true)
+        saveQuestions(remaining)
         LearningPhotoOwnership.unreferenced(q.photos, remaining).forEach { photo(it).delete() }
     }
 
@@ -479,11 +573,14 @@ class LearningRepository(context: Context) {
             if (card.id == id) card.copy(photos = card.photos.filterNot { it == filename })
             else card
         }
-        saveQuestions(remaining, durable = true)
+        saveQuestions(remaining)
         LearningPhotoOwnership.unreferenced(listOf(filename), remaining)
             .forEach { photo(it).delete() }
     }
     companion object {
+        private val OUTCOMES_WRITE_GUARD = LegacyDataWriteGuard("Konu ilerlemesi")
+        private val QUESTIONS_WRITE_GUARD = LegacyDataWriteGuard("Soru arşivi")
+        private val WRONG_OPERATION_LOCK = Any()
         @Volatile private var instance: LearningRepository? = null
 
         /** Reuse the migrated repository across screens; create it on Dispatchers.IO. */

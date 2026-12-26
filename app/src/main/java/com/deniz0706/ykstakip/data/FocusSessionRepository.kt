@@ -5,6 +5,7 @@ import com.deniz0706.ykstakip.domain.model.StudyDay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 /** Persisted focus timer. Elapsed time survives navigation, process death and app restarts. */
 class FocusSessionRepository(context: Context) {
@@ -28,11 +29,20 @@ class FocusSessionRepository(context: Context) {
     companion object {
         const val MAX_MINUTES = 1440
         const val MAX_STOPWATCH_MS = MAX_MINUTES * 60_000L
+        private const val KEY_PENDING_SEGMENT_ID = "pending_productivity_segment_id"
+        private const val KEY_PENDING_STARTED_AT = "pending_productivity_started_at"
+        private const val KEY_PENDING_DURATION = "pending_productivity_duration"
+        private const val KEY_PENDING_QUESTIONS = "pending_productivity_questions"
     }
 
     private fun targetMinutes(): Int = prefs.getInt("duration", 25).coerceIn(1, MAX_MINUTES)
     private fun accumulated(): Long = prefs.getLong("accumulated", 0L).coerceAtLeast(0L)
     private fun startTime(): Long = prefs.getLong("started_at", 0L)
+
+    fun hasActiveSegment(): Boolean = startTime() > 0L
+
+    /** A daily-limit partial save must be retried before this timer can be reused. */
+    fun hasPendingDailySaveOperation(): Boolean = prefs.contains("save_operation_id")
 
     /** Keep prior countdown sessions compatible; stopwatch has no chosen target. */
     fun snapshot(): Snapshot {
@@ -49,6 +59,7 @@ class FocusSessionRepository(context: Context) {
 
     fun chooseDuration(minutes: Int): Snapshot {
         require(minutes in 1..MAX_MINUTES)
+        check(!hasPendingDailySaveOperation()) { "Bekleyen günlük kayıt tamamlanmadan sayaç değiştirilemez." }
         val state = snapshot()
         require(!state.running && state.elapsedMs == 0L) { "Önce mevcut seansı kaydet veya sıfırla." }
         prefs.edit().putBoolean("stopwatch_mode", false)
@@ -58,6 +69,7 @@ class FocusSessionRepository(context: Context) {
     }
 
     fun chooseStopwatch(): Snapshot {
+        check(!hasPendingDailySaveOperation()) { "Bekleyen günlük kayıt tamamlanmadan sayaç değiştirilemez." }
         val state = snapshot()
         require(!state.running && state.elapsedMs == 0L) { "Önce mevcut seansı kaydet veya sıfırla." }
         prefs.edit().putBoolean("stopwatch_mode", true)
@@ -71,45 +83,96 @@ class FocusSessionRepository(context: Context) {
         studyRepository.get(date)?.questionCount?.coerceAtLeast(0) ?: 0
 
     fun start(): Snapshot {
+        // Flush a durable productivity outbox before allowing another segment.
+        // A corrupt/unwritable history must never silently discard the previous one.
+        val pendingFlushed = flushPendingProductivitySegment()
         val state = snapshot()
-        if (!state.running && !state.completed && !state.limitReached) {
+        if (pendingFlushed && !hasPendingDailySaveOperation() &&
+            prefs.getString(KEY_PENDING_SEGMENT_ID, null) == null &&
+            !state.running && !state.completed && !state.limitReached) {
             val now = System.currentTimeMillis()
             val date = currentDateKey()
-            prefs.edit()
+            check(prefs.edit()
                 .putLong("started_at", now)
                 .putString("segment_date", date)
                 .putInt("questions_at_start", questionsFor(date))
-                .apply()
+                .putString("segment_id", UUID.randomUUID().toString())
+                .commit()) { "Çalışma oturumu başlatılamadı." }
         }
         return snapshot()
     }
 
     fun pause(): Snapshot {
         val state = snapshot()
-        val startedAt = startTime()
-        val now = System.currentTimeMillis()
-        if (startedAt > 0L && now > startedAt) {
-            val date = prefs.getString("segment_date", currentDateKey()) ?: currentDateKey()
-            val before = prefs.getInt("questions_at_start", questionsFor(date))
-            val solvedDuringSession = (questionsFor(date) - before).coerceAtLeast(0)
-            productivityLogRepository.add(startedAt, now - startedAt, solvedDuringSession)
+        if (prefs.getString(KEY_PENDING_SEGMENT_ID, null) == null) {
+            val startedAt = startTime()
+            val now = System.currentTimeMillis()
+            if (startedAt > 0L && now > startedAt) {
+                val date = prefs.getString("segment_date", currentDateKey()) ?: currentDateKey()
+                val before = prefs.getInt("questions_at_start", questionsFor(date))
+                val solvedDuringSession = (questionsFor(date) - before).coerceAtLeast(0)
+                val segmentDuration = (state.elapsedMs - accumulated()).coerceAtLeast(0L)
+                val sessionId = prefs.getString("segment_id", null) ?: "focus:$startedAt"
+                // Persist the complete productivity event before clearing active timer state.
+                val pendingSaved = prefs.edit()
+                    .putLong(KEY_PENDING_STARTED_AT, startedAt)
+                    .putLong(KEY_PENDING_DURATION, segmentDuration)
+                    .putInt(KEY_PENDING_QUESTIONS, solvedDuringSession)
+                    .putString(KEY_PENDING_SEGMENT_ID, sessionId)
+                    .putLong("accumulated", state.elapsedMs)
+                    .remove("started_at")
+                    .remove("segment_date")
+                    .remove("questions_at_start")
+                    .remove("segment_id")
+                    .commit()
+                if (!pendingSaved) return snapshot()
+            } else {
+                if (!prefs.edit().putLong("accumulated", state.elapsedMs)
+                    .remove("started_at").remove("segment_date")
+                    .remove("questions_at_start").remove("segment_id").commit()) return snapshot()
+            }
         }
-        prefs.edit().putLong("accumulated", state.elapsedMs)
-            .remove("started_at")
-            .remove("segment_date")
-            .remove("questions_at_start")
-            .apply()
+        flushPendingProductivitySegment()
         return snapshot()
     }
 
+    private fun flushPendingProductivitySegment(): Boolean {
+        val sessionId = prefs.getString(KEY_PENDING_SEGMENT_ID, null) ?: return true
+        val startedAt = prefs.getLong(KEY_PENDING_STARTED_AT, 0L)
+        val duration = prefs.getLong(KEY_PENDING_DURATION, 0L)
+        val questions = prefs.getInt(KEY_PENDING_QUESTIONS, 0)
+        val saved = productivityLogRepository.add(
+            startedAtMillis = startedAt,
+            durationMillis = duration,
+            questionCount = questions,
+            sessionId = sessionId
+        )
+        if (!saved) return false
+        return prefs.edit()
+            .remove(KEY_PENDING_SEGMENT_ID)
+            .remove(KEY_PENDING_STARTED_AT)
+            .remove(KEY_PENDING_DURATION)
+            .remove(KEY_PENDING_QUESTIONS)
+            .commit()
+    }
+
     fun discard(): Snapshot {
-        prefs.edit().putLong("accumulated", 0L).remove("started_at").apply()
+        check(!hasPendingDailySaveOperation()) {
+            "Bekleyen günlük kayıt tamamlanmadan seans sıfırlanamaz."
+        }
+        // Discard the visible timer, never an already-paused productivity outbox.
+        prefs.edit().putLong("accumulated", 0L)
+            .remove("started_at").remove("segment_date").remove("questions_at_start")
+            .remove("segment_id")
+            .commit()
         return snapshot()
     }
 
     /** Restore a legacy exam session into the single shared study timer. */
     fun restoreSession(durationMinutes: Int, elapsedMs: Long, running: Boolean, stopwatch: Boolean = false): Snapshot {
         require(durationMinutes in 1..MAX_MINUTES)
+        if (hasPendingDailySaveOperation() ||
+            prefs.getString(KEY_PENDING_SEGMENT_ID, null) != null) return snapshot()
         val safeElapsed = elapsedMs.coerceIn(0L, MAX_STOPWATCH_MS)
         prefs.edit().putInt("duration", durationMinutes)
             .putBoolean("stopwatch_mode", stopwatch)
@@ -121,10 +184,12 @@ class FocusSessionRepository(context: Context) {
                     putLong("started_at", now)
                     putString("segment_date", date)
                     putInt("questions_at_start", questionsFor(date))
+                    putString("segment_id", prefs.getString("segment_id", null) ?: UUID.randomUUID().toString())
                 } else {
                     remove("started_at")
                     remove("segment_date")
                     remove("questions_at_start")
+                    remove("segment_id")
                 }
             }.commit()
         return snapshot()
@@ -156,19 +221,42 @@ class FocusSessionRepository(context: Context) {
      * the next session saved on the SAME day rather than rounded away or inflated.
      * A successful save clears the session; failed saves leave its time intact.
      */
-    fun saveToToday(questionCount: Int = 0): SaveResult {
+    private fun ensureSaveOperationId(requestedId: String?, requestedDate: String?): String? {
+        val existing = prefs.getString("save_operation_id", null)
+        if (!existing.isNullOrBlank()) {
+            if (requestedId != null && requestedId != existing) return null
+            return existing
+        }
+        val id = requestedId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+        val date = requestedDate?.takeIf { it.isNotBlank() } ?: currentDateKey()
+        val saved = prefs.edit().putString("save_operation_id", id)
+            .putString("save_operation_date", date).commit()
+        return id.takeIf { saved }
+    }
+
+    fun saveToToday(questionCount: Int = 0, operationId: String? = null, operationDate: String? = null): SaveResult {
+        val stableOperationId = ensureSaveOperationId(operationId, operationDate)
+            ?: return SaveResult.JournalError
+        // Keep the original operation identity across process death. If a daily
+        // limit blocked time on a prior day, retry the still-pending time today.
+        val storedDate = prefs.getString("save_operation_date", currentDateKey()) ?: currentDateKey()
+        val today = currentDateKey()
+        val date = if (today != storedDate) today else storedDate
+        if (date != storedDate) {
+            check(prefs.edit().putString("save_operation_date", date).commit()) {
+                "Oturum kayıt tarihi güncellenemedi."
+            }
+        }
         val session = pause()
-        val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val previous = studyRepository.get(date) ?: StudyDay(date, 0, 0)
+        if (startTime() > 0L || prefs.getString(KEY_PENDING_SEGMENT_ID, null) != null) {
+            return SaveResult.JournalError
+        }
         if (studyRepository.hasUnreadableLegacyData()) return SaveResult.JournalError
 
         val questions = questionCount.coerceAtLeast(0)
-        if (session.elapsedMs <= 0L) {
-            if (questions == 0) return SaveResult.NoTime
-            return runCatching {
-                studyRepository.save(previous.copy(questionCount = previous.questionCount + questions))
-                SaveResult.Saved(0, 0)
-            }.getOrElse { SaveResult.JournalError }
+        val operationAlreadyApplied = studyRepository.sessionAppliedDate(stableOperationId) != null
+        if (session.elapsedMs <= 0L && questions == 0 && !operationAlreadyApplied) {
+            return SaveResult.NoTime
         }
 
         val remainder = if (prefs.getString("carry_date", null) == date) {
@@ -177,30 +265,36 @@ class FocusSessionRepository(context: Context) {
         val breakdown = FocusSessionSaveMath.split(session.elapsedMs, remainder)
         val wholeMinutes = breakdown.loggedMinutes
         val remainingMs = breakdown.remainingMs
-        if (!FocusSessionSaveMath.fitsDailyLimit(previous.studyMinutes, wholeMinutes)) {
-            if (questions > 0) {
-                val questionsSaved = runCatching {
-                    studyRepository.save(previous.copy(questionCount = previous.questionCount + questions))
-                }.isSuccess
-                if (!questionsSaved) return SaveResult.JournalError
-            }
-            return SaveResult.DailyLimit
-        }
+        // Persist the carry result before the journal transaction. A retry after
+        // process death reuses this exact value rather than recalculating it.
+        val carrySaved = prefs.edit()
+            .putString("save_operation_carry_date", date)
+            .putLong("save_operation_carry_ms", remainingMs)
+            .commit()
+        if (!carrySaved) return SaveResult.JournalError
 
-        return runCatching {
-            if (wholeMinutes > 0 || questions > 0) {
-                studyRepository.save(previous.copy(
-                    questionCount = previous.questionCount + questions,
-                    studyMinutes = previous.studyMinutes + wholeMinutes
-                ))
+        return when (studyRepository.applySession(date, questions, wholeMinutes, stableOperationId)) {
+            StudyRepository.SessionApplyResult.JournalError -> SaveResult.JournalError
+            StudyRepository.SessionApplyResult.DailyLimit -> SaveResult.DailyLimit
+            StudyRepository.SessionApplyResult.Saved,
+            StudyRepository.SessionApplyResult.AlreadyApplied -> {
+                val carryDate = prefs.getString("save_operation_carry_date", date) ?: date
+                val carryMs = prefs.getLong("save_operation_carry_ms", remainingMs)
+                val cleared = prefs.edit()
+                    .putString("carry_date", carryDate)
+                    .putLong("carry_ms", carryMs)
+                    .putLong("accumulated", 0L)
+                    .remove("started_at")
+                    .remove("segment_date")
+                    .remove("questions_at_start")
+                    .remove("save_operation_id")
+                    .remove("save_operation_date")
+                    .remove("save_operation_carry_date")
+                    .remove("save_operation_carry_ms")
+                    .commit()
+                if (!cleared) SaveResult.JournalError
+                else SaveResult.Saved(wholeMinutes, (carryMs / 1000L).toInt())
             }
-            prefs.edit()
-                .putString("carry_date", date)
-                .putLong("carry_ms", remainingMs)
-                .putLong("accumulated", 0L)
-                .remove("started_at")
-                .apply()
-            SaveResult.Saved(wholeMinutes, (remainingMs / 1000L).toInt())
-        }.getOrElse { SaveResult.JournalError }
+        }
     }
 }
