@@ -65,6 +65,54 @@ class AiMemoryBackupManagerTest {
         assertEquals(0, parsed2.memories.size)
     }
 
+    @Test fun exportRefusesToHideCorruptExistingMemoryData() {
+        val prefs = context.getSharedPreferences("ai_coach_long_term_memory", Context.MODE_PRIVATE)
+        val original = """[{"id":"broken","content":17}]"""
+        prefs.edit().putString("memories_v1", original).commit()
+
+        assertThrows(IllegalStateException::class.java) {
+            AiMemoryBackupManager.exportJson(context)
+        }
+        assertEquals(original, prefs.getString("memories_v1", null))
+    }
+
+    @Test fun importDoesNotReplaceCorruptExistingMemoryStore() {
+        val prefs = context.getSharedPreferences("ai_coach_long_term_memory", Context.MODE_PRIVATE)
+        val original = "{corrupt-local-memory"
+        prefs.edit().putString("memories_v1", original).commit()
+        val backup = """{"schema":"yks_takip_ai_memory_backup","version":1,"memories":[
+            {"id":"new-memory","category":"Hedef","content":"YKS","createdAt":1000,"updatedAt":2000}
+        ]}"""
+
+        assertThrows(IllegalStateException::class.java) {
+            AiMemoryBackupManager.importJson(context, backup)
+        }
+        assertEquals(original, prefs.getString("memories_v1", null))
+    }
+
+    @Test fun malformedMemoryRowBlocksNormalWritesWithoutDroppingRow() {
+        val prefs = context.getSharedPreferences("ai_coach_long_term_memory", Context.MODE_PRIVATE)
+        val original = """[{"id":"broken","category":"Not","content":17}]"""
+        prefs.edit().putString("memories_v1", original).commit()
+        val repository = AiMemoryRepository(context)
+
+        assertTrue(repository.all().isEmpty())
+        assertThrows(IllegalStateException::class.java) {
+            repository.remember("Bu kayıt eklenmemeli")
+        }
+        assertEquals(original, prefs.getString("memories_v1", null))
+    }
+
+    @Test fun legacyMemoryWithoutIdKeepsItsContentAndReceivesAnId() {
+        val prefs = context.getSharedPreferences("ai_coach_long_term_memory", Context.MODE_PRIVATE)
+        prefs.edit().putString("memories_v1", """[{"content":"Eski biçimde kaydedilmiş not"}]""").commit()
+
+        val memory = AiMemoryRepository(context).all().single()
+
+        assertTrue(memory.id.isNotBlank())
+        assertEquals("Eski biçimde kaydedilmiş not", memory.content)
+    }
+
     @Test fun missingSchemaIsRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             AiMemoryBackupManager.importJson(context, """{"version":1,"memories":[]}""")

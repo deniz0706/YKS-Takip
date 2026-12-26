@@ -29,6 +29,23 @@ class AiMemoryRepository(context: Context) {
 
     fun all(): List<Memory> = readAll().sortedByDescending { it.updatedAt }
 
+    fun hasUnreadableLegacyData(): Boolean = writeGuard.isBlocked
+
+    /** Merge already validated, explicitly consented memories without bypassing the store guard. */
+    fun mergeRestoredMemories(incoming: List<Memory>): List<Memory> {
+        val current = readAll().toMutableList()
+        writeGuard.requireWritable()
+        val existingIds = current.mapTo(mutableSetOf()) { it.id }
+        val added = incoming.filter { memory ->
+            memory.id.isNotBlank() && memory.content.isNotBlank() &&
+                memory.source != "auto_capture" &&
+                memory.source != "explicit_self_description" &&
+                existingIds.add(memory.id)
+        }
+        if (added.isNotEmpty()) persist(current + added)
+        return added
+    }
+
     fun remember(content: String, source: String = "user_explicit"): Memory? {
         val clean = content.trim().replace(Regex("\\s+"), " ")
         if (clean.length < 2) return null
@@ -81,23 +98,51 @@ class AiMemoryRepository(context: Context) {
     }
 
     private fun readAll(): List<Memory> {
-        val raw = prefs.getString(KEY_MEMORIES, null) ?: return emptyList()
-        val loaded = runCatching {
+        val raw = prefs.getString(KEY_MEMORIES, null) ?: run {
+            writeGuard.markReadable()
+            return emptyList()
+        }
+        val loaded = try {
             val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val content = item.optString("content").trim()
-                if (content.isBlank()) return@mapNotNull null
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                fun stringValue(key: String, default: String? = null): String {
+                    if (!item.has(key)) return requireNotNull(default) { "Eksik AI hafıza alanı: $key" }
+                    return item.get(key) as? String ?: error("Geçersiz AI hafıza alanı: $key")
+                }
+                fun longValue(key: String): Long {
+                    if (!item.has(key)) return 0L
+                    val value = item.get(key)
+                    require(value is Number && value.toDouble().isFinite() &&
+                        value.toDouble() % 1.0 == 0.0 &&
+                        value.toDouble() >= 0.0 &&
+                        value.toDouble() <= Long.MAX_VALUE.toDouble()) {
+                        "Geçersiz AI hafıza alanı: $key"
+                    }
+                    return value.toLong()
+                }
+                // Older stores allowed a missing/blank ID and assigned one in memory.
+                // Keep that legacy behavior while still rejecting malformed record content.
+                val id = if (!item.has("id") || item.isNull("id")) {
+                    UUID.randomUUID().toString()
+                } else {
+                    item.optString("id").ifBlank { UUID.randomUUID().toString() }
+                }
+                val content = stringValue("content").trim()
+                require(content.isNotBlank()) { "Boş AI hafıza kaydı." }
                 Memory(
-                    id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
-                    category = item.optString("category", "Not"),
+                    id = id,
+                    category = stringValue("category", "Not"),
                     content = content,
-                    createdAt = item.optLong("createdAt", 0L),
-                    updatedAt = item.optLong("updatedAt", 0L),
-                    source = item.optString("source", "legacy")
+                    createdAt = longValue("createdAt"),
+                    updatedAt = longValue("updatedAt"),
+                    source = stringValue("source", "legacy")
                 )
-            }
-        }.onFailure { writeGuard.markUnreadable() }.getOrElse { emptyList() }
+            }.also { writeGuard.markReadable() }
+        } catch (_: Exception) {
+            writeGuard.markUnreadable()
+            emptyList()
+        }
         // Drop facts produced by the old heuristic auto-capture; only explicit Hatırla entries remain.
         val safe = loaded.filterNot { it.source == "explicit_self_description" }
         if (safe.size != loaded.size) persist(safe)

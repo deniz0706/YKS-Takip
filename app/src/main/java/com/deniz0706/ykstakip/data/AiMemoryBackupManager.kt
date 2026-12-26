@@ -24,22 +24,22 @@ object AiMemoryBackupManager {
 
     /** Exports consented AI memories from SharedPreferences to JSON. */
     fun exportJson(context: Context): String {
-        val prefs = context.getSharedPreferences("ai_coach_long_term_memory", Context.MODE_PRIVATE)
-        val raw = prefs.getString("memories_v1", null)
-        val array = raw?.let { try { JSONArray(it) } catch (_: Exception) { JSONArray() } } ?: JSONArray()
+        val repository = AiMemoryRepository(context)
+        val memories = repository.all()
+        check(!repository.hasUnreadableLegacyData()) {
+            "AI hafızası okunamadı. Veri kaybını önlemek için yedek oluşturma durduruldu."
+        }
         val exported = JSONArray()
-        (0 until array.length()).forEach { index ->
-            val item = array.optJSONObject(index) ?: return@forEach
-            // Only export explicitly consented memories (source != auto_capture / explicit_self_description)
-            val source = item.optString("source", "legacy")
-            if (source == "auto_capture" || source == "explicit_self_description") return@forEach
+        memories.filterNot {
+            it.source == "auto_capture" || it.source == "explicit_self_description"
+        }.forEach { memory ->
             exported.put(JSONObject().apply {
-                put("id", item.optString("id", ""))
-                put("category", item.optString("category", "Not"))
-                put("content", item.optString("content", ""))
-                put("createdAt", item.optLong("createdAt", 0L))
-                put("updatedAt", item.optLong("updatedAt", 0L))
-                put("source", source)
+                put("id", memory.id)
+                put("category", memory.category)
+                put("content", memory.content)
+                put("createdAt", memory.createdAt)
+                put("updatedAt", memory.updatedAt)
+                put("source", memory.source)
             })
         }
         return JSONObject().apply {
@@ -52,52 +52,56 @@ object AiMemoryBackupManager {
     /** Imports consented AI memories from JSON into SharedPreferences, merging with existing. */
     fun importJson(context: Context, raw: String): Parsed {
         val obj = JSONObject(raw)
-        require(obj.optString("schema") == SCHEMA) { "Bu AI hafıza yedeği değil." }
-        require(obj.optInt("version") == 1) { "Bilinmeyen AI hafıza yedek sürümü." }
-
-        val prefs = context.getSharedPreferences("ai_coach_long_term_memory", Context.MODE_PRIVATE)
-        val existingRaw = prefs.getString("memories_v1", "[]")
-        val existing = try {
-            JSONArray(existingRaw)
-        } catch (_: Exception) { JSONArray() }
-        val existingIds = (0 until existing.length()).mapNotNull { index ->
-            existing.optJSONObject(index)?.optString("id", null)
-        }.toSet()
-
-        val incoming = obj.getJSONArray("memories")
-        val added = mutableListOf<Parsed.MemoryData>()
+        require(obj.has("schema") && obj.get("schema") == SCHEMA) { "Bu AI hafıza yedeği değil." }
+        val version = obj.get("version")
+        require(version is Number && version.toDouble() == 1.0) {
+            "Bilinmeyen AI hafıza yedek sürümü."
+        }
+        val incoming = obj.get("memories") as? JSONArray
+            ?: error("AI hafıza yedeği kayıt listesi içermiyor.")
+        val validated = mutableListOf<AiMemoryRepository.Memory>()
         for (i in 0 until incoming.length()) {
-            val item = incoming.optJSONObject(i) ?: continue
-            val id = item.optString("id", "")
-            if (id.isEmpty() || id in existingIds) continue
-            added.add(Parsed.MemoryData(
+            val item = incoming.getJSONObject(i)
+            fun stringValue(key: String, default: String? = null): String {
+                if (!item.has(key)) return requireNotNull(default) { "Eksik AI hafıza yedek alanı: $key" }
+                return item.get(key) as? String ?: error("Geçersiz AI hafıza yedek alanı: $key")
+            }
+            fun longValue(key: String): Long {
+                if (!item.has(key)) return 0L
+                val value = item.get(key)
+                require(value is Number && value.toDouble().isFinite() &&
+                    value.toDouble() % 1.0 == 0.0 && value.toDouble() >= 0.0 &&
+                    value.toDouble() <= Long.MAX_VALUE.toDouble()) {
+                    "Geçersiz AI hafıza yedek alanı: $key"
+                }
+                return value.toLong()
+            }
+            val id = stringValue("id")
+            val category = stringValue("category", "Not")
+            val content = stringValue("content").trim()
+            val source = stringValue("source", "restored").ifBlank { "restored" }
+            require(id.isNotBlank() && content.isNotBlank()) { "Boş AI hafıza yedek kaydı." }
+            if (source == "auto_capture" || source == "explicit_self_description") continue
+            validated.add(AiMemoryRepository.Memory(
                 id = id,
-                category = item.optString("category", "Not"),
-                content = item.optString("content", ""),
-                createdAt = item.optLong("createdAt", 0L),
-                updatedAt = item.optLong("updatedAt", 0L),
-                source = item.optString("source", "restored").takeIf { it.isNotEmpty() } ?: "restored"
+                category = category,
+                content = content,
+                createdAt = longValue("createdAt"),
+                updatedAt = longValue("updatedAt"),
+                source = source
             ))
         }
 
-        if (added.isNotEmpty()) {
-            val merged = JSONArray()
-            for (j in 0 until existing.length()) {
-                merged.put(existing.getJSONObject(j))
-            }
-            added.forEach { m ->
-                merged.put(JSONObject().apply {
-                    put("id", m.id)
-                    put("category", m.category)
-                    put("content", m.content)
-                    put("createdAt", m.createdAt)
-                    put("updatedAt", m.updatedAt)
-                    put("source", m.source)
-                })
-            }
-            prefs.edit().putString("memories_v1", merged.toString()).apply()
-        }
-
-        return Parsed(added)
+        val added = AiMemoryRepository(context).mergeRestoredMemories(validated)
+        return Parsed(added.map { memory ->
+            Parsed.MemoryData(
+                id = memory.id,
+                category = memory.category,
+                content = memory.content,
+                createdAt = memory.createdAt,
+                updatedAt = memory.updatedAt,
+                source = memory.source
+            )
+        })
     }
 }
