@@ -19,7 +19,10 @@ class StudyPlanRepository(context: Context) {
         .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
 
     fun getAll(): List<StudyPlanItem> {
-        val raw = prefs.getString(KEY_ITEMS, null) ?: return emptyList()
+        val raw = prefs.getString(KEY_ITEMS, null) ?: run {
+            writeGuard.markReadable()
+            return emptyList()
+        }
         return try {
             val array = JSONArray(raw)
             val week = currentWeek()
@@ -47,6 +50,9 @@ class StudyPlanRepository(context: Context) {
                 compareBy<StudyPlanItem> { it.dayOfWeek }
                     .thenBy { it.startTime }
             )
+            // A successful parse is the only safe point at which to clear a
+            // previous corruption guard. Do this before a legacy rewrite.
+            writeGuard.markReadable()
             if (legacy) persist(items)
             items
         } catch (_: Exception) {
@@ -67,8 +73,23 @@ class StudyPlanRepository(context: Context) {
         persist(current)
     }
 
+    /** Adds only missing IDs and commits the merged plan as one checked write. */
+    fun mergeMissing(items: List<StudyPlanItem>) {
+        val current = getAll()
+        check(!hasUnreadableLegacyData()) {
+            "Haftalık çalışma planı verileri okunamadı. İçe aktarma durduruldu."
+        }
+        val existingIds = current.map { it.id }.toHashSet()
+        val merged = current + items.filter { existingIds.add(it.id) }
+        if (merged.size != current.size) persist(merged)
+    }
+
     fun delete(id: Long) {
-        persist(getAll().filterNot { it.id == id })
+        val current = getAll()
+        check(!hasUnreadableLegacyData()) {
+            "Haftalık çalışma planı verileri okunamadı. Silme işlemi durduruldu."
+        }
+        persist(current.filterNot { it.id == id })
     }
 
     fun toggleCompleted(id: Long) {
@@ -94,7 +115,11 @@ class StudyPlanRepository(context: Context) {
                 put("completedWeek", item.completedWeek ?: "")
             })
         }
-        prefs.edit().putString(KEY_ITEMS, array.toString()).apply()
+        val committed = prefs.edit().putString(KEY_ITEMS, array.toString()).commit()
+        if (!committed) {
+            writeGuard.markUnreadable()
+            throw IllegalStateException("Haftalık çalışma planı kaydedilemedi.")
+        }
     }
 
     companion object {

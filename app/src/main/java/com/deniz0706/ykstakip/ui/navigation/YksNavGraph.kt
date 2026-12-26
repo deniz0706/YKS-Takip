@@ -997,14 +997,20 @@ fun YksNavHost(
                     val obpFloat = if (obpVal.isNotBlank()) obpVal.toFloatOrNull() else null
                     val dailyInt = if (dailyVal.isNotBlank()) dailyVal.toIntOrNull() else null
                     val studyHoursInt = studyHoursVal.toIntOrNull() ?: studyTimeGoalHours
-                    AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT, tytFloat)
-                    AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT, aytFloat)
-                    AppSettings.setObp(appContext, obpFloat)
-                    AppSettings.setDailyGoal(appContext, dailyInt)
-                    AppSettings.setDailyStudyGoalHours(appContext, studyHoursInt)
-                    studyGoal = AppSettings.getDailyGoal(appContext)
-                    studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
-                    null
+                    if (obpVal.isNotBlank() &&
+                        (obpFloat == null || !obpFloat.isFinite() || obpFloat !in 0f..100f)
+                    ) {
+                        "OBP 0–100 aralığında olmalı."
+                    } else {
+                        AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT, tytFloat)
+                        AppSettings.setTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT, aytFloat)
+                        AppSettings.setObp(appContext, obpFloat)
+                        AppSettings.setDailyGoal(appContext, dailyInt)
+                        AppSettings.setDailyStudyGoalHours(appContext, studyHoursInt)
+                        studyGoal = AppSettings.getDailyGoal(appContext)
+                        studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
+                        null
+                    }
                 },
                 aiBaseUrl = AppSettings.getAiBaseUrl(appContext),
                 aiModel = AppSettings.getAiModel(appContext),

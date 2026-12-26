@@ -173,6 +173,10 @@ object FullBackupManager {
 
     fun prepareImport(context: Context, source: Uri): PreparedImport {
         val app = context.applicationContext
+        // Check before constructing LearningArchiveManager, whose repository setup
+        // may run legacy migrations. merge() repeats the check for state changes
+        // that occur after the archive has been prepared.
+        FullBackupRestorePreflight.ensureNoPendingSessionOperations(app)
         val stage = File(app.cacheDir, "full-backup-import-${UUID.randomUUID()}")
         if (!stage.mkdirs()) throw IOException("Geçici yedek klasörü açılamadı.")
         try {
@@ -269,6 +273,14 @@ object FullBackupManager {
      * and their SharedPreferences snapshots are restored if any later merge step fails. */
     fun merge(context: Context, prepared: PreparedImport): ImportResult {
         val app = context.applicationContext
+        // Reject destination-local in-flight work before migration, repository construction,
+        // snapshots, or any write. The archive intentionally does not carry replay outboxes.
+        try {
+            FullBackupRestorePreflight.ensureNoPendingSessionOperations(app)
+        } catch (error: IOException) {
+            prepared.discard()
+            throw error
+        }
         LegacyDataMigrator.ensureMigrationReadyForWrites(app)
         val examRepository = SqlExamRepository.getInstance(app)
         val studyRepository = StudyRepository(app)

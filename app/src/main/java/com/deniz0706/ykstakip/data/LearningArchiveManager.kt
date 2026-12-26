@@ -69,6 +69,11 @@ class LearningArchiveManager(context: Context) {
     fun exportTo(uri: Uri): ExportResult {
         val outcomes = repo.outcomes()
         val questions = repo.questions()
+        if (repo.hasUnreadableData()) {
+            throw IOException(
+                "Öğrenme verileri okunamadı. Eksik veya boş bir yedek oluşturulmadı."
+            )
+        }
         val photos = questions.flatMap { it.photos }.distinct()
         if (photos.size > maxImages) throw IOException("Fotoğraf sayısı sınırı aşıldı")
         var total = 0L

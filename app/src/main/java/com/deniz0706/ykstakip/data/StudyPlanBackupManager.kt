@@ -15,6 +15,9 @@ object StudyPlanBackupManager {
     fun exportJson(context: Context): String {
         val repository = StudyPlanRepository(context)
         val items = repository.getAll()
+        check(!repository.hasUnreadableLegacyData()) {
+            "Haftalık çalışma planı verileri okunamadı. Boş yedek oluşturulmadı."
+        }
         val rows = JSONArray()
         items.forEach { item ->
             rows.put(JSONObject().apply {
@@ -57,10 +60,9 @@ object StudyPlanBackupManager {
             )
         }
 
-        // Merge: existing items are kept; new items from backup are added.
-        val existingIds = repository.getAll().map { it.id }.toSet()
-        items.filterNot { it.id in existingIds }.forEach { repository.save(it) }
-
+        // A corrupt local store must never be interpreted as an empty plan.
+        // The repository commits the merge once, after validating its local data.
+        repository.mergeMissing(items)
         return Parsed(items)
     }
 }

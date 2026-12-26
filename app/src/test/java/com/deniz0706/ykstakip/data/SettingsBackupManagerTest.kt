@@ -115,4 +115,34 @@ class SettingsBackupManagerTest {
         assertEquals(AytField.SAYISAL, parsed.learningField)
         assertFalse(parsed.aiBaseUrl?.startsWith("https://custom") ?: false)
     }
+
+    @Test fun invalidObpBackupIsRejectedWithoutChangingExistingValue() {
+        AppSettings.setObp(context, 88.2f)
+        val invalidValues = listOf("101", "-0.1", "\"NaN\"", "\"Infinity\"", "\"not-a-number\"")
+
+        invalidValues.forEach { invalid ->
+            val backup = """{"schema":"yks_takip_settings_backup","version":1,"obp":$invalid}"""
+            assertThrows(IllegalArgumentException::class.java) {
+                SettingsBackupManager.importJson(context, backup)
+            }
+            assertEquals(88.2f, AppSettings.getObp(context)!!, 0.001f)
+        }
+    }
+
+    @Test fun numericStringObpRemainsBackwardCompatible() {
+        val backup = """{"schema":"yks_takip_settings_backup","version":1,"obp":"88.2"}"""
+        val parsed = SettingsBackupManager.importJson(context, backup)
+        assertEquals(88.2f, parsed.obp!!, 0.001f)
+        assertEquals(88.2f, AppSettings.getObp(context)!!, 0.001f)
+    }
+
+    @Test fun appSettingsRejectsOutOfRangeObp() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AppSettings.setObp(context, 100.1f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AppSettings.setObp(context, Float.NaN)
+        }
+        assertNull(AppSettings.getObp(context))
+    }
 }
