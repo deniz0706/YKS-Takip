@@ -1,5 +1,15 @@
 # YKS Takip 4.0 — 26 Aralık 2026
 
+## 4.0/stabilization · 26 Aralık devamı
+
+Main f1e1c56a (#150) → 1fb779d7 (#153). #153'ün test edilen f0df61e9 sürümüyle main dosya ağacı aynı. #152 ve #153 aynı geçmişi paylaşıyor. #155 bakım değişiklikleri de #152'ye alındı. #123 ve #139 kapandı. #102 ve #103 için arayüz uyarıları #155 ile takip ediliyor.
+
+- 94305601 üzerinde Android doğrulaması 51990635453, APK 51990631252 ve Android 15 ile Android 16 emülatörleri 51990635443 başarılı. Her emülatör 14 test tamamladı. Sonraki commit'lerin sonuçları ayrıca kontrol edilmeli.
+- Denemeler ve dersleri tek SQL işleminde iki sorguyla okunuyor. SQLDelight 1.5.5 üzerinde 2.sqm, eski satırlara boş konu listesi ekliyor. Bu değişiklik daha önce kaybolmuş içerikleri geri getirmez. Eski JSON kaynakları korunur. Yarım aktarımda yalnız eşleşen derslerin devamı eklenir. JSON içe aktarımında aynı kimlikteki yerel kayıt önceliklidir.
+- Yükseltmeden önce tam ZIP ve kurulu sertifika doğrulanmalı. SQL şeması 3'e yükseldikten sonra eski APK ile doğrudan düşürme denenmemeli. Geri dönüş için şema 3 okuyucusunu koruyan düzeltme derlemesi kullanın. Özgün veriyi veya uygulamayı silmeyin.
+- #112 için bozuk, yarım ve boş yanıt reddi, iptal ve model değişimi kontrolleri eklendi. #111 için doğrulanmış rapor alıcısı ve #110 için Play beyanı bekliyor.
+- #114 cihaz kabulü sürüyor. Önceki #135 tablet bulguları yeni paketin imzası, widget komutları, API 36 pencere davranışı, süreç kesintisi ve yerinde güncelleme için kanıt oluşturmaz.
+
 Merkezi takip [#114](https://github.com/deniz0706/YKS-Takip/issues/114). Main 9cff7c7 → be97b1f (#151). Android 51958153065, APK 51958153079, güvenlik 51958153068 ve Python 51958153055 başarılı. #122 kapatıldı. İmza ve uygulama kimliği değişmedi.
 
 ## 4.0/stabilization · #152 · taban be97b1f
