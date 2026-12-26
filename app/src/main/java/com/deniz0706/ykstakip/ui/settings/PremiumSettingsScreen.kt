@@ -417,25 +417,6 @@ private fun PremiumGoalRow(
         ) {
             Text("Kaydet")
         }
-        if (hasAiKey) {
-            TextButton(onClick = { confirmRemoval = true }) { Text("Anahtarı cihazdan kaldır") }
-        }
-        if (confirmRemoval) {
-            AlertDialog(
-                onDismissRequest = { confirmRemoval = false },
-                title = { Text("API anahtarı kaldırılsın mı?") },
-                text = { Text("Bu işlem yalnızca cihazdaki anahtarı kaldırır. Anahtarı iptal etmek için NVIDIA hesabını kullan.") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmRemoval = false
-                        saveSucceeded = onRemoveKey()
-                        if (saveSucceeded) keyValue = ""
-                        saveMessage = if (saveSucceeded) "Anahtar kaldırıldı." else "Anahtar kaldırılamadı."
-                    }) { Text("Kaldır") }
-                },
-                dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Vazgeç") } }
-            )
-        }
         saveMessage?.let { message ->
             Text(
                 message,
@@ -548,6 +529,25 @@ private fun PremiumAiRow(
             enabled = hasAiKey
         ) {
             Text("Bağlantıyı test et")
+        }
+        if (hasAiKey) {
+            TextButton(onClick = { confirmRemoval = true }) { Text("Anahtarı cihazdan kaldır") }
+        }
+        if (confirmRemoval) {
+            AlertDialog(
+                onDismissRequest = { confirmRemoval = false },
+                title = { Text("API anahtarı kaldırılsın mı?") },
+                text = { Text("Bu işlem yalnızca cihazdaki anahtarı kaldırır. Anahtarı iptal etmek için NVIDIA hesabını kullan.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmRemoval = false
+                        saveSucceeded = onRemoveKey()
+                        if (saveSucceeded) keyValue = ""
+                        saveMessage = if (saveSucceeded) "Anahtar kaldırıldı." else "Anahtar kaldırılamadı."
+                    }) { Text("Kaldır") }
+                },
+                dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Vazgeç") } }
+            )
         }
         saveMessage?.let { message ->
             Spacer(modifier = Modifier.height(8.dp))
