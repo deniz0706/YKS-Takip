@@ -74,4 +74,25 @@ class FocusSessionQuestionCountTest {
 
         assertTrue(result === FocusSessionRepository.SaveResult.JournalError)
     }
+
+    @Test fun emptySaveDoesNotBlockSubsequentSessions() {
+        val store = FocusSessionRepository(context)
+        assertEquals(FocusSessionRepository.SaveResult.NoTime, store.saveToToday())
+        assertTrue(!store.hasPendingDailySaveOperation())
+        assertTrue(store.start().running)
+    }
+
+    @Test fun concurrentQuestionUpdatesPreserveTimeAndEstimatedFlag() {
+        val day = LocalDate.now().toString()
+        val store = StudyRepository(context)
+        store.save(StudyDay(day, 1, 13, estimated = true))
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(3)
+        try {
+            val tasks = List(12) { pool.submit { StudyRepository(context).addQuestions(day, 10) } }
+            tasks.forEach { it.get() }
+            assertEquals(StudyDay(day, 121, 13, estimated = true), store.get(day))
+        } finally {
+            pool.shutdownNow()
+        }
+    }
 }
