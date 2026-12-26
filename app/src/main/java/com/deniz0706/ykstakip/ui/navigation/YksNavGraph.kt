@@ -94,6 +94,9 @@ import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksTheme
 import com.deniz0706.ykstakip.ui.viewmodel.HomeViewModel
 import kotlinx.coroutines.flow.first
+import com.deniz0706.ykstakip.data.LearningArchiveManager
+import com.deniz0706.ykstakip.data.StudyPlanBackupManager
+import kotlinx.coroutines.CancellationException
 import com.deniz0706.ykstakip.viewmodel.SettingsViewModel
 import com.deniz0706.ykstakip.viewmodel.StudyViewModel
 import com.deniz0706.ykstakip.viewmodel.AiCoachViewModel
@@ -325,6 +328,16 @@ fun YksNavHost(
         reviewXpByDate = withContext(Dispatchers.IO) { reviewXpRepository.getAll() }
     }
 
+    fun showArchiveFailure(error: Exception, fallback: String) {
+        if (error is CancellationException) throw error
+        val message = when (error) {
+            is LearningArchiveManager.UnreadableLearningArchive,
+            is StudyPlanBackupManager.UnreadableStudyPlan -> error.message ?: fallback
+            else -> fallback
+        }
+        android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
+    }
+
     // Activity Result launchers for file operations
     val exportFullLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -336,8 +349,8 @@ fun YksNavHost(
                     withContext(Dispatchers.IO) {
                         com.deniz0706.ykstakip.data.FullBackupManager.exportTo(appContext, destination)
                     }
-                } catch (_: Exception) {
-                    // The screen presents a non-destructive error state.
+                } catch (error: Exception) {
+                    showArchiveFailure(error, "Tam yedek oluşturulamadı. Dosyayı kullanmayın.")
                 } finally {
                     fullBackupBusy = false
                 }
@@ -507,30 +520,43 @@ fun YksNavHost(
     val exportLearningLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
-        uri?.let {
-            try {
+        uri?.let { destination ->
+            coroutineScope.launch {
                 learningZipBusy = true
-                com.deniz0706.ykstakip.data.LearningArchiveManager(appContext).exportTo(it)
-            } catch (e: Exception) {
-                // Error feedback handled by caller
-            } finally {
-                learningZipBusy = false
+                try {
+                    withContext(Dispatchers.IO) {
+                        LearningArchiveManager(appContext).exportTo(destination)
+                    }
+                } catch (error: Exception) {
+                    showArchiveFailure(error, "Öğrenme yedeği oluşturulamadı. Dosyayı kullanmayın.")
+                } finally {
+                    learningZipBusy = false
+                }
             }
         }
     }
     val importLearningLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let {
-            try {
+        uri?.let { source ->
+            coroutineScope.launch {
                 learningZipBusy = true
-                val prepared = com.deniz0706.ykstakip.data.LearningArchiveManager(appContext).prepareImport(it)
-                com.deniz0706.ykstakip.data.LearningArchiveManager(appContext).merge(prepared)
-                refreshLearningData()
-            } catch (e: Exception) {
-                // Error feedback handled by caller
-            } finally {
-                learningZipBusy = false
+                try {
+                    withContext(Dispatchers.IO) {
+                        val manager = LearningArchiveManager(appContext)
+                        val prepared = manager.prepareImport(source)
+                        try {
+                            manager.merge(prepared)
+                        } finally {
+                            prepared.discard()
+                        }
+                    }
+                    refreshLearningData()
+                } catch (error: Exception) {
+                    showArchiveFailure(error, "Öğrenme yedeği içe aktarılamadı.")
+                } finally {
+                    learningZipBusy = false
+                }
             }
         }
     }

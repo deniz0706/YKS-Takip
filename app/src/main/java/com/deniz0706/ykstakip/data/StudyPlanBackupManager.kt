@@ -11,13 +11,13 @@ object StudyPlanBackupManager {
 
     data class Parsed(val items: List<StudyPlanItem>)
 
+    class UnreadableStudyPlan : IllegalStateException("Haftalık çalışma planı okunamadı. Yedek oluşturulmadı.")
+
     /** Exports all study plan items to JSON. */
     fun exportJson(context: Context): String {
         val repository = StudyPlanRepository(context)
         val items = repository.getAll()
-        check(!repository.hasUnreadableLegacyData()) {
-            "Haftalık çalışma planı verileri okunamadı. Boş yedek oluşturulmadı."
-        }
+        if (repository.hasUnreadableLegacyData()) throw UnreadableStudyPlan()
         val rows = JSONArray()
         items.forEach { item ->
             rows.put(JSONObject().apply {
