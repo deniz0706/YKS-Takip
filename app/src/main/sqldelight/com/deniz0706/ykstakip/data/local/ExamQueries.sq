@@ -27,11 +27,14 @@ replaceAllExams:
 DELETE FROM exams;
 
 insertExamSubjects:
-INSERT INTO exam_subjects (exam_id, subject, correct, wrong, blank, time_minutes)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO exam_subjects (exam_id, subject, correct, wrong, blank, time_minutes, weak_topics)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 deleteExamSubjects:
 DELETE FROM exam_subjects WHERE exam_id = ?;
 
 selectSubjectsForExam:
-SELECT subject, correct, wrong, blank, time_minutes FROM exam_subjects WHERE exam_id = ?;
+SELECT * FROM exam_subjects WHERE exam_id = ? ORDER BY id;
+
+selectAllSubjects:
+SELECT * FROM exam_subjects ORDER BY id;

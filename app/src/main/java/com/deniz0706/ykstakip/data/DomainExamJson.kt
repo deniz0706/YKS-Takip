@@ -47,15 +47,25 @@ fun SubjectResult.toJson(): JSONObject = JSONObject().apply {
 }
 
 fun SubjectResult.Companion.fromJson(json: JSONObject): SubjectResult {
+    val correct = json.getInt("correct")
+    val wrong = json.getInt("wrong")
+    val blank = if (json.has("questionCount")) {
+        val count = json.getInt("questionCount")
+        require(count.toLong() >= correct.toLong() + wrong)
+        count - correct - wrong
+    } else json.getInt("blank")
+    require(correct >= 0 && wrong >= 0 && blank >= 0)
+    if (json.has("blank")) require(json.getInt("blank") == blank)
     val topics = mutableListOf<String>()
-    json.optJSONArray("weakTopics")?.let { arr ->
-        for (i in 0 until arr.length()) topics.add(arr.getString(i))
+    if (json.has("weakTopics")) {
+        val arr = json.getJSONArray("weakTopics")
+        for (i in 0 until arr.length()) topics.add(arr.get(i) as String)
     }
     return SubjectResult(
         subject = json.getString("subject"),
-        correct = json.getInt("correct"),
-        wrong = json.getInt("wrong"),
-        blank = (json.getInt("questionCount") - json.getInt("correct") - json.getInt("wrong")).coerceAtLeast(0),
+        correct = correct,
+        wrong = wrong,
+        blank = blank,
         timeMinutes = json.optInt("timeMinutes", 0),
         weakTopics = topics
     )

@@ -2,14 +2,11 @@ package com.deniz0706.ykstakip.data
 
 import android.content.Context
 import com.deniz0706.ykstakip.data.local.DatabaseHolder
-import com.deniz0706.ykstakip.domain.model.AytField
 import com.deniz0706.ykstakip.domain.model.Exam
-import com.deniz0706.ykstakip.domain.model.ExamType
 import com.deniz0706.ykstakip.domain.model.LearningOutcome
 import com.deniz0706.ykstakip.domain.model.QuestionCard
 import com.deniz0706.ykstakip.domain.model.QuestionStatus
 import com.deniz0706.ykstakip.domain.model.StudyDay
-import com.deniz0706.ykstakip.domain.model.SubjectResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -88,7 +85,7 @@ object LegacyDataMigrator {
 
     private fun migrateExams(app: Context, prefs: android.content.SharedPreferences) {
         val raw = prefs.getString("exams_json", null)?.takeIf { it.isNotBlank() } ?: return
-        val exams = parseLegacyArray(raw, "Deneme kayıtları", ::parseExam)
+        val exams = parseLegacyArray(raw, "Deneme kayıtları", { Exam.fromJson(it) })
         if (exams.isEmpty()) return
         val database = DatabaseHolder.get(app)
         val queries = database.examQueriesQueries
@@ -107,37 +104,14 @@ object LegacyDataMigrator {
                     exam.subjects.forEach { subject ->
                         queries.insertExamSubjects(
                             exam.id, subject.subject, subject.correct.toLong(),
-                            subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong()
+                            subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong(),
+                            JSONArray(subject.weakTopics).toString()
                         )
                     }
                 }
             }
         }
     }
-
-    private fun parseExam(json: JSONObject): Exam {
-        val arr = json.getJSONArray("subjects")
-        val subjects = (0 until arr.length()).map { parseSubjectResult(arr.getJSONObject(it)) }
-        return Exam(
-            id = json.getLong("id"),
-            title = json.getString("title"),
-            date = json.getString("date"),
-            type = ExamType.valueOf(json.getString("type")),
-            aytField = json.optString("aytField", "").takeIf { it.isNotEmpty() }?.let { AytField.valueOf(it) },
-            subjects = subjects,
-            notes = json.optString("notes", ""),
-            publisher = json.optString("publisher", "")
-        )
-    }
-
-    private fun parseSubjectResult(json: JSONObject): SubjectResult =
-        SubjectResult(
-            subject = json.getString("subject"),
-            correct = json.getInt("correct"),
-            wrong = json.getInt("wrong"),
-            blank = json.getInt("blank"),
-            timeMinutes = json.getInt("timeMinutes")
-        )
 
     private fun parseLearningOutcome(json: JSONObject): LearningOutcome =
         LearningOutcome(

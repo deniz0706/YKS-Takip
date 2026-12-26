@@ -115,6 +115,26 @@ class LegacyDataMigratorTest {
         assertTrue(LegacyDataMigrator.isMigrationComplete(context))
     }
 
+    @Test
+    fun migrationRetainsBranchFlagAndTopicsFromQuestionCountFormat() {
+        val id = 182015L
+        val data = examJson(id).put("isBranchExam", true)
+        data.getJSONArray("subjects").getJSONObject(0).apply {
+            remove("blank")
+            put("questionCount", 40)
+            put("weakTopics", JSONArray().put("Paragraf"))
+        }
+        val raw = JSONArray().put(data).toString()
+        appPrefs.edit().putString("exams_json", raw).commit()
+        runBlocking { LegacyDataMigrator.migrateIfNeeded(context) }
+        val queries = DatabaseHolder.get(context).examQueriesQueries
+        assertEquals(1L, queries.selectExamById(id).executeAsOne().is_branch_exam)
+        val subject = queries.selectSubjectsForExam(id).executeAsOne()
+        assertEquals(8L, subject.blank)
+        assertEquals("Paragraf", JSONArray(subject.weak_topics).getString(0))
+        assertEquals(raw, appPrefs.getString("exams_json", null))
+    }
+
     private fun examJson(id: Long): JSONObject =
         JSONObject()
             .put("id", id)

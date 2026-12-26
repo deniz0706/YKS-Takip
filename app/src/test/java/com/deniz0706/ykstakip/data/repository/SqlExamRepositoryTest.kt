@@ -23,6 +23,24 @@ import java.time.LocalDate
 class SqlExamRepositoryTest {
 
     @Test
+    fun weakTopicsAndOrderSurviveUpdateAndFullReplacement() = runBlocking {
+        val repo = SqlExamRepository.getInstance(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>())
+        val subject = SubjectResult("Fizik", 4, 2, 1, 10, listOf("Işık", "Hız, ivme"))
+        val exam = Exam(
+            id = 56, title = "Branş", date = "2026-12-26", type = ExamType.TYT,
+            subjects = listOf(subject), isBranchExam = true
+        )
+        repo.saveExam(exam)
+        org.junit.Assert.assertEquals(exam, repo.getExamById(exam.id).first())
+        val edited = exam.copy(subjects = listOf(subject.copy(subject = "Kimya"), subject))
+        repo.saveExam(edited)
+        val snapshot = repo.getAllExams().first()
+        org.junit.Assert.assertEquals(edited, snapshot.single { it.id == exam.id })
+        repo.replaceAll(snapshot)
+        org.junit.Assert.assertEquals(edited, repo.getExamById(exam.id).first())
+    }
+
+    @Test
     fun save_and_retrieve_exam() = runBlocking {
         val repo = SqlExamRepository.getInstance(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>())
 

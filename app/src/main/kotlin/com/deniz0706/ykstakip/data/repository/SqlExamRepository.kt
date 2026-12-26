@@ -17,97 +17,59 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.conflate
+import org.json.JSONArray
+import com.deniz0706.ykstakip.data.local.Exam_subjects
+import com.deniz0706.ykstakip.data.local.Exams
 
 class SqlExamRepository(private val context: Context) : ExamRepository {
     private val db = DatabaseHolder.get(context)
 
-    // SQLDelight query flows re-emit whenever the observed exams table changes.
-    // A plain flow { emit(query.executeAsList()) } only publishes once and leaves
-    // Home, Statistics and other consumers permanently stale after the first load.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    override fun getAllExams(): Flow<List<Exam>> {
-        val query = db.examQueriesQueries.selectAllExams()
-        return callbackFlow {
-            val listener = object : Query.Listener {
-                override fun queryResultsChanged() {
-                    trySend(query.executeAsList())
-                }
-            }
-            query.addListener(listener)
-            trySend(query.executeAsList())
-            awaitClose { query.removeListener(listener) }
-        }.flowOn(Dispatchers.IO).map { rows ->
-                withContext(Dispatchers.IO) {
-                    rows.map { row ->
-                        val subjects = db.examQueriesQueries
-                            .selectSubjectsForExam(row.id)
-                            .executeAsList()
-                            .map {
-                                SubjectResult(
-                                    it.subject,
-                                    it.correct.toInt(),
-                                    it.wrong.toInt(),
-                                    it.blank.toInt(),
-                                    it.time_minutes.toInt()
-                                )
-                            }
-                        Exam(
-                            id = row.id,
-                            title = row.title,
-                            date = row.date,
-                            type = ExamType.valueOf(row.type),
-                            aytField = row.ayt_field?.let { AytField.valueOf(it) },
-                            subjects = subjects,
-                            notes = row.notes ?: "",
-                            publisher = row.publisher ?: "",
-                            isBranchExam = row.is_branch_exam != 0L
-                        )
-                    }
-                }
-            }
+    private fun Exam_subjects.toSubject(): SubjectResult {
+        val topics = JSONArray(weak_topics)
+        return SubjectResult(
+            subject, correct.toInt(), wrong.toInt(), blank.toInt(), time_minutes.toInt(),
+            List(topics.length()) { topics.get(it) as String }
+        )
     }
 
+    private fun Exams.toExam(rows: List<Exam_subjects>) = Exam(
+        id = id, title = title, date = date, type = ExamType.valueOf(type),
+        aytField = ayt_field?.let { AytField.valueOf(it) },
+        subjects = rows.map { it.toSubject() }, notes = notes.orEmpty(),
+        publisher = publisher.orEmpty(), isBranchExam = is_branch_exam != 0L
+    )
+
+    // Only signal changes on the writer thread. Read parents and children in
+    // one snapshot on IO, coalescing invalidations during large imports.
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun getExamById(id: Long): Flow<Exam?> {
-        val query = db.examQueriesQueries.selectExamById(id)
-        return callbackFlow {
+    private fun <T> observe(query: Query<*>, snapshot: () -> T): Flow<T> =
+        callbackFlow<Unit> {
             val listener = object : Query.Listener {
-                override fun queryResultsChanged() {
-                    trySend(query.executeAsOneOrNull())
-                }
+                override fun queryResultsChanged() { trySend(Unit) }
             }
             query.addListener(listener)
-            trySend(query.executeAsOneOrNull())
+            trySend(Unit)
             awaitClose { query.removeListener(listener) }
-        }.flowOn(Dispatchers.IO).map { row ->
-                withContext(Dispatchers.IO) {
-                    row?.let {
-                        val subjects = db.examQueriesQueries
-                            .selectSubjectsForExam(it.id)
-                            .executeAsList()
-                            .map { subject ->
-                                SubjectResult(
-                                    subject.subject,
-                                    subject.correct.toInt(),
-                                    subject.wrong.toInt(),
-                                    subject.blank.toInt(),
-                                    subject.time_minutes.toInt()
-                                )
-                            }
-                        Exam(
-                            id = it.id,
-                            title = it.title,
-                            date = it.date,
-                            type = ExamType.valueOf(it.type),
-                            aytField = it.ayt_field?.let { field -> AytField.valueOf(field) },
-                            subjects = subjects,
-                            notes = it.notes ?: "",
-                            publisher = it.publisher ?: "",
-                            isBranchExam = it.is_branch_exam != 0L
-                        )
-                    }
-                }
-            }
+        }.conflate().map {
+            db.transactionWithResult { snapshot() }
+        }.flowOn(Dispatchers.IO)
+
+    override fun getAllExams(): Flow<List<Exam>> {
+        val queries = db.examQueriesQueries
+        val query = queries.selectAllExams()
+        return observe(query) {
+            val subjects = queries.selectAllSubjects().executeAsList().groupBy { it.exam_id }
+            query.executeAsList().map { it.toExam(subjects[it.id].orEmpty()) }
+        }
+    }
+
+    override fun getExamById(id: Long): Flow<Exam?> {
+        val queries = db.examQueriesQueries
+        val query = queries.selectExamById(id)
+        return observe(query) {
+            query.executeAsOneOrNull()?.toExam(queries.selectSubjectsForExam(id).executeAsList())
+        }
     }
 
     override suspend fun saveExam(exam: Exam) = withContext(Dispatchers.IO) {
@@ -129,7 +91,7 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
             }
             queries.deleteExamSubjects(exam.id)
             exam.subjects.forEach { subject ->
-                queries.insertExamSubjects(exam.id, subject.subject, subject.correct.toLong(), subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong())
+                queries.insertExamSubjects(exam.id, subject.subject, subject.correct.toLong(), subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong(), JSONArray(subject.weakTopics).toString())
             }
         }
     }
@@ -157,7 +119,7 @@ class SqlExamRepository(private val context: Context) : ExamRepository {
                     if (exam.isBranchExam) 1L else 0L
                 )
                 exam.subjects.forEach { subject ->
-                    queries.insertExamSubjects(exam.id, subject.subject, subject.correct.toLong(), subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong())
+                    queries.insertExamSubjects(exam.id, subject.subject, subject.correct.toLong(), subject.wrong.toLong(), subject.blank.toLong(), subject.timeMinutes.toLong(), JSONArray(subject.weakTopics).toString())
                 }
             }
         }
