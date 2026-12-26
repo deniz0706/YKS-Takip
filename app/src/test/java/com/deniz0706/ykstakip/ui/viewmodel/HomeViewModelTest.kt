@@ -60,6 +60,21 @@ class HomeViewModelTest {
         assertEquals(listOf(1L, 2L), viewModel.uiState.value.exams.map { it.id }.sorted())
     }
 
+    @Test
+    fun historyAndDashboardShareOneSubscriptionAcrossUpdates() {
+        val source = MutableStateFlow(emptyList<Exam>())
+        val model = HomeViewModel(
+            ApplicationProvider.getApplicationContext<Application>(),
+            FakeExamRepository(source), FakeLearningRepository()
+        )
+        repeat(5) { index ->
+            source.value = listOf(exam(index.toLong(), ExamType.TYT))
+            assertEquals(source.value, model.exams.value)
+            assertEquals(source.value, model.uiState.value.exams)
+            assertEquals(1, source.subscriptionCount.value)
+        }
+    }
+
     private fun exam(id: Long, type: ExamType, field: AytField? = null) = Exam(
         id = id,
         title = "Deneme $id",

@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class HomeUiState(
@@ -41,6 +44,11 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    // History stays live even when the learning archive cannot be loaded.
+    val exams = examRepository.getAllExams()
+        .catch { Log.e("HomeViewModel", "Denemeler okunamadı.", it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     // Keep selection in the reactive pipeline: changing TYT/AYT must immediately
     // re-filter the already-loaded exam list, even when repositories emit nothing.
     private val selectedType = MutableStateFlow(ExamType.TYT)
@@ -49,7 +57,7 @@ class HomeViewModel(
         viewModelScope.launch {
             try {
                 combine(
-                    examRepository.getAllExams(),
+                    exams,
                     learningRepository.getOutcomes(),
                     selectedType
                 ) { exams, outcomes, type ->

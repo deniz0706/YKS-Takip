@@ -93,7 +93,7 @@ import com.deniz0706.ykstakip.ui.study.PremiumStudyScreen
 import com.deniz0706.ykstakip.ui.theme.YksTokens
 import com.deniz0706.ykstakip.ui.theme.YksTheme
 import com.deniz0706.ykstakip.ui.viewmodel.HomeViewModel
-import com.deniz0706.ykstakip.viewmodel.ExamViewModel
+import kotlinx.coroutines.flow.first
 import com.deniz0706.ykstakip.viewmodel.SettingsViewModel
 import com.deniz0706.ykstakip.viewmodel.StudyViewModel
 import com.deniz0706.ykstakip.viewmodel.AiCoachViewModel
@@ -248,10 +248,8 @@ fun YksNavHost(
     )
     val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
 
-    val examViewModel: ExamViewModel = viewModel(
-        factory = ExamViewModelFactory(appContext as android.app.Application)
-    )
-    val exams by remember(examViewModel) { examViewModel.exams.asFlow() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val examRepository = remember(appContext) { SqlExamRepository.getInstance(appContext) }
+    val exams by homeViewModel.exams.collectAsStateWithLifecycle()
 
     val studyViewModel: StudyViewModel = viewModel(
         factory = StudyViewModelFactory(appContext as android.app.Application)
@@ -357,7 +355,6 @@ fun YksNavHost(
                         val prepared = com.deniz0706.ykstakip.data.FullBackupManager.prepareImport(appContext, source)
                         com.deniz0706.ykstakip.data.FullBackupManager.merge(appContext, prepared)
                     }
-                    examViewModel.refresh()
                     studyViewModel.refresh()
                     refreshLearningData()
                     refreshStudyPlan()
@@ -389,7 +386,7 @@ fun YksNavHost(
                 runCatching {
                     withContext(Dispatchers.IO) {
                         com.deniz0706.ykstakip.data.BackupManager.writeToUri(
-                            appContext.contentResolver, destination, homeUiState.exams
+                            appContext.contentResolver, destination, examRepository.getAllExams().first()
                         )
                     }
                 }.onFailure {
@@ -408,8 +405,7 @@ fun YksNavHost(
                 }
                 when (result) {
                     is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Success -> {
-                        result.exams.forEach { examViewModel.saveExam(it) }
-                        examViewModel.refresh()
+                        result.exams.forEach { examRepository.saveExam(it) }
                         android.widget.Toast.makeText(appContext, "${result.exams.size} deneme içe aktarıldı.", android.widget.Toast.LENGTH_LONG).show()
                     }
                     is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Error -> {
@@ -662,7 +658,7 @@ fun YksNavHost(
                 onSave = { exam ->
                     coroutineScope.launch {
                         runCatching {
-                            examViewModel.saveExam(exam)
+                            examRepository.saveExam(exam)
                             exam.subjects.flatMap { it.weakTopics }.toSet().forEach { outcomeId ->
                                 check(learningRepository.markWrong(outcomeId, "exam-entry:${exam.id}:$outcomeId")) {
                                     "Deneme kaydedildi ancak öğrenme sonucu güncellenemedi."
@@ -698,7 +694,7 @@ fun YksNavHost(
                     onSave = { updated ->
                         coroutineScope.launch {
                             runCatching {
-                                examViewModel.saveExam(updated)
+                                examRepository.saveExam(updated)
                                 val previousWrongIds = editingExam.subjects.flatMap { it.weakTopics }.toSet()
                                 val newlyWrongIds = updated.subjects.flatMap { it.weakTopics }.toSet() - previousWrongIds
                                 newlyWrongIds.forEach { outcomeId ->
@@ -747,7 +743,7 @@ fun YksNavHost(
                 },
                 onDelete = {
                     coroutineScope.launch {
-                        runCatching { examViewModel.deleteExam(exam.id) }
+                        runCatching { examRepository.deleteExam(exam.id) }
                         .onSuccess {
                             navController.popBackStack()
                         }.onFailure { error ->
@@ -1159,18 +1155,9 @@ private class HomeViewModelFactory(
     private val application: android.app.Application
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        val examRepo: com.deniz0706.ykstakip.domain.repository.ExamRepository = SqlExamRepository(application)
+        val examRepo: com.deniz0706.ykstakip.domain.repository.ExamRepository = SqlExamRepository.getInstance(application)
         val learningRepo: com.deniz0706.ykstakip.domain.repository.LearningRepository = LegacyLearningRepositoryAdapter(application)
         return HomeViewModel(application, examRepo, learningRepo) as T
-    }
-}
-
-/** ViewModel factory for ExamViewModel. */
-private class ExamViewModelFactory(
-    private val application: android.app.Application
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return ExamViewModel(application) as T
     }
 }
 
