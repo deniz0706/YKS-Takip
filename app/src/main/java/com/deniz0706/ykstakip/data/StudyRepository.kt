@@ -1,5 +1,6 @@
 package com.deniz0706.ykstakip.data
 
+import com.deniz0706.ykstakip.domain.FocusSessionSaveMath
 import android.content.Context
 import com.deniz0706.ykstakip.domain.model.StudyDay
 import com.deniz0706.ykstakip.widget.StudySummaryWidgetProvider
@@ -33,14 +34,30 @@ class StudyRepository(context: Context) {
 
     fun get(date: String): StudyDay? = getAll().find { it.date == date }
 
-    fun save(studyDay: StudyDay) {
+    fun save(studyDay: StudyDay) = synchronized(SESSION_WRITE_LOCK) {
         val current = getAll().toMutableList()
         val index = current.indexOfFirst { it.date == studyDay.date }
         if (index >= 0) current[index] = studyDay else current.add(studyDay)
         persist(current)
     }
 
-    fun delete(date: String) {
+    /** Keep the read and write under the same lock as widget and session updates. */
+    internal fun addMinutes(date: String, minutes: Int): Boolean = synchronized(SESSION_WRITE_LOCK) {
+        val day = get(date)
+        writeGuard.requireWritable()
+        val updated = StudyTimeAddition.add(day, date, minutes) ?: return false
+        save(updated)
+        true
+    }
+
+    fun addQuestions(date: String, count: Int) = synchronized(SESSION_WRITE_LOCK) {
+        require(count > 0)
+        val day = get(date) ?: StudyDay(date, 0, 0)
+        writeGuard.requireWritable()
+        save(day.copy(questionCount = Math.addExact(day.questionCount, count)))
+    }
+
+    fun delete(date: String) = synchronized(SESSION_WRITE_LOCK) {
         persist(getAll().filterNot { it.date == date })
     }
 
@@ -64,12 +81,12 @@ class StudyRepository(context: Context) {
         val parsed = mutableMapOf<String, SessionOperationStage>()
         for (index in 0 until array.length()) {
             val item = array.getJSONObject(index)
-            val id = item.getString("id").also { require(it.isNotBlank()) }
+            val id = (item.get("id") as String).also { require(it.isNotBlank() && it !in parsed) }
             val minutesDate = if (item.has("minutesDate") && !item.isNull("minutesDate")) {
-                item.getString("minutesDate").also { require(it.isNotBlank()) }
+                (item.get("minutesDate") as String).also { require(it.isNotBlank()) }
             } else null
-            val questionsApplied = item.getBoolean("questionsApplied")
-            val minutesApplied = item.getBoolean("minutesApplied")
+            val questionsApplied = item.get("questionsApplied") as Boolean
+            val minutesApplied = item.get("minutesApplied") as Boolean
             require(minutesApplied == !minutesDate.isNullOrBlank()) {
                 "minutesApplied and minutesDate must describe the same committed stage."
             }
@@ -118,6 +135,7 @@ class StudyRepository(context: Context) {
         val index = current.indexOfFirst { it.date == date }
         val previous = if (index >= 0) current[index] else StudyDay(date, 0, 0)
         val questionsToAdd = if (stage.questionsApplied) 0 else questionCount
+        if (previous.questionCount > Int.MAX_VALUE - questionsToAdd) return SessionApplyResult.JournalError
         val fits = FocusSessionSaveMath.fitsDailyLimit(previous.studyMinutes, studyMinutes)
         val minutesToAdd = if (fits && !stage.minutesApplied) studyMinutes else 0
         if (index >= 0) {
@@ -186,16 +204,16 @@ class StudyRepository(context: Context) {
                 put("estimated", day.estimated)
             })
         }
-        prefs.edit()
+        check(prefs.edit()
             .putString(KEY_STUDY_DAYS, array.toString())
             .remove(KEY_BEFORE_IMPORT)
             .remove(KEY_AFTER_IMPORT)
-            .apply()
+            .commit()) { "Çalışma geçmişi kaydedilemedi." }
         updateWidgetBestEffort()
     }
 
     /** Atomic merge. Existing days stay unchanged unless user explicitly allows overwrites. */
-    fun importDays(incoming: List<StudyDay>, overwrite: Boolean = false): Int {
+    fun importDays(incoming: List<StudyDay>, overwrite: Boolean = false): Int = synchronized(SESSION_WRITE_LOCK) {
         val current = getAll()
         writeGuard.requireWritable()
         val merged = current.associateBy { it.date }.toMutableMap()
@@ -237,7 +255,7 @@ class StudyRepository(context: Context) {
         )
     }
 
-    fun undoLastImport(): Boolean {
+    fun undoLastImport(): Boolean = synchronized(SESSION_WRITE_LOCK) {
         if (!canUndoLastImport()) return false
         val previous = prefs.getString(KEY_BEFORE_IMPORT, null) ?: return false
         val restored = prefs.edit().putString(KEY_STUDY_DAYS, previous)

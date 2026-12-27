@@ -1,7 +1,8 @@
 package com.deniz0706.ykstakip.data
 
+import com.deniz0706.ykstakip.domain.FocusTimerMath
+import com.deniz0706.ykstakip.domain.FocusSessionSaveMath
 import android.content.Context
-import com.deniz0706.ykstakip.domain.model.StudyDay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,6 +28,7 @@ class FocusSessionRepository(context: Context) {
     }
 
     companion object {
+        private val sessionLock = Any()
         const val MAX_MINUTES = 1440
         const val MAX_STOPWATCH_MS = MAX_MINUTES * 60_000L
         private const val KEY_PENDING_SEGMENT_ID = "pending_productivity_segment_id"
@@ -57,7 +59,7 @@ class FocusSessionRepository(context: Context) {
         return Snapshot(target, elapsed, running && elapsed < limit, stopwatch)
     }
 
-    fun chooseDuration(minutes: Int): Snapshot {
+    fun chooseDuration(minutes: Int): Snapshot = synchronized(sessionLock) {
         require(minutes in 1..MAX_MINUTES)
         check(!hasPendingDailySaveOperation()) { "Bekleyen günlük kayıt tamamlanmadan sayaç değiştirilemez." }
         val state = snapshot()
@@ -68,7 +70,7 @@ class FocusSessionRepository(context: Context) {
         return snapshot()
     }
 
-    fun chooseStopwatch(): Snapshot {
+    fun chooseStopwatch(): Snapshot = synchronized(sessionLock) {
         check(!hasPendingDailySaveOperation()) { "Bekleyen günlük kayıt tamamlanmadan sayaç değiştirilemez." }
         val state = snapshot()
         require(!state.running && state.elapsedMs == 0L) { "Önce mevcut seansı kaydet veya sıfırla." }
@@ -82,7 +84,24 @@ class FocusSessionRepository(context: Context) {
     private fun questionsFor(date: String): Int =
         studyRepository.get(date)?.questionCount?.coerceAtLeast(0) ?: 0
 
-    fun start(): Snapshot {
+    internal enum class Command { Start, Pause, Resume }
+
+    /** A repeated button press cannot toggle state or replace an active countdown. */
+    internal fun controlStopwatch(command: Command) = synchronized(sessionLock) {
+        val state = snapshot()
+        if (hasPendingDailySaveOperation() || prefs.contains(KEY_PENDING_SEGMENT_ID)) return@synchronized
+        when (command) {
+            Command.Start -> if (!hasActiveSegment() && state.elapsedMs == 0L) {
+                chooseStopwatch()
+                start()
+            }
+            Command.Resume -> if (state.stopwatch && !state.running && state.elapsedMs > 0L && !state.limitReached) start()
+            Command.Pause -> if (state.stopwatch && state.running) pause()
+        }
+        Unit
+    }
+
+    fun start(): Snapshot = synchronized(sessionLock) {
         // Flush a durable productivity outbox before allowing another segment.
         // A corrupt/unwritable history must never silently discard the previous one.
         val pendingFlushed = flushPendingProductivitySegment()
@@ -102,7 +121,7 @@ class FocusSessionRepository(context: Context) {
         return snapshot()
     }
 
-    fun pause(): Snapshot {
+    fun pause(): Snapshot = synchronized(sessionLock) {
         val state = snapshot()
         if (prefs.getString(KEY_PENDING_SEGMENT_ID, null) == null) {
             val startedAt = startTime()
@@ -156,7 +175,7 @@ class FocusSessionRepository(context: Context) {
             .commit()
     }
 
-    fun discard(): Snapshot {
+    fun discard(): Snapshot = synchronized(sessionLock) {
         check(!hasPendingDailySaveOperation()) {
             "Bekleyen günlük kayıt tamamlanmadan seans sıfırlanamaz."
         }
@@ -169,7 +188,7 @@ class FocusSessionRepository(context: Context) {
     }
 
     /** Restore a legacy exam session into the single shared study timer. */
-    fun restoreSession(durationMinutes: Int, elapsedMs: Long, running: Boolean, stopwatch: Boolean = false): Snapshot {
+    fun restoreSession(durationMinutes: Int, elapsedMs: Long, running: Boolean, stopwatch: Boolean = false): Snapshot = synchronized(sessionLock) {
         require(durationMinutes in 1..MAX_MINUTES)
         if (hasPendingDailySaveOperation() ||
             prefs.getString(KEY_PENDING_SEGMENT_ID, null) != null) return snapshot()
@@ -199,12 +218,9 @@ class FocusSessionRepository(context: Context) {
         if (minutes <= 0) return SaveResult.NoTime
         if (minutes > MAX_MINUTES) return SaveResult.DailyLimit
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val previous = studyRepository.get(date)
-        if (studyRepository.hasUnreadableLegacyData()) return SaveResult.JournalError
-        val merged = StudyTimeAddition.add(previous, date, minutes) ?: return SaveResult.DailyLimit
         return runCatching {
-            studyRepository.save(merged)
-            SaveResult.Saved(minutes, 0)
+            if (studyRepository.addMinutes(date, minutes)) SaveResult.Saved(minutes, 0)
+            else SaveResult.DailyLimit
         }.getOrElse { SaveResult.JournalError }
     }
 
@@ -223,6 +239,7 @@ class FocusSessionRepository(context: Context) {
      */
     private fun ensureSaveOperationId(requestedId: String?, requestedDate: String?): String? {
         val existing = prefs.getString("save_operation_id", null)
+        if (prefs.contains("save_operation_id") && existing.isNullOrBlank()) return null
         if (!existing.isNullOrBlank()) {
             if (requestedId != null && requestedId != existing) return null
             return existing
@@ -234,7 +251,11 @@ class FocusSessionRepository(context: Context) {
         return id.takeIf { saved }
     }
 
-    fun saveToToday(questionCount: Int = 0, operationId: String? = null, operationDate: String? = null): SaveResult {
+    fun saveToToday(questionCount: Int = 0, operationId: String? = null, operationDate: String? = null): SaveResult = synchronized(sessionLock) {
+        // An empty tap is not a new operation. Existing operations still need replay.
+        if (operationId == null && !hasPendingDailySaveOperation() && questionCount <= 0 &&
+            !hasActiveSegment() && accumulated() == 0L && !prefs.contains(KEY_PENDING_SEGMENT_ID)
+        ) return SaveResult.NoTime
         val stableOperationId = ensureSaveOperationId(operationId, operationDate)
             ?: return SaveResult.JournalError
         // Keep the original operation identity across process death. If a daily

@@ -9,7 +9,8 @@ object YksRankingCalculator {
 
     fun calculateTyt(
         exams: List<Exam>,
-        obp: Double
+        obp: Double,
+        previouslyPlaced: Boolean = false
     ): List<TytRankingResult> {
         return exams
             .filter { !it.isBranchExam && it.type == ExamType.TYT }
@@ -17,7 +18,8 @@ object YksRankingCalculator {
             .mapNotNull { exam ->
                 val estimate = YksRankingEstimator.estimateTyt(
                     exam = exam,
-                    obp = obp
+                    obp = obp,
+                    previouslyPlaced = previouslyPlaced
                 ) ?: return@mapNotNull null
 
                 TytRankingResult(
@@ -30,7 +32,8 @@ object YksRankingCalculator {
     fun calculateAyt(
         exams: List<Exam>,
         obp: Double,
-        field: AytField
+        field: AytField,
+        previouslyPlaced: Boolean = false
     ): List<AytRankingResult> {
 
         val tytExams = exams
@@ -66,7 +69,8 @@ object YksRankingCalculator {
                 tytExam = tytExam,
                 aytExam = aytExam,
                 obp = obp,
-                field = field
+                field = field,
+                previouslyPlaced = previouslyPlaced
             ) ?: return@mapNotNull null
 
             AytRankingResult(

@@ -1,6 +1,11 @@
 package com.deniz0706.ykstakip.data
 
 import android.content.Context
+import com.deniz0706.ykstakip.data.repository.SqlExamRepository
+import com.deniz0706.ykstakip.domain.model.Exam
+import com.deniz0706.ykstakip.domain.model.SubjectResult
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -213,4 +218,61 @@ class FullBackupV1MigrationTest {
         }
     }
 
+
+    @Test fun currentArchiveRoundTripsThroughTheProductionWriterAndRepeatedMerge() {
+        val archive = File.createTempFile("current-backup", ".zip", context.cacheDir)
+        val uri = Uri.fromFile(archive)
+        val day = com.deniz0706.ykstakip.domain.model.StudyDay("2026-05-11", 42, 37)
+        val journal = StudyRepository(context)
+        val memory = AiMemoryRepository(context)
+        AppSettings.setPreviouslyPlaced(context, true)
+        val exams = SqlExamRepository.getInstance(context)
+        val branch = Exam(
+            id = 901L, title = "Fizik", date = day.date, type = ExamType.TYT,
+            subjects = listOf(SubjectResult("Fizik", 5, 1, 1, 10, listOf("Aynalar"))),
+            isBranchExam = true
+        )
+        runBlocking { exams.saveExam(branch) }
+        journal.save(day)
+        memory.remember("Çarşamba tekrar yap")
+        AppSettings.setObp(context, 88.2f)
+        try {
+            FullBackupManager.exportTo(context, uri)
+            AppSettings.setPreviouslyPlaced(context, false)
+            runBlocking { exams.deleteExam(branch.id) }
+            journal.delete(day.date)
+            memory.removeReviewed(memory.all())
+            AppSettings.setObp(context, null)
+            repeat(2) { attempt ->
+                val prepared = FullBackupManager.prepareImport(context, uri)
+                val result = FullBackupManager.merge(context, prepared)
+                assertEquals(if (attempt == 0) 1 else 0, result.studyDaysAdded)
+                assertTrue(AppSettings.getPreviouslyPlaced(context))
+                assertEquals(branch, runBlocking { exams.getExamById(branch.id).first() })
+                assertEquals(day, journal.get(day.date))
+                assertEquals(88.2f, AppSettings.getObp(context)!!, 0.001f)
+                assertEquals("Çarşamba tekrar yap", memory.all().single().content)
+            }
+        } finally {
+            archive.delete()
+        }
+    }
+
+    @Test fun restorePreservesLocalReplayIdsAndRejectsInvalidTypesBeforeWrites() {
+        val prefs = context.getSharedPreferences("yks_productivity_sessions", Context.MODE_PRIVATE)
+        val ids = "applied_session_ids"
+        prefs.edit().putString(ids, """["incoming"]""").commit()
+        val exported = FeaturePrefsBackupManager.exportJson(context)
+        prefs.edit().putString(ids, """["local"]""").commit()
+        repeat(2) { FeaturePrefsBackupManager.importJson(context, exported) }
+        assertEquals("""["local","incoming"]""", prefs.getString(ids, null))
+
+        val ledger = context.getSharedPreferences("review_xp_ledger", Context.MODE_PRIVATE)
+        ledger.edit().putInt("xp", 8).commit()
+        val invalid = """{"review_xp_ledger":{"xp":{"type":"int","value":0}},
+            "yks_productivity_sessions":{"applied_session_ids":{"type":"string","value":"[42]"}}}"""
+        assertTrue(runCatching { FeaturePrefsBackupManager.importJson(context, invalid) }.isFailure)
+        assertEquals(8, ledger.getInt("xp", 0))
+        assertEquals("""["local","incoming"]""", prefs.getString(ids, null))
+    }
 }

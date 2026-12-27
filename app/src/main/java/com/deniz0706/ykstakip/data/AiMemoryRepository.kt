@@ -10,8 +10,7 @@ import java.util.UUID
 /**
  * Long-term, on-device memory for the AI coach.
  *
- * Conversation messages remain in AiCoachFragment's conversation store. This repository
- * contains only durable facts/preferences the user explicitly asks the coach to remember.
+ * Legacy records stay readable. New records require an explicit save action.
  */
 class AiMemoryRepository(context: Context) {
     private val prefs = context.applicationContext
@@ -32,7 +31,7 @@ class AiMemoryRepository(context: Context) {
     fun hasUnreadableLegacyData(): Boolean = writeGuard.isBlocked
 
     /** Merge already validated, explicitly consented memories without bypassing the store guard. */
-    fun mergeRestoredMemories(incoming: List<Memory>): List<Memory> {
+    fun mergeRestoredMemories(incoming: List<Memory>): List<Memory> = synchronized(memoryLock) {
         val current = readAll().toMutableList()
         writeGuard.requireWritable()
         val existingIds = current.mapTo(mutableSetOf()) { it.id }
@@ -46,9 +45,9 @@ class AiMemoryRepository(context: Context) {
         return added
     }
 
-    fun remember(content: String, source: String = "user_explicit"): Memory? {
+    fun remember(content: String, source: String = "user_explicit"): Memory? = synchronized(memoryLock) {
         val clean = content.trim().replace(Regex("\\s+"), " ")
-        if (clean.length < 2) return null
+        require(clean.length in 2..MAX_CONTENT_LENGTH) { "Hafıza kaydı 2–500 karakter olmalı." }
         val now = System.currentTimeMillis()
         val current = readAll().toMutableList()
         val normalized = normalize(clean)
@@ -63,7 +62,7 @@ class AiMemoryRepository(context: Context) {
             source = source
         )
         if (index >= 0) current[index] = memory else current.add(memory)
-        persist(current.sortedByDescending { it.updatedAt }.take(MAX_MEMORIES))
+        persist(current.sortedByDescending { it.updatedAt })
         return memory
     }
 
@@ -75,7 +74,7 @@ class AiMemoryRepository(context: Context) {
     }
 
     /** Delete only an exact full-record match, never a broad substring match. */
-    fun forgetMatching(query: String): Int {
+    fun forgetMatching(query: String): Int = synchronized(memoryLock) {
         val needle = normalize(query)
         if (needle.length < MIN_DELETE_QUERY_LENGTH) return 0
         val current = readAll()
@@ -86,7 +85,7 @@ class AiMemoryRepository(context: Context) {
     }
     /** A compact, stable snapshot for the model; most recently updated memories come first. */
     fun promptSnapshot(maxItems: Int = 24, maxChars: Int = 2400): String {
-        val selected = all().take(maxItems)
+        val selected = all().filter { it.source == "user_explicit" }.take(maxItems)
         if (selected.isEmpty()) return ""
         val output = StringBuilder()
         selected.forEach { memory ->
@@ -96,6 +95,9 @@ class AiMemoryRepository(context: Context) {
         }
         return output.toString().trim()
     }
+
+    private fun legacyId(index: Int, item: JSONObject): String =
+        UUID.nameUUIDFromBytes("legacy:$index:$item".toByteArray()).toString()
 
     private fun readAll(): List<Memory> {
         val raw = prefs.getString(KEY_MEMORIES, null) ?: run {
@@ -124,9 +126,9 @@ class AiMemoryRepository(context: Context) {
                 // Older stores allowed a missing/blank ID and assigned one in memory.
                 // Keep that legacy behavior while still rejecting malformed record content.
                 val id = if (!item.has("id") || item.isNull("id")) {
-                    UUID.randomUUID().toString()
+                    legacyId(index, item)
                 } else {
-                    item.optString("id").ifBlank { UUID.randomUUID().toString() }
+                    stringValue("id").ifBlank { legacyId(index, item) }
                 }
                 val content = stringValue("content").trim()
                 require(content.isNotBlank()) { "Boş AI hafıza kaydı." }
@@ -143,10 +145,7 @@ class AiMemoryRepository(context: Context) {
             writeGuard.markUnreadable()
             emptyList()
         }
-        // Drop facts produced by the old heuristic auto-capture; only explicit Hatırla entries remain.
-        val safe = loaded.filterNot { it.source == "explicit_self_description" }
-        if (safe.size != loaded.size) persist(safe)
-        return safe
+        return loaded
     }
 
     private fun persist(memories: List<Memory>) {
@@ -186,10 +185,19 @@ class AiMemoryRepository(context: Context) {
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
 
+    /** Delete only records the user actually reviewed, including for bulk removal. */
+    fun removeReviewed(records: List<Memory>) = synchronized(memoryLock) {
+        val current = readAll()
+        writeGuard.requireWritable()
+        val selected = records.toSet()
+        check(selected.isNotEmpty() && current.containsAll(selected)) { "Hafıza değişti. Yeniden açın." }
+        persist(current.filterNot { it in selected })
+    }
+
     companion object {
+        private val memoryLock = Any()
         private const val PREFS = "ai_coach_long_term_memory"
         private const val KEY_MEMORIES = "memories_v1"
-        private const val MAX_MEMORIES = 100
         private const val MAX_CONTENT_LENGTH = 500
         private const val MIN_DELETE_QUERY_LENGTH = 4
     }

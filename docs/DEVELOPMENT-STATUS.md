@@ -1,4 +1,36 @@
-# YKS Takip 4.0 — Development Status
+# YKS Takip 4.0 — 26 Aralık 2026
+
+## 4.0/stabilization · 26 Aralık devamı
+
+Main f1e1c56a (#150) → 1fb779d7 (#153). #153'ün test edilen f0df61e9 sürümüyle main dosya ağacı aynı. #152 ve #153 aynı geçmişi paylaşıyor. #155 bakım değişiklikleri de #152'ye alındı. #123 ve #139 kapandı. #102 ve #103 için arayüz uyarıları #155 ile takip ediliyor.
+
+- 94305601 üzerinde Android doğrulaması 51990635453, APK 51990631252 ve Android 15 ile Android 16 emülatörleri 51990635443 başarılı. Her emülatör 14 test tamamladı. Sonraki commit'lerin sonuçları ayrıca kontrol edilmeli.
+- Denemeler ve dersleri tek SQL işleminde iki sorguyla okunuyor. SQLDelight 1.5.5 üzerinde 2.sqm, eski satırlara boş konu listesi ekliyor. Bu değişiklik daha önce kaybolmuş içerikleri geri getirmez. Eski JSON kaynakları korunur. Yarım aktarımda yalnız eşleşen derslerin devamı eklenir. JSON içe aktarımında aynı kimlikteki yerel kayıt önceliklidir.
+- Yükseltmeden önce tam ZIP ve kurulu sertifika doğrulanmalı. SQL şeması 3'e yükseldikten sonra eski APK ile doğrudan düşürme denenmemeli. Geri dönüş için şema 3 okuyucusunu koruyan düzeltme derlemesi kullanın. Özgün veriyi veya uygulamayı silmeyin.
+- #112 için bozuk, yarım ve boş yanıt reddi, iptal ve model değişimi kontrolleri eklendi. #111 için doğrulanmış rapor alıcısı ve #110 için Play beyanı bekliyor.
+- #114 cihaz kabulü sürüyor. Önceki #135 tablet bulguları yeni paketin imzası, widget komutları, API 36 pencere davranışı, süreç kesintisi ve yerinde güncelleme için kanıt oluşturmaz.
+
+Merkezi takip [#114](https://github.com/deniz0706/YKS-Takip/issues/114). Main 9cff7c7 → be97b1f (#151). Android 51958153065, APK 51958153079, güvenlik 51958153068 ve Python 51958153055 başarılı. #122 kapatıldı. İmza ve uygulama kimliği değişmedi.
+
+## 4.0/stabilization · #152 · taban be97b1f
+
+- 28bed932–b9c53e30 arası #124–127, #129–133 ve #140 değişikliklerini ayrı ayrı taşır. #135 instrumentation çözümü korundu. #148 ile kaldırılan bildirimler ve #149 ile kaldırılan kategori geri eklenmedi.
+- 01a4f83c üzerinde Android doğrulaması, CodeQL, Python ve emülatör 51958366005 başarılı. APK işindeki 27 hata Robolectric API 36 için Java 21 gereksiniminden kaynaklandı. 4c1d7413 APK JDK sürümünü düzeltti ve kullanılmayan ekranları kaldırdı.
+- 239ff3e6 açık onay, isteğe bağlı bağlam, artımlı sohbet ve hafıza yönetimi getirir. 953f5744 sonrası yerel Python 10/10, commonMain sınır kontrolü geçti. Yerel Gradle 8.11.1 AGP 8.10.1 eklentisini çözemedi. CI sonuçları her yeni SHA için ayrıca kontrol edilmeli.
+- #150 iOS işinde macOS kapasitesi nedeniyle runner atanmadı (160166072410). Gradle 8.14.9 yedi iş akışına eşitlendi. Önce #152 son SHA kontrollerini doğrula. Fiziksel cihaz, imza eşleşmesi ve Play beyanları bekliyor.
+- #137 için eski işlem kimliklerini silme. Kayıt ve tekrar oynatma sahipliği kanıtlanmadan süre veya adet kotası uygulanmadı. #92 kalibrasyonu ve SQLDelight geçişi ayrı regresyon kanıtı gerektiriyor.
+
+## Sonraki doğrulama kayıtları
+
+- Main be97b1f iOS işi 51958153078 ikinci denemede geçti. İmzalı 51911405086 işinin checkout kaydı c08a42a ile eşleşiyor. Bu, kurulu uygulamanın sertifikasıyla eşleşmeyi kanıtlamaz.
+- #153 (6914f3fb) yedek korumalarını tek başına sınar. #150 (b11066a3) yalnız yedi Gradle sürüm satırını değiştirir. #152 içindeki eşdeğer yamaları yeniden uygulamayın. GitHub üzerindeki #114 güncel birleşme kaydıdır.
+- 4ad9d3f6 Android 51959974799 geçti. Gerçek ZIP üretimi, yeniden içe aktarma, widget komutları ve eşzamanlı soru artırma testleri dahil. 369119d5 zaman hesabını ortak modüle taşıdı. dd8ea40e fotoğraf seçimini ve boyut okuma hatasını giderdi. 82925d60 ile cihaz anahtarı kaldırılabilir. Bu son değişikliklerin CI sonucunu PR başındaki SHA ile karşılaştırın.
+- #51, #97, #122, #124–127, #129–133, #135, #140 ve #146 kapatıldı. Kaynak dallar korundu. #92 EA/Sözel örneklerinde pozitif sıra tarihsel kalibrasyon kanıtı sağlamıyor. #94 ve #96 için dört Kotlin eklentisi birlikte sınanmalı. #95 ve #98 günlükleri SDK 37 ve AGP 9.1 gerektiriyor. Kullanımdaki AGP 8.10.1.
+- Cihaz sırası önce mevcut kurulum sertifikası, ardından kurulum üzerine güncelleme, veri sayımı, soğuk başlangıç ve süreç kesintisi, zamanlayıcı, günlük limit, widget, OBP, grafik ve fotoğraf kontrolleri. Geri dönüşte uyumlu kodu geri alın. Veri dosyalarını, işlem kimliklerini veya fotoğrafları temizlemeyin.
+
+## Geçmiş kayıt (Kasım 2026)
+
+### Development Status
 
 ## 4.0/maintenance · #109, #102 ve #103
 

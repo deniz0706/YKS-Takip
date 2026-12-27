@@ -13,6 +13,7 @@ object AppSettings {
     private const val KEY_DAILY_GOAL = "daily_question_goal"
     private const val KEY_DAILY_STUDY_GOAL_HOURS = "daily_study_goal_hours"
     private const val KEY_OBP = "obp"
+    private const val KEY_PREVIOUSLY_PLACED = "previously_placed_for_obp"
     private const val KEY_LEARNING_FIELD = "learning_ayt_field"
     private const val KEY_AI_BASE_URL = "ai_base_url"
     private const val KEY_AI_MODEL = "ai_model"
@@ -88,6 +89,14 @@ object AppSettings {
         require(value in 1..16) { "Günlük çalışma hedefi 1–16 saat arasında olmalı." }
         prefs(context).edit().putInt(KEY_DAILY_STUDY_GOAL_HOURS, value).apply()
         StudySummaryWidgetProvider.updateAll(context)
+    }
+
+    /** Whether the candidate was placed in a higher-education program in the previous year. */
+    fun getPreviouslyPlaced(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PREVIOUSLY_PLACED, false)
+
+    fun setPreviouslyPlaced(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PREVIOUSLY_PLACED, value).apply()
     }
 
     fun getObp(context: Context): Float? {

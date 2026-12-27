@@ -1,0 +1,1 @@
+ALTER TABLE exam_subjects ADD COLUMN weak_topics TEXT NOT NULL DEFAULT '[]';

@@ -21,7 +21,7 @@ class AiMemoryExtractorTest {
         )
 
         cases.forEach { (input, expected) ->
-            assertEquals(input, listOf(expected), AiMemoryExtractor.extract(input))
+            assertEquals("Input: $input", listOf(expected), AiMemoryExtractor.extract(input))
         }
     }
 

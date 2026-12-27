@@ -264,6 +264,8 @@ fun YksNavHost(
     )
     val theme by remember(settingsViewModel) { settingsViewModel.theme.asFlow() }.collectAsStateWithLifecycle(initialValue = "light")
     var hasAiKey by remember(appContext) { mutableStateOf(AiSecretStoreHasApiKey(appContext)) }
+    var diplomaGrade by remember(appContext) { mutableStateOf(AppSettings.getObp(appContext)?.toDouble()) }
+    var previouslyPlaced by remember(appContext) { mutableStateOf(AppSettings.getPreviouslyPlaced(appContext)) }
 
     // Study screen: load persisted data off the main thread.
     val studyPlanRepository = remember(appContext) { StudyPlanRepository(appContext) }
@@ -372,6 +374,8 @@ fun YksNavHost(
                     refreshLearningData()
                     refreshStudyPlan()
                     reviewXpRevision++
+                    diplomaGrade = AppSettings.getObp(appContext)?.toDouble()
+                    previouslyPlaced = AppSettings.getPreviouslyPlaced(appContext)
                     studyGoal = AppSettings.getDailyGoal(appContext)
                     studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     android.widget.Toast.makeText(
@@ -418,8 +422,15 @@ fun YksNavHost(
                 }
                 when (result) {
                     is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Success -> {
-                        result.exams.forEach { examRepository.saveExam(it) }
-                        android.widget.Toast.makeText(appContext, "${result.exams.size} deneme içe aktarıldı.", android.widget.Toast.LENGTH_LONG).show()
+                        try {
+                            val added = examRepository.importMissing(result.exams)
+                            android.widget.Toast.makeText(
+                                appContext, "$added deneme eklendi. Aynı kimlikli ${result.exams.size - added} kayıt korundu.",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        } catch (error: Exception) {
+                            showArchiveFailure(error, "Denemeler aktarılamadı. Kayıt kimliklerini ve dosyayı kontrol edin.")
+                        }
                     }
                     is com.deniz0706.ykstakip.data.BackupManager.ImportResult.Error -> {
                         android.widget.Toast.makeText(appContext, result.message, android.widget.Toast.LENGTH_LONG).show()
@@ -460,6 +471,8 @@ fun YksNavHost(
                     withContext(Dispatchers.IO) {
                         com.deniz0706.ykstakip.data.SettingsBackupManager.importJson(appContext, raw)
                     }
+                    diplomaGrade = AppSettings.getObp(appContext)?.toDouble()
+                    previouslyPlaced = AppSettings.getPreviouslyPlaced(appContext)
                     studyGoal = AppSettings.getDailyGoal(appContext)
                     studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                     navController.navigate("settings") {
@@ -636,7 +649,7 @@ fun YksNavHost(
                 dailyGoal = studyGoal,
                 dailyStudyGoalMinutes = studyTimeGoalHours * 60,
                 studyDays = studyDays,
-                obp = AppSettings.getObp(appContext)?.toDouble(),
+                obp = diplomaGrade,
                 targetTyt = AppSettings.getTargetNet(appContext, ExamType.TYT),
                 targetAyt = AppSettings.getTargetNet(appContext, ExamType.AYT),
                 daysLeftAyt = homeUiState.daysLeftAyt,
@@ -681,7 +694,7 @@ fun YksNavHost(
             ExamEntryScreen(
                 initialType = initialType,
                 onBack = { navController.popBackStack() },
-                onSave = { exam ->
+                onSave = { exam, onFinished ->
                     coroutineScope.launch {
                         runCatching {
                             examRepository.saveExam(exam)
@@ -692,8 +705,10 @@ fun YksNavHost(
                             }
                         }.onSuccess {
                             refreshLearningData()
+                            onFinished(true)
                             navController.popBackStack()
                         }.onFailure { error ->
+                            onFinished(false)
                             android.widget.Toast.makeText(
                                 appContext,
                                 error.message ?: "Deneme kaydedilemedi.",
@@ -717,7 +732,7 @@ fun YksNavHost(
                 ExamEntryScreen(
                     initialExam = editingExam,
                     onBack = { navController.popBackStack() },
-                    onSave = { updated ->
+                    onSave = { updated, onFinished ->
                         coroutineScope.launch {
                             runCatching {
                                 examRepository.saveExam(updated)
@@ -730,8 +745,10 @@ fun YksNavHost(
                                 }
                             }.onSuccess {
                                 refreshLearningData()
+                                onFinished(true)
                                 navController.popBackStack()
                             }.onFailure { error ->
+                                onFinished(false)
                                 android.widget.Toast.makeText(
                                     appContext,
                                     error.message ?: "Deneme güncellenemedi.",
@@ -970,9 +987,14 @@ fun YksNavHost(
         ) { backStackEntry ->
             PremiumStatisticsScreen(
                 exams = homeUiState.exams,
-                obp = AppSettings.getObp(appContext)?.toDouble(),
+                obp = diplomaGrade,
                 targetTyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.TYT),
-                targetAyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT)
+                targetAyt = AppSettings.getTargetNet(appContext, com.deniz0706.ykstakip.domain.model.ExamType.AYT),
+                previouslyPlaced = previouslyPlaced,
+                onPreviouslyPlacedChange = { value ->
+                    previouslyPlaced = value
+                    AppSettings.setPreviouslyPlaced(appContext, value)
+                }
             )
             onDestinationChange?.invoke(YksNavDestination.Statistics)
         }
@@ -1028,6 +1050,8 @@ fun YksNavHost(
                         AppSettings.setObp(appContext, obpFloat)
                         AppSettings.setDailyGoal(appContext, dailyInt)
                         AppSettings.setDailyStudyGoalHours(appContext, studyHoursInt)
+                        diplomaGrade = AppSettings.getObp(appContext)?.toDouble()
+                        previouslyPlaced = AppSettings.getPreviouslyPlaced(appContext)
                         studyGoal = AppSettings.getDailyGoal(appContext)
                         studyTimeGoalHours = AppSettings.getDailyStudyGoalHours(appContext)
                         null
@@ -1056,6 +1080,13 @@ fun YksNavHost(
                         }
                     }
                 },
+                onRemoveKey = {
+                    runCatching {
+                        com.deniz0706.ykstakip.data.AiSecretStore.saveApiKey(appContext, "")
+                        hasAiKey = AiSecretStoreHasApiKey(appContext)
+                        !hasAiKey
+                    }.getOrDefault(false)
+                },
                 onTestAi = {
                     coroutineScope.launch {
                         val result = runCatching {
@@ -1063,7 +1094,7 @@ fun YksNavHost(
                         }
                         val message = result.fold(
                             { "AI bağlantısı başarılı: " + it.take(100) },
-                            { "AI bağlantısı başarısız: " + (it.message ?: "Bilinmeyen hata") }
+                            { "AI bağlantısı kurulamadı. Anahtarını ve ağ bağlantını kontrol et." }
                         )
                         android.widget.Toast.makeText(appContext, message, android.widget.Toast.LENGTH_LONG).show()
                     }

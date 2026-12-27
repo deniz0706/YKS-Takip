@@ -1,6 +1,5 @@
 package com.deniz0706.ykstakip.ui
 
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,7 +21,7 @@ class MainActivityLaunchSmokeTest {
     @Test
     fun launcherActivity_opensAndRendersHomeScreen() {
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Hazırlık durumun ve net gelişimin").assertExists()
         composeRule.onNodeWithText("Bugün").assertExists()
-        composeRule.onNodeWithText("AI Koç").assertExists()
     }
 }

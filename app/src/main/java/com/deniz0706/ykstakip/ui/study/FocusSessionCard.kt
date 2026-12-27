@@ -65,6 +65,7 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
     var branchResultError by remember { mutableStateOf<String?>(null) }
     var branchResultSaving by remember { mutableStateOf(false) }
     var customDurationDialog by remember { mutableStateOf(false) }
+    var confirmReset by remember { mutableStateOf(false) }
     var manualTimeDialog by remember { mutableStateOf(false) }
     var showExamTimer by remember { mutableStateOf(examStore.hasPendingSave()) }
     var autoBreakArmed by remember { mutableStateOf(false) }
@@ -75,6 +76,10 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(state.running, state.stopwatch, state.elapsedMs == 0L) {
+        com.deniz0706.ykstakip.widget.StudySummaryWidgetProvider.updateAll(context)
     }
 
     LaunchedEffect(state.running) {
@@ -358,17 +363,29 @@ fun FocusSessionCard(onSaved: () -> Unit, modifier: Modifier = Modifier) {
             )
         }
         if (state.elapsedMs > 0L) {
-            TextButton(onClick = {
-                if (examStore.hasPendingSave() || store.hasPendingDailySaveOperation()) {
-                    message = "Bekleyen kayıt var. Önce Kaydet ile tekrar dene."
-                    savedSuccessfully = false
-                } else {
-                    examStore.reset()
-                    state = store.snapshot()
-                    examState = examStore.snapshot()
-                    message = null; savedSuccessfully = false
-                }
-            }, modifier = Modifier.align(Alignment.End)) {
+            if (confirmReset) {
+                AlertDialog(
+                    onDismissRequest = { confirmReset = false },
+                    title = { Text("Seans sıfırlansın mı?") },
+                    text = { Text("Kaydedilmemiş süre ve seans notları silinecek.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            confirmReset = false
+                            if (examStore.hasPendingSave() || store.hasPendingDailySaveOperation()) {
+                                message = "Bekleyen kayıt var. Önce Kaydet ile tekrar dene."
+                            } else {
+                                examStore.reset()
+                                state = store.snapshot()
+                                examState = examStore.snapshot()
+                                message = null
+                            }
+                            savedSuccessfully = false
+                        }) { Text("Sıfırla") }
+                    },
+                    dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Vazgeç") } }
+                )
+            }
+            TextButton(onClick = { confirmReset = true }, modifier = Modifier.align(Alignment.End)) {
                 Text("Seansı sıfırla", color = colors.error,
                     style = MaterialTheme.typography.labelMedium)
             }

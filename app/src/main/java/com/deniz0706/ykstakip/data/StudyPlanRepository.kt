@@ -18,7 +18,7 @@ class StudyPlanRepository(context: Context) {
     private fun currentWeek(): String = LocalDate.now()
         .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
 
-    fun getAll(): List<StudyPlanItem> {
+    fun getAll(): List<StudyPlanItem> = synchronized(planLock) {
         val raw = prefs.getString(KEY_ITEMS, null) ?: run {
             writeGuard.markReadable()
             return emptyList()
@@ -66,7 +66,7 @@ class StudyPlanRepository(context: Context) {
     fun getForDay(dayOfWeek: Int): List<StudyPlanItem> =
         getAll().filter { it.dayOfWeek == dayOfWeek }.sortedBy { it.startTime }
 
-    fun save(item: StudyPlanItem) {
+    fun save(item: StudyPlanItem) = synchronized(planLock) {
         val current = getAll().toMutableList()
         val index = current.indexOfFirst { it.id == item.id }
         if (index >= 0) current[index] = item else current.add(item)
@@ -74,7 +74,7 @@ class StudyPlanRepository(context: Context) {
     }
 
     /** Adds only missing IDs and commits the merged plan as one checked write. */
-    fun mergeMissing(items: List<StudyPlanItem>) {
+    fun mergeMissing(items: List<StudyPlanItem>) = synchronized(planLock) {
         val current = getAll()
         check(!hasUnreadableLegacyData()) {
             "Haftalık çalışma planı verileri okunamadı. İçe aktarma durduruldu."
@@ -84,7 +84,7 @@ class StudyPlanRepository(context: Context) {
         if (merged.size != current.size) persist(merged)
     }
 
-    fun delete(id: Long) {
+    fun delete(id: Long) = synchronized(planLock) {
         val current = getAll()
         check(!hasUnreadableLegacyData()) {
             "Haftalık çalışma planı verileri okunamadı. Silme işlemi durduruldu."
@@ -92,7 +92,7 @@ class StudyPlanRepository(context: Context) {
         persist(current.filterNot { it.id == id })
     }
 
-    fun toggleCompleted(id: Long) {
+    fun toggleCompleted(id: Long): Unit = synchronized(planLock) {
         val item = getAll().find { it.id == id } ?: return
         save(item.copy(
             completed = !item.completed,
@@ -123,6 +123,7 @@ class StudyPlanRepository(context: Context) {
     }
 
     companion object {
+        private val planLock = Any()
         private const val KEY_ITEMS = "study_plan_items"
     }
 }
