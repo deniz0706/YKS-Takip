@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: "Integration branch to build for the physical-device test"
+        description: "Approved source branch for physical-device testing"
         required: true
         type: string
-        default: "integration/pr-129-133-dec24"
+        default: "main"
 
 permissions:
   contents: read
@@ -21,11 +21,6 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout integration source
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.source_ref }}
-
       - name: Validate requested integration source
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
@@ -33,6 +28,9 @@ jobs:
         run: |
           set -euo pipefail
           case "$SOURCE_REF" in
+            main)
+              echo "Building main: $SOURCE_REF"
+              ;;
             integration/pr-129-133-dec24)
               echo "Building the approved PR #135 integration branch: $SOURCE_REF"
               ;;
@@ -40,16 +38,22 @@ jobs:
               echo "Building the approved PR #151 device-test branch: $SOURCE_REF"
               ;;
             *)
-              echo "::error::This temporary signed test workflow only permits the approved integration and PR #151 branches."
+              echo "::error::Only main and the two approved historical test branches are permitted."
               exit 1
               ;;
           esac
+
+      - name: Checkout approved source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
 
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Validate release secrets
         env:
@@ -83,7 +87,7 @@ jobs:
           CERT_SHA256="$(
             LC_ALL=C keytool -list -v -keystore "$KEYSTORE_PATH" \
               -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null \
-              | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}'
+              | awk -F': ' '/SHA256:/{gsub(":","",$2); if (!found++) print tolower($2)}'
           )"
           if [[ ! "$CERT_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
             echo "::error::Could not read the release keystore certificate fingerprint."
@@ -109,10 +113,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          trap 'echo "::error::Signed artifact verification failed at line $LINENO"' ERR
           APK="app/build/outputs/apk/release/app-release.apk"
           AAB="app/build/outputs/bundle/release/app-release.aab"
-          test -s "$APK"
-          test -s "$AAB"
+          test -s "$APK" || { echo "::error::Expected signed APK missing: $APK"; exit 1; }
+          test -s "$AAB" || { echo "::error::Expected signed AAB missing: $AAB"; exit 1; }
 
           EXPECTED="$YKS_RELEASE_CERT_SHA256"
           APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)"
@@ -121,7 +126,7 @@ jobs:
           test -n "$AAPT"
 
           APK_REPORT="$("$APK_SIGNER" verify --print-certs "$APK")"
-          APK_CERT="$(printf '%s\n' "$APK_REPORT" | sed -nE 's/^.*certificate SHA-256 digest: ([[:xdigit:]]{64}).*/\1/p' | tr '[:upper:]' '[:lower:]' | head -n 1)"
+          APK_CERT="$(printf '%s\n' "$APK_REPORT" | sed -nE 's/^.*certificate SHA-256 digest: ([[:xdigit:]]{64}).*/\1/p' | tr '[:upper:]' '[:lower:]' | sed -n '1p')"
           if [[ -z "$APK_CERT" || "$APK_CERT" != "$EXPECTED" ]]; then
             echo "::error::APK signer does not match the restored release keystore."
             exit 1
@@ -130,7 +135,7 @@ jobs:
           jarsigner -verify -verbose "$AAB" >/dev/null
           AAB_CERT="$(
             LC_ALL=C keytool -printcert -jarfile "$AAB" 2>/dev/null \
-              | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}'
+              | awk -F': ' '/SHA256:/{gsub(":","",$2); if (!found++) print tolower($2)}'
           )"
           if [[ -z "$AAB_CERT" || "$AAB_CERT" != "$EXPECTED" ]]; then
             echo "::error::AAB signer does not match the restored release keystore."
@@ -140,7 +145,13 @@ jobs:
           EXPECTED_VERSION_CODE="$((1000 + GITHUB_RUN_NUMBER))"
           EXPECTED_VERSION_NAME="4.0.${GITHUB_RUN_NUMBER}"
           APK_BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$APK_BADGING" | grep -F "package: name='com.deniz0706.ykstakip' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'"
+          APK_PACKAGE="$(printf '%s\n' "$APK_BADGING" | sed -n '/^package: /p')"
+          for field in "name='com.deniz0706.ykstakip'" "versionCode='$EXPECTED_VERSION_CODE'" "versionName='$EXPECTED_VERSION_NAME'"; do
+            if [[ " $APK_PACKAGE " != *" $field "* ]]; then
+              echo "::error::APK metadata mismatch: expected $field; actual $APK_PACKAGE"
+              exit 1
+            fi
+          done
 
           BUNDLETOOL_VERSION="1.17.2"
           BUNDLETOOL="$RUNNER_TEMP/bundletool-all-$BUNDLETOOL_VERSION.jar"
