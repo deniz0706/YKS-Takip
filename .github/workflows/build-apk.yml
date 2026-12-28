@@ -66,13 +66,28 @@ jobs:
           echo "YKS_PREVIEW_DEBUG_KEYSTORE=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
+      - name: Allocate shared Android version code
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Seconds since 2020-01-01 UTC, with distinct preview/release lanes.
+          CODE=$(( ($(date -u +%s) - 1577836800) * 2 + 0 ))
+          if (( CODE <= 10000 || CODE > 2100000000 )); then
+            echo "::error::Android version code outside supported range: $CODE"
+            exit 1
+          fi
+          echo "YKS_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "Android versionCode: $CODE"
+
       - name: Build APK
         run: gradle --no-daemon :domain:jvmTest :core:domain:jvmTest :core:database:jvmTest :core:database:compileDebugKotlinAndroid testDebugUnitTest assembleDebug assembleRelease
 
       - name: Verify in-place update identity and version
         run: |
-          EXPECTED_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
-          EXPECTED_VERSION_NAME="4.0.${GITHUB_RUN_NUMBER}"
+          EXPECTED_VERSION_CODE="$YKS_VERSION_CODE"
+          VERSION_FAMILY=4.0
+          if [[ "$GITHUB_REF_NAME" == "2.0" ]]; then VERSION_FAMILY=2.0; fi
+          EXPECTED_VERSION_NAME="$VERSION_FAMILY.${GITHUB_RUN_NUMBER}"
           AAPT="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt | sort -V | tail -n 1)"
           if [ -z "$AAPT" ]; then
             echo "::error::Android SDK aapt was not installed."

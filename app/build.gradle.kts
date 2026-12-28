@@ -8,7 +8,11 @@ plugins {
 val ciRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull()
 val ciBranchName = providers.environmentVariable("GITHUB_REF_NAME").orNull
 val appVersionFamily = if (ciBranchName == "2.0") "2.0" else "4.0"
-val appVersionCode = 1000 + (ciRunNumber ?: 0)
+val explicitVersionCode = providers.environmentVariable("YKS_VERSION_CODE").orNull?.let {
+    requireNotNull(it.toIntOrNull()) { "Invalid YKS_VERSION_CODE" }
+}
+val appVersionCode = explicitVersionCode ?: (1000 + (ciRunNumber ?: 0))
+require(appVersionCode in 1..2100000000) { "Android versionCode out of range" }
 val appVersionName = ciRunNumber?.let { "$appVersionFamily.$it" } ?: "4.0-dev"
 
 val releaseKeystorePath = System.getenv("YKS_RELEASE_KEYSTORE")
